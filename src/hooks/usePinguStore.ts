@@ -350,28 +350,74 @@ export function usePinguStore() {
     try {
       const remoteDoc = await fetchTripDocument(groupId);
       if (!remoteDoc) return false;
-    setState((prev) => {
-      const existingBillIds = new Set(prev.bills.map((b) => b.id));
-      const newGuestBills = (remoteDoc.expenses || []).filter(
-        (exp) => !existingBillIds.has(exp.id)
-      );
-      const mergedFlagged = Array.from(
-        new Set([
-          ...prev.guestFlaggedTransferKeys,
-          ...(remoteDoc.guestFlaggedTransferKeys || []),
-        ])
-      ).filter((k) => !prev.paidTransferKeys.includes(k));
+      setState((prev) => {
+        const existingFriendIds = new Set(prev.friends.map((f) => f.id));
+        const newFriends: Friend[] = (remoteDoc.friends || [])
+          .filter((rf) => !existingFriendIds.has(rf.id))
+          .map((rf) => ({
+            id: rf.id,
+            name: rf.name,
+            upiId: rf.upiId || '',
+          }));
 
-      if (newGuestBills.length === 0 && mergedFlagged.length === prev.guestFlaggedTransferKeys.length) {
-        return prev;
-      }
+        const hasGroup = prev.groups.some((g) => g.id === remoteDoc.tripId);
+        const nextGroups: Group[] = hasGroup
+          ? prev.groups
+          : [
+              {
+                id: remoteDoc.tripId,
+                name: remoteDoc.name,
+                subtitle: `${(remoteDoc.friends || []).length} members • Shared live link`,
+                icon: remoteDoc.icon || 'beach_access',
+                clay: 'blue',
+                memberIds: (remoteDoc.friends || []).map((f) => f.id),
+                updatedAtLabel: 'Live',
+                updatedAt: remoteDoc.updatedAt || Date.now(),
+              },
+              ...prev.groups,
+            ];
 
-      return {
-        ...prev,
-        bills: [...newGuestBills, ...prev.bills],
-        guestFlaggedTransferKeys: mergedFlagged,
-      };
-    });
+        const existingBillIds = new Set(prev.bills.map((b) => b.id));
+        const newGuestBills = (remoteDoc.expenses || []).filter(
+          (exp) => !existingBillIds.has(exp.id)
+        );
+        const mergedPaid = Array.from(
+          new Set([
+            ...prev.paidTransferKeys,
+            ...(remoteDoc.paidTransferKeys || []),
+          ])
+        );
+        const mergedFlagged = Array.from(
+          new Set([
+            ...prev.guestFlaggedTransferKeys,
+            ...(remoteDoc.guestFlaggedTransferKeys || []),
+          ])
+        ).filter((k) => !mergedPaid.includes(k));
+
+        const nextLiveIds = prev.liveSyncGroupIds.includes(remoteDoc.tripId)
+          ? prev.liveSyncGroupIds
+          : [...prev.liveSyncGroupIds, remoteDoc.tripId];
+
+        if (
+          hasGroup &&
+          newFriends.length === 0 &&
+          newGuestBills.length === 0 &&
+          mergedPaid.length === prev.paidTransferKeys.length &&
+          mergedFlagged.length === prev.guestFlaggedTransferKeys.length
+        ) {
+          return prev;
+        }
+
+        return {
+          ...prev,
+          friends: newFriends.length ? [...prev.friends, ...newFriends] : prev.friends,
+          groups: nextGroups,
+          bills: [...newGuestBills, ...prev.bills],
+          paidTransferKeys: mergedPaid,
+          guestFlaggedTransferKeys: mergedFlagged,
+          liveSyncGroupIds: nextLiveIds,
+        };
+      });
       return true;
     } catch {
       return false;

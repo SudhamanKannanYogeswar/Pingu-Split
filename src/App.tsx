@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AddSplitBill } from './components/AddSplitBill';
 import { AppTab, BottomNav } from './components/BottomNav';
 import { GuestTripPreview } from './components/GuestTripPreview';
@@ -19,9 +19,13 @@ type ActiveScreen =
 function getInitialScreen(): ActiveScreen {
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search);
-    const trip = params.get('trip');
-    if (trip) {
-      return { kind: 'guest-preview', groupId: trip };
+    const tripParam = params.get('trip');
+    if (tripParam) {
+      return { kind: 'guest-preview', groupId: tripParam };
+    }
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    if (parts[0] === 'trip' && parts[1]) {
+      return { kind: 'guest-preview', groupId: parts[1] };
     }
   }
   return { kind: 'tab', tab: 'home' };
@@ -49,6 +53,12 @@ export default function App() {
   const [showAutoSettle, setShowAutoSettle] = useState(false);
   const [showTuneModal, setShowTuneModal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (screen.kind === 'guest-preview') {
+      void pullTripUpdates(screen.groupId);
+    }
+  }, [screen, pullTripUpdates]);
 
   const notify = (msg: string) => {
     setToast(msg);
