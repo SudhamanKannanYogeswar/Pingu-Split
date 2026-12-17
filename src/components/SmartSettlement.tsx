@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PINGU_IMAGES } from '../data/seedData';
 import { isFirebaseConfigured } from '../config/firebaseConfig';
-import { Friend, PinguState, ShareCardTheme } from '../types/pingu';
+import { AuthUserSummary, Friend, PinguState, ShareCardTheme } from '../types/pingu';
 import {
   buildTripCsvReport,
   generateQrDataUrl,
@@ -16,16 +16,20 @@ import {
   round2,
 } from '../utils/splitMath';
 import { Avatar } from './Avatar';
+import { GoogleBackupCard } from './GoogleBackupCard';
 import { RewardedActionKind, RewardedAdModal } from './RewardedAdModal';
 
 interface SmartSettlementProps {
   state: PinguState;
+  authUser: AuthUserSummary;
   groupId: string;
   onBack: () => void;
   onAddBillToGroup: (groupId: string) => void;
   onTogglePaid: (groupId: string, fromId: string, toId: string, amount: number) => void;
   onToggleLiveSync: (groupId: string) => void;
   onPullTripUpdates: (groupId: string) => Promise<void>;
+  onSyncCloudTrips: (uid: string) => Promise<number>;
+  onDismissBackupNudge: () => void;
   onUnlockTheme: (theme: ShareCardTheme) => void;
   onOpenGuestPreview: (groupId: string) => void;
   onUpdateFriendUpi: (friendId: string, upiId: string) => void;
@@ -64,18 +68,22 @@ const CARD_THEMES: {
 
 export function SmartSettlement({
   state,
+  authUser,
   groupId,
   onBack,
   onAddBillToGroup,
   onTogglePaid,
   onToggleLiveSync,
   onPullTripUpdates,
+  onSyncCloudTrips,
+  onDismissBackupNudge,
   onUnlockTheme,
   onOpenGuestPreview,
   onUpdateFriendUpi,
   onNotify,
 }: SmartSettlementProps) {
   const group = state.groups.find((g) => g.id === groupId) || state.groups[0];
+  const [mobileTab, setMobileTab] = useState<'settle' | 'card'>('settle');
   const [hopKey, setHopKey] = useState(0);
   const [cheerImgFailed, setCheerImgFailed] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -89,24 +97,34 @@ export function SmartSettlement({
     pendingTheme?: ShareCardTheme;
   } | null>(null);
 
-  const isLiveShared = state.liveSyncGroupIds.includes(group.id);
-  const liveShareUrl = `https://${state.settings.customSubdomain}/trip/${group.id}`;
+  const safeGroup = group || {
+    id: '',
+    name: 'Group',
+    description: '',
+    icon: 'group',
+    clay: 'blue' as const,
+    memberIds: ['self'],
+    updatedAtLabel: '',
+  };
+
+  const isLiveShared = group ? state.liveSyncGroupIds.includes(group.id) : false;
+  const liveShareUrl = `https://${state.settings.customSubdomain}/trip/${safeGroup.id}`;
 
   const settlement = useMemo(
     () =>
       computeGroupSettlement(
-        group,
+        safeGroup,
         state.bills,
         state.friends,
         state.paidTransferKeys,
         state.guestFlaggedTransferKeys
       ),
-    [group, state.bills, state.friends, state.paidTransferKeys, state.guestFlaggedTransferKeys]
+    [safeGroup, state.bills, state.friends, state.paidTransferKeys, state.guestFlaggedTransferKeys]
   );
 
   const groupBills = useMemo(
-    () => state.bills.filter((b) => b.groupId === group.id),
-    [state.bills, group.id]
+    () => state.bills.filter((b) => b.groupId === safeGroup.id),
+    [state.bills, safeGroup.id]
   );
 
   const primaryBill = groupBills[0];
@@ -115,7 +133,7 @@ export function SmartSettlement({
     state.friends.find((f) => f.id === id);
 
   const collectorId = useMemo(() => {
-    let bestId = primaryBill?.paidBy || group.memberIds[0] || 'priya';
+    let bestId = primaryBill?.paidBy || safeGroup.memberIds[0] || 'self';
     let bestBal = -Infinity;
     for (const [id, bal] of Object.entries(settlement.netBalances)) {
       if (bal > bestBal) {
@@ -124,24 +142,30 @@ export function SmartSettlement({
       }
     }
     return bestId;
-  }, [settlement.netBalances, primaryBill, group.memberIds]);
+  }, [settlement.netBalances, primaryBill, safeGroup.memberIds]);
 
   const collector = getFriend(collectorId);
   const collectorCollects = Math.max(0, round2(settlement.netBalances[collectorId] || 0));
-  const collectorUpi = collector?.upiId || state.settings.userUpiId;
+  const collectorUpi = (collector?.upiId || state.settings.userUpiId || '').trim();
 
   const upiUri = useMemo(
     () =>
-      buildUpiUri({
-        upiId: collectorUpi,
-        name: collector?.name || 'PinguSplit',
-        amount: settlement.pendingAmount > 0 ? settlement.pendingAmount : collectorCollects,
-        note: group.name,
-      }),
-    [collectorUpi, collector?.name, settlement.pendingAmount, collectorCollects, group.name]
+      collectorUpi
+        ? buildUpiUri({
+            upiId: collectorUpi,
+            name: collector?.name || 'Pingu',
+            amount: settlement.pendingAmount > 0 ? settlement.pendingAmount : collectorCollects,
+            note: safeGroup.name,
+          })
+        : '',
+    [collectorUpi, collector?.name, settlement.pendingAmount, collectorCollects, safeGroup.name]
   );
 
   useEffect(() => {
+    if (!upiUri) {
+      setQrDataUrl('');
+      return;
+    }
     let active = true;
     generateQrDataUrl(upiUri)
       .then((url) => {
@@ -155,11 +179,9 @@ export function SmartSettlement({
     };
   }, [upiUri]);
 
-  const replayHop = () => setHopKey((k) => k + 1);
-
   const cardRows = useMemo(
     () =>
-      group.memberIds
+      safeGroup.memberIds
         .filter((id) => id !== collectorId)
         .map((memberId) => {
           const member = getFriend(memberId);
@@ -175,8 +197,27 @@ export function SmartSettlement({
             value: formatINR(shareAmt, true),
           };
         }),
-    [group.memberIds, collectorId, settlement.memberShares, primaryBill, state.friends]
+    [safeGroup.memberIds, collectorId, settlement.memberShares, primaryBill, state.friends]
   );
+
+  if (!group) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center text-center gap-3 p-6">
+        <p className="font-title text-base font-bold text-on-surface">
+          No active group selected
+        </p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="px-5 py-2.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
+        >
+          Back to Home
+        </button>
+      </div>
+    );
+  }
+
+  const replayHop = () => setHopKey((k) => k + 1);
 
   const buildCardPayload = () => ({
     groupName: group.name,
@@ -272,6 +313,11 @@ export function SmartSettlement({
   };
 
   const handleCopyUpiLink = async () => {
+    if (!upiUri) {
+      setEditingUpi(true);
+      onNotify(`Enter ${collector?.name || 'collector'}'s UPI ID to generate link.`);
+      return;
+    }
     try {
       await navigator.clipboard.writeText(upiUri);
     } catch {
@@ -340,32 +386,71 @@ export function SmartSettlement({
     CARD_THEMES.find((t) => t.id === activeTheme) || CARD_THEMES[0];
 
   return (
-    <div className="flex flex-col gap-5 pb-10">
+    <div className="h-full flex flex-col gap-3 overflow-hidden">
       {/* Contextual Header */}
-      <header className="pt-4 pb-1 flex items-center justify-between gap-2">
+      <header className="pt-3 pb-0.5 flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
           onClick={onBack}
           aria-label="Go back"
-          className="w-10 h-10 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer"
+          className="w-9 h-9 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer"
         >
-          <span className="material-symbols-outlined text-xl" aria-hidden="true">
+          <span className="material-symbols-outlined text-lg" aria-hidden="true">
             arrow_back
           </span>
         </button>
 
-        <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface">
-          Smart Settlement
+        <h1 className="font-headline text-lg font-bold tracking-tight text-on-surface truncate">
+          {group.name}
         </h1>
 
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold shrink-0">
           Simplified
         </span>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Minimized Transfers + Live Web Link Toggle + Group Bills */}
-        <div className="lg:col-span-6 flex flex-col gap-5">
+      {/* Mobile 2-Tab View Switcher to keep Smart Settlement scroll-free */}
+      <div
+        role="tablist"
+        aria-label="Settlement view"
+        className="grid grid-cols-2 p-1 rounded-full bg-surface-container border border-outline shrink-0 lg:hidden"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'settle'}
+          onClick={() => setMobileTab('settle')}
+          className={`py-1.5 px-2 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${
+            mobileTab === 'settle'
+              ? 'bg-charcoal text-on-charcoal'
+              : 'text-on-surface-muted hover:text-on-surface'
+          }`}
+        >
+          Settle &amp; Live Link
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'card'}
+          onClick={() => setMobileTab('card')}
+          className={`py-1.5 px-2 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${
+            mobileTab === 'card'
+              ? 'bg-charcoal text-on-charcoal'
+              : 'text-on-surface-muted hover:text-on-surface'
+          }`}
+        >
+          Share Card &amp; QR
+        </button>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Column: Minimized Transfers + Live Web Link Toggle + Group Bills */}
+          <div
+            className={`lg:col-span-6 flex-col gap-4 ${
+              mobileTab === 'settle' ? 'flex' : 'hidden lg:flex'
+            }`}
+          >
           {/* Simplified Debt Summary */}
           <section aria-label="Simplified debt transactions" className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
@@ -451,6 +536,19 @@ export function SmartSettlement({
               })
             )}
           </section>
+
+          {settlement.isSettled &&
+            groupBills.length > 0 &&
+            !authUser.isGoogleLinked &&
+            !state.settings.backupNudgeDismissed && (
+              <GoogleBackupCard
+                authUser={authUser}
+                onSyncNow={onSyncCloudTrips}
+                onNotify={onNotify}
+                variant="nudge"
+                onDismissNudge={onDismissBackupNudge}
+              />
+            )}
 
           {/* Hybrid Share Live Web Link Card (Cloudflare Pages + Firebase pingu-split) */}
           <section
@@ -589,7 +687,11 @@ export function SmartSettlement({
         </div>
 
         {/* Right Column: Theme Selector + Live WhatsApp Card Preview & Share Actions */}
-        <div className="lg:col-span-6 flex flex-col gap-4">
+        <div
+          className={`lg:col-span-6 flex-col gap-3 ${
+            mobileTab === 'card' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
           <section aria-label="Shareable WhatsApp card preview" className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-title text-base font-bold text-on-surface">
@@ -739,7 +841,7 @@ export function SmartSettlement({
                         title="Click to edit UPI ID"
                         className="text-left font-mono text-xs font-semibold text-on-surface-muted hover:text-on-surface truncate cursor-pointer"
                       >
-                        {collectorUpi}
+                        {collectorUpi || '+ Tap to set UPI ID'}
                       </button>
                     )}
 
@@ -779,7 +881,7 @@ export function SmartSettlement({
                   Split free with zero login on Pingu
                 </span>
                 <span className={`font-label text-xs font-bold ${activeThemeStyle.kickerClass}`}>
-                  pingu.app
+                  {state.settings.customSubdomain || 'pingusplit.untoldopinion.com'}
                 </span>
               </div>
             </article>
@@ -826,6 +928,7 @@ export function SmartSettlement({
             </div>
           </section>
         </div>
+      </div>
       </div>
 
       {rewardedPrompt && (

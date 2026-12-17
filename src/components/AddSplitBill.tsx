@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { PINGU_IMAGES, SAMPLE_RECEIPTS } from '../data/seedData';
-import { Bill, BillItem, EntryMode, PinguState, SplitMode } from '../types/pingu';
+import { Bill, BillItem, EntryMode, Friend, PinguState, SplitMode } from '../types/pingu';
 import { calculateBillShares, formatINR, round2 } from '../utils/splitMath';
 import { Avatar } from './Avatar';
 import { RewardedAdModal } from './RewardedAdModal';
@@ -10,6 +10,7 @@ interface AddSplitBillProps {
   initialEntryMode: EntryMode;
   initialGroupId?: string;
   onBack: () => void;
+  onAddFriend: (name: string, upiId: string) => Friend | null;
   onSaveAndSettle: (bill: Omit<Bill, 'id' | 'createdAt'>) => void;
 }
 
@@ -46,42 +47,37 @@ export function AddSplitBill({
   initialEntryMode,
   initialGroupId,
   onBack,
+  onAddFriend,
   onSaveAndSettle,
 }: AddSplitBillProps) {
   const defaultGroup =
-    state.groups.find((g) => g.id === initialGroupId) ||
-    state.groups.find((g) => g.id === 'zomato-order') ||
-    state.groups[0];
+    state.groups.find((g) => g.id === initialGroupId) || state.groups[0];
 
   const [groupId, setGroupId] = useState<string>(defaultGroup?.id || '');
   const [entryMode, setEntryMode] = useState<EntryMode>(initialEntryMode);
   const [splitMode, setSplitMode] = useState<SplitMode>(
     initialEntryMode === 'ocr' ? 'itemized' : 'equal'
   );
-  const [merchant, setMerchant] = useState('Zomato • Truffles Cafe');
-  const [title, setTitle] = useState('Truffles Cafe Split');
-  const [date, setDate] = useState('16 Dec 2026');
-  const [paidBy, setPaidBy] = useState<string>('priya');
-  const [ocrConfidence, setOcrConfidence] = useState<number>(99);
-  const [taxAndFee, setTaxAndFee] = useState<number>(240);
-  const [manualSubtotal, setManualSubtotal] = useState<number>(2220);
+  const [merchant, setMerchant] = useState('');
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(() =>
+    new Date().toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+  );
+  const [paidBy, setPaidBy] = useState<string>(state.friends[0]?.id || 'self');
+  const [ocrConfidence, setOcrConfidence] = useState<number>(98);
+  const [taxAndFee, setTaxAndFee] = useState<number>(0);
+  const [manualSubtotal, setManualSubtotal] = useState<number>(0);
   const [proportionalTax, setProportionalTax] = useState<boolean>(
     state.settings.defaultProportionalTax
   );
 
-  const [items, setItems] = useState<BillItem[]>([
-    { id: 'i1', name: 'Truffle Pasta', price: 840, assignedTo: ['rahul', 'priya'] },
-    {
-      id: 'i2',
-      name: 'Paneer Tikka Pizza',
-      price: 680,
-      assignedTo: ['rahul', 'priya', 'ananya'],
-    },
-    { id: 'i3', name: 'Peri Peri Fries', price: 320, assignedTo: ['arjun', 'ananya'] },
-    { id: 'i4', name: '2x Cold Coffee', price: 380, assignedTo: ['priya', 'ananya'] },
-  ]);
+  const [items, setItems] = useState<BillItem[]>([]);
 
-  const selectedGroup = state.groups.find((g) => g.id === groupId) || state.groups[0];
+  const selectedGroup = state.groups.find((g) => g.id === groupId);
   const groupMembers = useMemo(() => {
     if (!selectedGroup) return state.friends;
     const members = state.friends.filter((f) => selectedGroup.memberIds.includes(f.id));
@@ -97,6 +93,7 @@ export function AddSplitBill({
   const [showAddItem, setShowAddItem] = useState(false);
   const [newItemName, setNewItemName] = useState('');
   const [newItemPrice, setNewItemPrice] = useState('');
+  const [inlineFriendName, setInlineFriendName] = useState('');
 
   // On-device receipt OCR state (images remain strictly local)
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -109,13 +106,32 @@ export function AddSplitBill({
   const [validationError, setValidationError] = useState('');
   const [pinguImgError, setPinguImgError] = useState(false);
 
+  const handleInlineAddFriend = () => {
+    if (!inlineFriendName.trim()) return;
+    const created = onAddFriend(inlineFriendName.trim(), '');
+    if (created) {
+      setParticipantIds((prev) =>
+        prev.includes(created.id) ? prev : [...prev, created.id]
+      );
+      setItems((prev) =>
+        prev.map((item) => ({
+          ...item,
+          assignedTo: item.assignedTo.includes(created.id)
+            ? item.assignedTo
+            : [...item.assignedTo, created.id],
+        }))
+      );
+    }
+    setInlineFriendName('');
+  };
+
   const handleGroupChange = (nextGroupId: string) => {
     setGroupId(nextGroupId);
     const nextGroup = state.groups.find((g) => g.id === nextGroupId);
     if (nextGroup) {
       setParticipantIds(nextGroup.memberIds);
       if (!nextGroup.memberIds.includes(paidBy)) {
-        setPaidBy(nextGroup.memberIds[0] || 'aarav');
+        setPaidBy(nextGroup.memberIds[0] || 'self');
       }
     }
   };
@@ -339,7 +355,7 @@ export function AddSplitBill({
     }
 
     onSaveAndSettle({
-      groupId: selectedGroup?.id || state.groups[0].id,
+      groupId: selectedGroup?.id || `group-${Date.now()}`,
       title: title.trim() || merchant.trim() || 'Shared Bill',
       merchant: merchant.trim() || 'Shared Expense',
       date,
@@ -358,9 +374,9 @@ export function AddSplitBill({
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-28">
+    <div className="h-full flex flex-col gap-2.5 overflow-hidden">
       {/* Contextual Header */}
-      <header className="pt-4 pb-1 flex items-center justify-between gap-2">
+      <header className="pt-3 pb-0.5 flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
           onClick={onBack}
@@ -393,7 +409,8 @@ export function AddSplitBill({
         </div>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left column on desktop: Mode Toggle, Group/Payer bar, Bill Summary Card */}
         <div className="lg:col-span-5 flex flex-col gap-4">
           {/* Top Toggle Pill: Manual Entry vs Scan Receipt (OCR) */}
@@ -446,8 +463,9 @@ export function AddSplitBill({
                     setMerchant(e.target.value);
                     setTitle(e.target.value);
                   }}
+                  placeholder="Merchant or bill name..."
                   aria-label="Merchant name"
-                  className="bg-transparent font-label text-xs font-bold text-on-electric-lime focus:outline-none w-36 truncate"
+                  className="bg-transparent font-label text-xs font-bold text-on-electric-lime placeholder:text-on-electric-lime/60 focus:outline-none w-40 truncate"
                 />
               </div>
               <input
@@ -508,11 +526,15 @@ export function AddSplitBill({
                   onChange={(e) => handleGroupChange(e.target.value)}
                   className="w-full rounded-xl border border-outline bg-surface px-2.5 py-1.5 text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
                 >
-                  {state.groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))}
+                  {state.groups.length === 0 ? (
+                    <option value="">New Quick Group</option>
+                  ) : (
+                    state.groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
               <div>
@@ -531,6 +553,24 @@ export function AddSplitBill({
                   ))}
                 </select>
               </div>
+            </div>
+
+            {/* Inline Quick-Add Friend for Clean Starts */}
+            <div className="flex items-center gap-1.5 pt-1">
+              <input
+                type="text"
+                value={inlineFriendName}
+                onChange={(e) => setInlineFriendName(e.target.value)}
+                placeholder="+ Add friend to split with..."
+                className="flex-1 min-w-0 rounded-xl border border-outline bg-surface px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+              />
+              <button
+                type="button"
+                onClick={handleInlineAddFriend}
+                className="px-3 py-1.5 rounded-xl bg-charcoal text-on-charcoal font-label text-xs font-bold shrink-0 cursor-pointer"
+              >
+                + Friend
+              </button>
             </div>
 
             {/* On-Device ML Kit OCR Upload & Sample Presets */}
@@ -712,6 +752,21 @@ export function AddSplitBill({
                     className="px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
                   >
                     Add
+                  </button>
+                </div>
+              )}
+
+              {items.length === 0 && !showAddItem && (
+                <div className="bg-surface-card rounded-[20px] p-4 border border-dashed border-outline text-center flex flex-col items-center gap-2">
+                  <p className="font-body text-xs text-on-surface-muted">
+                    No dishes or line items yet. Add items manually, paste receipt text, or tap a sample receipt above.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddItem(true)}
+                    className="px-4 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
+                  >
+                    + Add First Item
                   </button>
                 </div>
               )}
@@ -1000,13 +1055,14 @@ export function AddSplitBill({
           )}
         </div>
       </div>
+      </div>
 
-      {/* Sticky Bottom CTA */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30">
+      {/* Non-overlapping Bottom CTA Footer */}
+      <div className="shrink-0 pt-1 pb-2 max-w-[358px] w-full mx-auto">
         <button
           type="button"
           onClick={handleGenerateSettlement}
-          className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-lg transition-transform duration-150 hover:bg-lime-deep active:scale-95 cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-lg transition-transform duration-150 hover:bg-lime-deep active:scale-95 cursor-pointer"
         >
           <span>Generate Settlement Card</span>
           <span className="material-symbols-outlined text-xl" aria-hidden="true">

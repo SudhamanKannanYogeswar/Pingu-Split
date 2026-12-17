@@ -21,7 +21,12 @@ npx cap add android
 npx cap open android
 ```
 Optional native plugins to install inside the Capacitor project before Play Store submission:
-- `@capacitor-community/admob` (real AdMob banners & rewarded video ads)
+- `@capacitor-community/admob` — already wired in `src/config/admobConfig.ts` (`ca-app-pub-7279678697929131~9542340601` / banner `ca-app-pub-7279678697929131/3990631026`). Add this inside `android/app/src/main/AndroidManifest.xml` under `<application>`:
+  ```xml
+  <meta-data
+    android:name="com.google.android.gms.ads.APPLICATION_ID"
+    android:value="ca-app-pub-7279678697929131~9542340601" />
+  ```
 - `@capacitor-mlkit/text-recognition` (on-device Google ML Kit receipt OCR)
 - Custom Android `NotificationListenerService` plugin (strictly on-device UPI alert matching)
 

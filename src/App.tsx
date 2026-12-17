@@ -34,18 +34,22 @@ function getInitialScreen(): ActiveScreen {
 export default function App() {
   const {
     state,
+    authUser,
     addBill,
     createGroup,
     toggleTransferPaid,
-    flagTransferByGuest,
+    guestAddExpense,
+    guestFlagTransferPaid,
     markAllGroupTransfersPaid,
     toggleGroupLiveSync,
     pullTripUpdates,
+    restoreOrganizerTrips,
     unlockCardTheme,
     updateFriendUpi,
     addFriend,
     updateSettings,
     resetDemoData,
+    loadDemoData,
   } = usePinguStore();
 
   const [screen, setScreen] = useState<ActiveScreen>(() => getInitialScreen());
@@ -78,18 +82,29 @@ export default function App() {
   const currentTab: AppTab = screen.kind === 'tab' ? screen.tab : 'home';
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface font-body">
+    <div className="h-dvh overflow-hidden bg-surface text-on-surface font-body flex flex-col">
       <OfflineIndicator />
 
-      <div className="min-h-screen max-w-[430px] lg:max-w-5xl mx-auto px-4 sm:px-6 flex flex-col relative pb-28">
+      <div
+        className={`flex-1 min-h-0 max-w-[430px] lg:max-w-5xl w-full mx-auto px-4 sm:px-6 flex flex-col relative overflow-hidden ${
+          screen.kind === 'tab' ? 'pb-20' : 'pb-2'
+        }`}
+      >
         {screen.kind === 'tab' && screen.tab === 'home' && (
           <HomeDashboard
             state={state}
+            authUser={authUser}
             onOpenAddBill={(mode, gId) => openAddBill(mode, gId)}
             onOpenGroupSettlement={openSettlement}
+            onOpenGroupsTab={() => setScreen({ kind: 'tab', tab: 'groups' })}
             onOpenNewTrip={() => setShowNewTrip(true)}
             onOpenAutoSettle={() => setShowAutoSettle(true)}
             onOpenTuneSettings={() => setShowTuneModal(true)}
+            onSyncCloudTrips={restoreOrganizerTrips}
+            onDismissBackupNudge={() =>
+              updateSettings({ backupNudgeDismissed: true })
+            }
+            onNotify={notify}
           />
         )}
 
@@ -109,9 +124,12 @@ export default function App() {
         {screen.kind === 'tab' && screen.tab === 'settings' && (
           <SettingsView
             state={state}
+            authUser={authUser}
             onUpdateSettings={updateSettings}
             onAddFriend={addFriend}
+            onSyncCloudTrips={restoreOrganizerTrips}
             onResetDemoData={resetDemoData}
+            onLoadDemoData={loadDemoData}
             onNotify={notify}
           />
         )}
@@ -122,6 +140,7 @@ export default function App() {
             initialEntryMode={screen.entryMode}
             initialGroupId={screen.groupId}
             onBack={() => setScreen({ kind: 'tab', tab: 'home' })}
+            onAddFriend={addFriend}
             onSaveAndSettle={(billInput) => {
               const created = addBill(billInput);
               notify(`Added ${created.title}`);
@@ -133,6 +152,7 @@ export default function App() {
         {screen.kind === 'settlement' && (
           <SmartSettlement
             state={state}
+            authUser={authUser}
             groupId={screen.groupId}
             onBack={() => setScreen({ kind: 'tab', tab: 'home' })}
             onAddBillToGroup={(gId) => openAddBill('ocr', gId)}
@@ -148,6 +168,10 @@ export default function App() {
                   : 'Trip is up to date locally.'
               );
             }}
+            onSyncCloudTrips={restoreOrganizerTrips}
+            onDismissBackupNudge={() =>
+              updateSettings({ backupNudgeDismissed: true })
+            }
             onUnlockTheme={unlockCardTheme}
             onOpenGuestPreview={(gId) =>
               setScreen({ kind: 'guest-preview', groupId: gId })
@@ -165,11 +189,11 @@ export default function App() {
               setScreen({ kind: 'settlement', groupId: screen.groupId })
             }
             onGuestAddExpense={(billInput) => {
-              const created = addBill(billInput);
+              const created = guestAddExpense(billInput);
               notify(`Guest logged ${created.title}`);
             }}
             onGuestFlagPaid={(gId, fromId, toId, amount) => {
-              flagTransferByGuest(gId, fromId, toId, amount);
+              guestFlagTransferPaid(gId, fromId, toId, amount);
               notify('Flagged as paid — awaiting organizer approval!');
             }}
           />
@@ -190,6 +214,7 @@ export default function App() {
         <NewTripModal
           friends={state.friends}
           onClose={() => setShowNewTrip(false)}
+          onAddFriend={addFriend}
           onCreateGroup={(payload) => {
             const created = createGroup(payload);
             notify(`Created ${created.name}`);

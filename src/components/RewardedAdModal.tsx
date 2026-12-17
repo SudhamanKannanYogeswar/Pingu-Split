@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PINGU_IMAGES } from '../data/seedData';
+import { showNativeRewardedAd } from '../services/admobService';
 
 export type RewardedActionKind = 'ocr' | 'export' | 'theme';
 
@@ -53,6 +54,15 @@ export function RewardedAdModal({
     return () => window.clearTimeout(timer);
   }, [playing, secondsLeft, onComplete]);
 
+  const handleStartReward = async () => {
+    const result = await showNativeRewardedAd();
+    if (result === 'rewarded') {
+      onComplete();
+      return;
+    }
+    setPlaying(true);
+  };
+
   const copy = COPY_BY_KIND[kind];
 
   return (
@@ -65,7 +75,7 @@ export function RewardedAdModal({
       <div className="w-full max-w-[410px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-6 shadow-xl flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold">
-            AdMob Rewarded Preview
+            AdMob Rewarded
           </span>
           <button
             type="button"
@@ -110,7 +120,7 @@ export function RewardedAdModal({
           <div className="flex flex-col gap-2">
             <button
               type="button"
-              onClick={() => setPlaying(true)}
+              onClick={() => void handleStartReward()}
               className="w-full py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-md hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer inline-flex items-center justify-center gap-2"
             >
               <span className="material-symbols-outlined text-xl">play_circle</span>

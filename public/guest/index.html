@@ -66,6 +66,40 @@
         font-weight: 800;
         font-size: 18px;
         border: 2px solid var(--lime);
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .mascot img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .not-found-card {
+        display: none;
+        background: var(--charcoal);
+        color: #ffffff;
+        border-radius: 24px;
+        padding: 28px 22px;
+        text-align: center;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      .not-found-card.open { display: flex; }
+      .not-found-mascot {
+        width: 68px;
+        height: 68px;
+        border-radius: 20px;
+        border: 2px solid var(--lime);
+        overflow: hidden;
+        background: #181d12;
+      }
+      .not-found-mascot img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
       }
       .pill {
         background: var(--soft);
@@ -164,7 +198,9 @@
     <main class="wrap">
       <header class="header">
         <div class="brand">
-          <div class="mascot" aria-hidden="true">P</div>
+          <div class="mascot" aria-hidden="true">
+            <img src="/icon.svg" alt="" />
+          </div>
           <div>
             <div style="font-size:12px;color:var(--muted);font-weight:600;">Pingu Guest View</div>
             <h1 id="trip-name" style="margin:0;font-size:18px;font-weight:800;">Loading trip...</h1>
@@ -173,7 +209,26 @@
         <span class="pill">No login needed</span>
       </header>
 
-      <section class="hero" aria-label="Trip summary">
+      <section id="not-found-card" class="not-found-card" aria-label="Trip not found">
+        <div class="not-found-mascot" aria-hidden="true">
+          <img src="/icon.svg" alt="Pingu mascot" />
+        </div>
+        <h2 style="margin:0;font-size:18px;font-weight:800;color:#ffffff;">
+          Trip not found or live link disabled
+        </h2>
+        <p style="margin:0;font-size:13px;color:#dde6cb;line-height:1.5;max-width:290px;">
+          Ask the trip organizer to turn on &ldquo;Share Live Web Link&rdquo; in Pingu and resend the link.
+        </p>
+        <a
+          href="/"
+          class="btn btn-lime"
+          style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;margin-top:4px;"
+        >
+          Open Pingu App
+        </a>
+      </section>
+
+      <section id="hero-card" class="hero" aria-label="Trip summary">
         <span class="hero-kicker" id="trip-meta">1 Firestore read • Live sync</span>
         <p class="hero-total" id="trip-total">₹0.00</p>
         <div style="font-size:12px;color:var(--outline);" id="trip-sub">
@@ -181,7 +236,7 @@
         </div>
       </section>
 
-      <section class="card" aria-label="Minimized transfers">
+      <section id="transfers-card" class="card" aria-label="Minimized transfers">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <h2 style="margin:0;font-size:16px;font-weight:700;">Who Owes Whom</h2>
           <span style="font-size:12px;color:var(--muted);">Simplified</span>
@@ -189,7 +244,7 @@
         <div id="transfers-list"></div>
       </section>
 
-      <section class="card" aria-label="Guest quick expense">
+      <section id="expense-card" class="card" aria-label="Guest quick expense">
         <button id="toggle-expense-btn" type="button" class="btn btn-dark">+ Add Expense</button>
         <form id="expense-form" class="form">
           <input id="exp-title" type="text" placeholder="What did you pay for?" required />
@@ -227,34 +282,23 @@
 
       const params = new URLSearchParams(window.location.search);
       const pathParts = window.location.pathname.split('/').filter(Boolean);
-      const tripId = params.get('trip') || (pathParts[0] === 'trip' ? pathParts[1] : 'goa-trip');
+      const rawTripId = params.get('trip') || (pathParts[0] === 'trip' ? pathParts[1] : '');
+      const tripId = /^[a-zA-Z0-9_\-]{6,64}$/.test(rawTripId || '') ? rawTripId : '';
 
       const isConfigured = !firebaseConfig.apiKey.startsWith('PASTE_');
       const db = isConfigured
         ? getFirestore(initializeApp(firebaseConfig), firebaseConfig.firestoreDatabaseId)
         : null;
 
-      let tripData = {
-        tripId,
-        name: 'Goa Weekend Trip',
-        friends: [
-          { id: 'aarav', name: 'Aarav', upiId: 'aarav@okaxis' },
-          { id: 'rahul', name: 'Rahul', upiId: 'rahul@okicici' },
-          { id: 'priya', name: 'Priya', upiId: 'priya@okaxis' },
-          { id: 'ananya', name: 'Ananya', upiId: 'ananya@okhdfcbank' }
-        ],
-        expenses: [
-          { id: 'b1', title: 'Brittos Beach Shack', paidBy: 'aarav', subtotal: 4450, taxAndFee: 400, participantIds: ['aarav', 'rahul', 'priya', 'ananya'] }
-        ],
-        paidTransferKeys: [],
-        guestFlaggedTransferKeys: []
-      };
+      let tripData = null;
 
       async function loadTrip() {
-        if (db) {
+        if (db && tripId) {
           try {
             const snap = await getDoc(doc(db, 'trips', tripId));
-            if (snap.exists()) tripData = snap.data();
+            if (snap.exists()) {
+              tripData = snap.data();
+            }
           } catch (err) {
             console.warn('Offline or Firestore read fallback:', err);
           }
@@ -302,14 +346,33 @@
       }
 
       function render() {
+        const notFoundCard = document.getElementById('not-found-card');
+        const heroCard = document.getElementById('hero-card');
+        const transfersCard = document.getElementById('transfers-card');
+        const expenseCard = document.getElementById('expense-card');
+
+        if (!tripData) {
+          document.getElementById('trip-name').textContent = 'Trip Unavailable';
+          notFoundCard.classList.add('open');
+          heroCard.style.display = 'none';
+          transfersCard.style.display = 'none';
+          expenseCard.style.display = 'none';
+          return;
+        }
+
+        notFoundCard.classList.remove('open');
+        heroCard.style.display = 'flex';
+        transfersCard.style.display = 'flex';
+        expenseCard.style.display = 'flex';
+
         document.getElementById('trip-name').textContent = tripData.name;
         const { total, transfers } = computeTransfers(tripData);
         document.getElementById('trip-total').textContent = '₹' + total.toLocaleString('en-IN');
-        document.getElementById('trip-sub').textContent = `${tripData.friends.length} friends • ${tripData.expenses.length} expenses`;
+        document.getElementById('trip-sub').textContent = `${(tripData.friends || []).length} friends • ${(tripData.expenses || []).length} expenses`;
 
         const select = document.getElementById('exp-payer');
         select.innerHTML = '';
-        tripData.friends.forEach(f => {
+        (tripData.friends || []).forEach(f => {
           const opt = document.createElement('option');
           opt.value = f.id;
           opt.textContent = `Paid by ${f.name}`;
@@ -345,11 +408,13 @@
           btn.disabled = isPaid || isFlagged;
           btn.onclick = async () => {
             tripData.guestFlaggedTransferKeys = [...(tripData.guestFlaggedTransferKeys || []), t.key];
-            if (db) {
+            const nextUpdatedAt = Math.max(Date.now(), (tripData.updatedAt || 0) + 1);
+            tripData.updatedAt = nextUpdatedAt;
+            if (db && tripId) {
               try {
                 await updateDoc(doc(db, 'trips', tripId), {
                   guestFlaggedTransferKeys: arrayUnion(t.key),
-                  updatedAt: Date.now()
+                  updatedAt: nextUpdatedAt
                 });
               } catch (err) {
                 console.warn('Could not sync flag to Firestore:', err);
@@ -370,12 +435,14 @@
 
       document.getElementById('expense-form').onsubmit = async (e) => {
         e.preventDefault();
+        if (!tripData) return;
         const title = document.getElementById('exp-title').value.trim();
         const amount = Number(document.getElementById('exp-amount').value);
         const paidBy = document.getElementById('exp-payer').value;
         if (!title || amount <= 0) return;
+        const now = Date.now();
         const expense = {
-          id: 'guest-' + Date.now(),
+          id: 'guest-' + now,
           groupId: tripId,
           title,
           merchant: title,
@@ -386,16 +453,18 @@
           subtotal: amount,
           taxAndFee: 0,
           proportionalTax: false,
-          participantIds: tripData.friends.map(f => f.id),
-          createdAt: Date.now(),
+          participantIds: (tripData.friends || []).map(f => f.id),
+          createdAt: now,
           addedByGuest: true
         };
-        tripData.expenses.unshift(expense);
-        if (db) {
+        tripData.expenses = [expense, ...(tripData.expenses || [])];
+        const nextUpdatedAt = Math.max(now, (tripData.updatedAt || 0) + 1);
+        tripData.updatedAt = nextUpdatedAt;
+        if (db && tripId) {
           try {
             await updateDoc(doc(db, 'trips', tripId), {
               expenses: arrayUnion(expense),
-              updatedAt: Date.now()
+              updatedAt: nextUpdatedAt
             });
           } catch (err) {
             console.warn('Could not sync guest expense to Firestore:', err);

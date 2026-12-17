@@ -1,15 +1,24 @@
-import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
-import { getAuth, Auth } from 'firebase/auth';
 import {
+  arrayUnion,
+  collection,
   doc,
   getDoc,
-  getDocFromServer,
+  getDocs,
   getFirestore,
+  limit,
+  query,
   setDoc,
+  updateDoc,
+  where,
   Firestore,
 } from 'firebase/firestore';
-import { firebaseConfig, isFirebaseConfigured } from '../config/firebaseConfig';
-import { FirestoreTripDoc, Group, PinguState } from '../types/pingu';
+import { firebaseConfig } from '../config/firebaseConfig';
+import { Bill, FirestoreTripDoc, Group, PinguState } from '../types/pingu';
+import {
+  ensureAnonymousAuth,
+  getFirebaseApp,
+  getFirebaseAuth,
+} from './firebaseAuth';
 
 const LOCAL_LIVE_CACHE_KEY = 'pingusplit_live_trips_v1';
 
@@ -39,36 +48,18 @@ export interface FirestoreErrorInfo {
   };
 }
 
-let cachedApp: FirebaseApp | null = null;
 let cachedDb: Firestore | null = null;
-let cachedAuth: Auth | null = null;
-let connectionTested = false;
-
-function getAppInstance(): FirebaseApp | null {
-  if (!isFirebaseConfigured()) {
-    return null;
-  }
-  if (!cachedApp) {
-    cachedApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-  }
-  return cachedApp;
-}
-
-function getAuthInstance(): Auth | null {
-  const app = getAppInstance();
-  if (!app) return null;
-  if (!cachedAuth) {
-    cachedAuth = getAuth(app);
-  }
-  return cachedAuth;
-}
+const knownServerTripMeta = new Map<
+  string,
+  { organizerUid: string; lastUpdatedAt: number }
+>();
 
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
   path: string | null
 ): never {
-  const currentUser = getAuthInstance()?.currentUser;
+  const currentUser = getFirebaseAuth()?.currentUser;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
@@ -91,7 +82,7 @@ export function handleFirestoreError(
 }
 
 function getDb(): Firestore | null {
-  const app = getAppInstance();
+  const app = getFirebaseApp();
   if (!app) {
     return null;
   }
@@ -100,24 +91,14 @@ function getDb(): Firestore | null {
       ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
       : getFirestore(app);
   }
-  if (!connectionTested) {
-    connectionTested = true;
-    void testConnection(cachedDb);
-  }
   return cachedDb;
 }
 
-async function testConnection(db: Firestore): Promise<void> {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
-  }
-}
-
-export function buildTripDocument(group: Group, state: PinguState): FirestoreTripDoc {
+export function buildTripDocument(
+  group: Group,
+  state: PinguState,
+  organizerUid: string
+): FirestoreTripDoc {
   const members = state.friends
     .filter((f) => group.memberIds.includes(f.id))
     .slice(0, 30)
@@ -133,11 +114,15 @@ export function buildTripDocument(group: Group, state: PinguState): FirestoreTri
     .filter((k) => k.startsWith(`${group.id}:`))
     .slice(0, 200);
 
+  const serverMeta = knownServerTripMeta.get(group.id);
+  const updatedAt = Math.max(Date.now(), (serverMeta?.lastUpdatedAt || 0) + 1);
+
   return {
     tripId: group.id,
-    name: group.name.slice(0, 80),
+    organizerUid: (group.organizerUid || organizerUid).slice(0, 128),
+    name: (group.name || 'Trip').slice(0, 80),
     icon: (group.icon || 'receipt_long').slice(0, 40),
-    updatedAt: Date.now(),
+    updatedAt,
     friends: members,
     expenses,
     paidTransferKeys,
@@ -175,24 +160,59 @@ function isPermissionError(error: unknown): boolean {
 export async function syncTripDocument(
   group: Group,
   state: PinguState
-): Promise<{ mode: 'firestore' | 'local-preview'; syncedAt: number }> {
-  const tripDoc = buildTripDocument(group, state);
+): Promise<{
+  mode: 'firestore' | 'local-preview';
+  syncedAt: number;
+  organizerUid: string;
+}> {
+  // Silent Anonymous Auth ensures organizerUid is always available when syncing live trips
+  const uid = await ensureAnonymousAuth();
+  const effectiveUid = group.organizerUid || uid || 'local-device';
+  const tripDoc = buildTripDocument(group, state, effectiveUid);
   saveLocalLiveCache(tripDoc);
 
   const db = getDb();
-  if (!db) {
-    return { mode: 'local-preview', syncedAt: tripDoc.updatedAt };
+  if (!db || !uid) {
+    return {
+      mode: 'local-preview',
+      syncedAt: tripDoc.updatedAt,
+      organizerUid: tripDoc.organizerUid,
+    };
+  }
+
+  const serverMeta = knownServerTripMeta.get(tripDoc.tripId);
+  const ownerMismatch =
+    (group.organizerUid && group.organizerUid !== uid) ||
+    (serverMeta?.organizerUid && serverMeta.organizerUid !== uid);
+  if (ownerMismatch) {
+    return {
+      mode: 'local-preview',
+      syncedAt: tripDoc.updatedAt,
+      organizerUid: group.organizerUid || serverMeta?.organizerUid || '',
+    };
   }
 
   const docPath = `trips/${tripDoc.tripId}`;
   try {
     await setDoc(doc(db, 'trips', tripDoc.tripId), tripDoc);
-    return { mode: 'firestore', syncedAt: tripDoc.updatedAt };
+    knownServerTripMeta.set(tripDoc.tripId, {
+      organizerUid: tripDoc.organizerUid,
+      lastUpdatedAt: tripDoc.updatedAt,
+    });
+    return {
+      mode: 'firestore',
+      syncedAt: tripDoc.updatedAt,
+      organizerUid: tripDoc.organizerUid,
+    };
   } catch (error) {
     if (isPermissionError(error)) {
       handleFirestoreError(error, OperationType.WRITE, docPath);
     }
-    return { mode: 'local-preview', syncedAt: tripDoc.updatedAt };
+    return {
+      mode: 'local-preview',
+      syncedAt: tripDoc.updatedAt,
+      organizerUid: tripDoc.organizerUid,
+    };
   }
 }
 
@@ -206,6 +226,12 @@ export async function fetchTripDocument(
       const snap = await getDoc(doc(db, 'trips', tripId));
       if (snap.exists()) {
         const data = snap.data() as FirestoreTripDoc;
+        if (data.organizerUid && data.updatedAt) {
+          knownServerTripMeta.set(tripId, {
+            organizerUid: data.organizerUid,
+            lastUpdatedAt: data.updatedAt,
+          });
+        }
         saveLocalLiveCache(data);
         return data;
       }
@@ -217,4 +243,114 @@ export async function fetchTripDocument(
     }
   }
   return readLocalLiveCache(tripId);
+}
+
+/**
+ * Fetches all live trips owned by the authenticated organizer UID
+ * (used when signing into Google on a new device to restore backups).
+ */
+export async function fetchOrganizerTrips(
+  organizerUid: string
+): Promise<FirestoreTripDoc[]> {
+  const db = getDb();
+  if (!db || !organizerUid) return [];
+
+  try {
+    const q = query(
+      collection(db, 'trips'),
+      where('organizerUid', '==', organizerUid),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    const docs: FirestoreTripDoc[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as FirestoreTripDoc;
+      if (data?.tripId) {
+        knownServerTripMeta.set(data.tripId, {
+          organizerUid: data.organizerUid || organizerUid,
+          lastUpdatedAt: data.updatedAt || Date.now(),
+        });
+        saveLocalLiveCache(data);
+        docs.push(data);
+      }
+    });
+    return docs;
+  } catch (error) {
+    if (isPermissionError(error)) {
+      handleFirestoreError(error, OperationType.LIST, 'trips');
+    }
+    return [];
+  }
+}
+
+/**
+ * Unauthenticated guest write (Action 2 in firestore.rules):
+ * Appends a single expense and advances `updatedAt` monotonically.
+ */
+export async function submitGuestExpense(
+  tripId: string,
+  bill: Bill,
+  knownUpdatedAt = 0
+): Promise<boolean> {
+  const db = getDb();
+  if (!db || !tripId) return false;
+
+  const serverMeta = knownServerTripMeta.get(tripId);
+  const nextUpdatedAt = Math.max(
+    Date.now(),
+    (serverMeta?.lastUpdatedAt || knownUpdatedAt || 0) + 1
+  );
+
+  try {
+    await updateDoc(doc(db, 'trips', tripId), {
+      expenses: arrayUnion(bill),
+      updatedAt: nextUpdatedAt,
+    });
+    if (serverMeta) {
+      knownServerTripMeta.set(tripId, {
+        ...serverMeta,
+        lastUpdatedAt: nextUpdatedAt,
+      });
+    }
+    return true;
+  } catch (error) {
+    console.warn('Could not sync guest expense to Firestore:', error);
+    return false;
+  }
+}
+
+/**
+ * Unauthenticated guest write (Action 3 in firestore.rules):
+ * Flags a transfer as paid ("I Paid") and advances `updatedAt` monotonically.
+ */
+export async function submitGuestFlagPaid(
+  tripId: string,
+  transferKey: string,
+  knownUpdatedAt = 0
+): Promise<boolean> {
+  const db = getDb();
+  if (!db || !tripId || !transferKey) return false;
+
+  const serverMeta = knownServerTripMeta.get(tripId);
+  const nextUpdatedAt = Math.max(
+    Date.now(),
+    (serverMeta?.lastUpdatedAt || knownUpdatedAt || 0) + 1
+  );
+
+  try {
+    await updateDoc(doc(db, 'trips', tripId), {
+      guestFlaggedTransferKeys: arrayUnion(transferKey),
+      updatedAt: nextUpdatedAt,
+    });
+    if (serverMeta) {
+      knownServerTripMeta.set(tripId, {
+        ...serverMeta,
+        lastUpdatedAt: nextUpdatedAt,
+      });
+    }
+    return true;
+  } catch (error) {
+    console.warn('Could not sync guest payment flag to Firestore:', error);
+    return false;
+  }
 }

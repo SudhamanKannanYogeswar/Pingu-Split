@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
+import { ADMOB_CONFIG } from '../config/admobConfig';
 import { isFirebaseConfigured } from '../config/firebaseConfig';
-import { PinguSettings, PinguState } from '../types/pingu';
+import { AuthUserSummary, PinguSettings, PinguState } from '../types/pingu';
 import { computeGroupSettlement, formatINR } from '../utils/splitMath';
+import { AdBanner } from './AdBanner';
 import { Avatar } from './Avatar';
+import { GoogleBackupCard } from './GoogleBackupCard';
 import { PWAInstallButton } from './PWAInstallBanner';
 
 interface GroupsViewProps {
@@ -42,10 +45,10 @@ export function GroupsView({
     });
 
   return (
-    <div className="flex flex-col gap-5 pb-28">
-      <header className="pt-4 flex items-center justify-between gap-2">
+    <div className="h-full flex flex-col gap-3 overflow-hidden">
+      <header className="pt-3 flex items-center justify-between gap-2 shrink-0">
         <div>
-          <h1 className="font-headline text-2xl font-bold tracking-tight text-on-surface">
+          <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface">
             Groups
           </h1>
           <p className="font-body text-xs text-on-surface-muted">
@@ -56,14 +59,14 @@ export function GroupsView({
         <button
           type="button"
           onClick={onOpenNewTrip}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold shadow-sm hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
+          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold shadow-sm hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
         >
           <span className="material-symbols-outlined text-base">add</span>
           New Group
         </button>
       </header>
 
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col sm:flex-row gap-2 shrink-0">
         <div className="relative flex-1">
           <span className="material-symbols-outlined text-lg text-on-surface-muted absolute left-3.5 top-1/2 -translate-y-1/2">
             search
@@ -73,7 +76,7 @@ export function GroupsView({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search groups..."
-            className="w-full rounded-full border border-outline bg-surface-card pl-10 pr-4 py-2.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+            className="w-full rounded-full border border-outline bg-surface-card pl-10 pr-4 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
           />
         </div>
 
@@ -83,7 +86,7 @@ export function GroupsView({
               key={tab}
               type="button"
               onClick={() => setFilter(tab)}
-              className={`px-3.5 py-1.5 rounded-full font-label text-xs font-bold capitalize transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-full font-label text-xs font-bold capitalize transition-colors cursor-pointer ${
                 filter === tab
                   ? 'bg-charcoal text-on-charcoal'
                   : 'text-on-surface-muted hover:text-on-surface'
@@ -95,86 +98,103 @@ export function GroupsView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {items.map(({ group, settlement }) => (
-          <div
-            key={group.id}
-            className="bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-3"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-[16px] clay-blue flex items-center justify-center shrink-0">
-                  <span className="material-symbols-outlined text-xl text-on-frost-blue">
-                    {group.icon}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+        {items.length === 0 ? (
+          <div className="h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-3">
+            <span className="material-symbols-outlined text-3xl text-on-surface-muted">
+              groups
+            </span>
+            <div>
+              <p className="font-title text-sm font-bold text-on-surface">
+                {state.groups.length === 0 ? 'No groups yet' : 'No matching groups'}
+              </p>
+              <p className="font-body text-xs text-on-surface-muted mt-0.5">
+                Create a group for a trip, flat, or dinner split.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenNewTrip}
+              className="px-4 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
+            >
+              + Create First Group
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {items.map(({ group, settlement }) => (
+              <div
+                key={group.id}
+                className="bg-surface-card rounded-[22px] p-3.5 border border-outline shadow-sm flex flex-col gap-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-[14px] clay-blue flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined text-lg text-on-frost-blue">
+                        {group.icon}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="font-title text-sm font-bold text-on-surface truncate">
+                        {group.name}
+                      </h2>
+                      <p className="font-body text-[11px] text-on-surface-muted truncate">
+                        {group.memberIds.length} member
+                        {group.memberIds.length === 1 ? '' : 's'} • {group.updatedAtLabel}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full font-label text-[11px] font-bold shrink-0 ${
+                      settlement.isSettled
+                        ? 'bg-electric-lime text-on-electric-lime'
+                        : 'bg-warning-soft text-on-warning-soft'
+                    }`}
+                  >
+                    {settlement.isSettled ? 'Settled' : 'Pending'}
                   </span>
                 </div>
-                <div className="min-w-0">
-                  <h2 className="font-title text-base font-bold text-on-surface truncate">
-                    {group.name}
-                  </h2>
-                  <p className="font-body text-xs text-on-surface-muted truncate">
-                    {group.memberIds.length} members • {group.updatedAtLabel}
-                  </p>
+
+                <div className="flex items-center justify-between pt-1.5 border-t border-outline">
+                  <div className="flex -space-x-2">
+                    {group.memberIds.slice(0, 4).map((mId) => (
+                      <Avatar
+                        key={mId}
+                        friend={state.friends.find((f) => f.id === mId)}
+                        sizeClass="w-6 h-6"
+                        className="border-2 border-surface-card"
+                      />
+                    ))}
+                  </div>
+                  <span className="font-headline text-base font-bold tabular-nums text-on-surface">
+                    {formatINR(settlement.totalSpent)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenAddBill(group.id)}
+                    className="py-1.5 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer"
+                  >
+                    + Add Bill
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenGroupSettlement(group.id)}
+                    className="py-1.5 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    Settle &amp; Share
+                  </button>
                 </div>
               </div>
-
-              <span
-                className={`px-2.5 py-1 rounded-full font-label text-xs font-bold shrink-0 ${
-                  settlement.isSettled
-                    ? 'bg-electric-lime text-on-electric-lime'
-                    : 'bg-warning-soft text-on-warning-soft'
-                }`}
-              >
-                {settlement.isSettled ? 'Settled' : 'Pending'}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-outline">
-              <div className="flex -space-x-2">
-                {group.memberIds.slice(0, 4).map((mId) => (
-                  <Avatar
-                    key={mId}
-                    friend={state.friends.find((f) => f.id === mId)}
-                    sizeClass="w-7 h-7"
-                    className="border-2 border-surface-card"
-                  />
-                ))}
-              </div>
-              <span className="font-headline text-lg font-bold tabular-nums text-on-surface">
-                {formatINR(settlement.totalSpent)}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => onOpenAddBill(group.id)}
-                className="py-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer"
-              >
-                + Add Bill
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenGroupSettlement(group.id)}
-                className="py-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
-              >
-                Settle &amp; Share
-              </button>
-            </div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
 
-      {/* Subtle Bottom Banner Ad Slot */}
-      <aside
-        aria-label="Sponsored banner slot"
-        className="rounded-[20px] border border-dashed border-outline bg-surface-container/60 px-4 py-2.5 flex items-center justify-between text-xs text-on-surface-muted"
-      >
-        <span>AdMob Bottom Banner (320×50)</span>
-        <span className="font-label font-bold text-on-surface-container">
-          Zero paywalls on Pingu
-        </span>
-      </aside>
+      <AdBanner />
     </div>
   );
 }
@@ -186,9 +206,9 @@ interface ActivityViewProps {
 
 export function ActivityView({ state, onOpenGroupSettlement }: ActivityViewProps) {
   return (
-    <div className="flex flex-col gap-5 pb-28">
-      <header className="pt-4">
-        <h1 className="font-headline text-2xl font-bold tracking-tight text-on-surface">
+    <div className="h-full flex flex-col gap-3 overflow-hidden">
+      <header className="pt-3 shrink-0">
+        <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface">
           Activity
         </h1>
         <p className="font-body text-xs text-on-surface-muted">
@@ -196,56 +216,72 @@ export function ActivityView({ state, onOpenGroupSettlement }: ActivityViewProps
         </p>
       </header>
 
-      <div className="flex flex-col gap-2.5">
-        {state.activities.map((act) => {
-          const group = state.groups.find((g) => g.id === act.groupId);
-          const icon =
-            act.type === 'settlement_paid'
-              ? 'verified'
-              : act.type === 'group_created'
-              ? 'group_add'
-              : act.type === 'guest_flagged'
-              ? 'notifications_active'
-              : 'receipt_long';
-          const clay =
-            act.type === 'settlement_paid'
-              ? 'clay-lime text-on-electric-lime'
-              : act.type === 'group_created'
-              ? 'clay-lilac text-on-frost-lilac'
-              : 'clay-blue text-on-frost-blue';
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+        {state.activities.length === 0 ? (
+          <div className="h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-2">
+            <span className="material-symbols-outlined text-3xl text-on-surface-muted">
+              bolt
+            </span>
+            <p className="font-title text-sm font-bold text-on-surface">
+              No activity yet
+            </p>
+            <p className="font-body text-xs text-on-surface-muted max-w-xs">
+              Add a bill or scan a receipt to see every split and UPI settlement logged here.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {state.activities.map((act) => {
+              const group = state.groups.find((g) => g.id === act.groupId);
+              const icon =
+                act.type === 'settlement_paid'
+                  ? 'verified'
+                  : act.type === 'group_created'
+                  ? 'group_add'
+                  : act.type === 'guest_flagged'
+                  ? 'notifications_active'
+                  : 'receipt_long';
+              const clay =
+                act.type === 'settlement_paid'
+                  ? 'clay-lime text-on-electric-lime'
+                  : act.type === 'group_created'
+                  ? 'clay-lilac text-on-frost-lilac'
+                  : 'clay-blue text-on-frost-blue';
 
-          return (
-            <button
-              key={act.id}
-              type="button"
-              onClick={() => group && onOpenGroupSettlement(group.id)}
-              className="w-full text-left bg-surface-card rounded-[20px] p-4 border border-outline flex items-center justify-between gap-3 hover:border-lime-deep transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`w-10 h-10 rounded-[14px] ${clay} flex items-center justify-center shrink-0`}
+              return (
+                <button
+                  key={act.id}
+                  type="button"
+                  onClick={() => group && onOpenGroupSettlement(group.id)}
+                  className="w-full text-left bg-surface-card rounded-[18px] p-3.5 border border-outline flex items-center justify-between gap-3 hover:border-lime-deep transition-colors cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-xl">{icon}</span>
-                </div>
-                <div className="min-w-0">
-                  <p className="font-title text-sm font-bold text-on-surface truncate">
-                    {act.title}
-                  </p>
-                  <p className="font-body text-xs text-on-surface-muted truncate">
-                    {group ? `${group.name} • ` : ''}
-                    {act.detail}
-                  </p>
-                </div>
-              </div>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-[12px] ${clay} flex items-center justify-center shrink-0`}
+                    >
+                      <span className="material-symbols-outlined text-lg">{icon}</span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-title text-sm font-bold text-on-surface truncate">
+                        {act.title}
+                      </p>
+                      <p className="font-body text-xs text-on-surface-muted truncate">
+                        {group ? `${group.name} • ` : ''}
+                        {act.detail}
+                      </p>
+                    </div>
+                  </div>
 
-              {typeof act.amount === 'number' && (
-                <span className="font-title text-sm font-bold tabular-nums text-on-surface shrink-0">
-                  {formatINR(act.amount)}
-                </span>
-              )}
-            </button>
-          );
-        })}
+                  {typeof act.amount === 'number' && (
+                    <span className="font-title text-sm font-bold tabular-nums text-on-surface shrink-0">
+                      {formatINR(act.amount)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -253,19 +289,26 @@ export function ActivityView({ state, onOpenGroupSettlement }: ActivityViewProps
 
 interface SettingsViewProps {
   state: PinguState;
+  authUser: AuthUserSummary;
   onUpdateSettings: (partial: Partial<PinguSettings>) => void;
   onAddFriend: (name: string, upiId: string) => void;
+  onSyncCloudTrips: (uid: string) => Promise<number>;
   onResetDemoData: () => void;
+  onLoadDemoData: () => void;
   onNotify: (msg: string) => void;
 }
 
 export function SettingsView({
   state,
+  authUser,
   onUpdateSettings,
   onAddFriend,
+  onSyncCloudTrips,
   onResetDemoData,
+  onLoadDemoData,
   onNotify,
 }: SettingsViewProps) {
+  const [section, setSection] = useState<'profile' | 'friends' | 'data'>('profile');
   const [nameDraft, setNameDraft] = useState(state.settings.userName);
   const [upiDraft, setUpiDraft] = useState(state.settings.userUpiId);
   const [domainDraft, setDomainDraft] = useState(state.settings.customSubdomain);
@@ -276,8 +319,8 @@ export function SettingsView({
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     onUpdateSettings({
-      userName: nameDraft.trim() || 'Aarav',
-      userUpiId: upiDraft.trim() || 'aarav@okaxis',
+      userName: nameDraft.trim() || 'You',
+      userUpiId: upiDraft.trim(),
       customSubdomain: domainDraft.trim() || 'pingusplit.untoldopinion.com',
     });
     onNotify('Preferences saved locally.');
@@ -306,10 +349,10 @@ export function SettingsView({
   };
 
   return (
-    <div className="flex flex-col gap-5 pb-28">
-      <header className="pt-4 flex items-center justify-between gap-2">
+    <div className="h-full flex flex-col gap-3 overflow-hidden">
+      <header className="pt-3 flex items-center justify-between gap-2 shrink-0">
         <div>
-          <h1 className="font-headline text-2xl font-bold tracking-tight text-on-surface">
+          <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface">
             Settings
           </h1>
           <p className="font-body text-xs text-on-surface-muted">
@@ -319,13 +362,45 @@ export function SettingsView({
         <PWAInstallButton compact />
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+      {/* Mobile Compact Tab Switcher so zero scroll is needed */}
+      <div
+        role="tablist"
+        aria-label="Settings sections"
+        className="grid grid-cols-3 p-1 rounded-full bg-surface-container border border-outline shrink-0 lg:hidden"
+      >
+        {(
+          [
+            { id: 'profile', label: 'Profile & UPI' },
+            { id: 'friends', label: `Friends (${state.friends.length})` },
+            { id: 'data', label: 'Sync & Privacy' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={section === tab.id}
+            onClick={() => setSection(tab.id)}
+            className={`py-1.5 px-2 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${
+              section === tab.id
+                ? 'bg-charcoal text-on-charcoal'
+                : 'text-on-surface-muted hover:text-on-surface'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start overflow-hidden">
         {/* Profile, UPI & Cloudflare Subdomain */}
         <form
           onSubmit={handleSaveProfile}
-          className="bg-surface-card rounded-[24px] p-5 border border-outline flex flex-col gap-4"
+          className={`bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-3 ${
+            section === 'profile' ? 'flex' : 'hidden lg:flex'
+          }`}
         >
-          <h2 className="font-title text-base font-bold text-on-surface">
+          <h2 className="font-title text-sm font-bold text-on-surface">
             Your Profile, UPI &amp; Live Link Domain
           </h2>
           <div>
@@ -336,7 +411,8 @@ export function SettingsView({
               type="text"
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
-              className="w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+              placeholder="e.g. Sudhaman"
+              className="w-full rounded-xl border border-outline bg-surface px-3 py-2 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
             />
           </div>
           <div>
@@ -347,39 +423,42 @@ export function SettingsView({
               type="text"
               value={upiDraft}
               onChange={(e) => setUpiDraft(e.target.value)}
-              className="w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+              placeholder="yourname@okaxis"
+              className="w-full rounded-xl border border-outline bg-surface px-3 py-2 text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
             />
           </div>
           <div>
             <label className="block font-label text-xs font-bold text-on-surface-muted mb-1">
-              Cloudflare Pages Guest Domain
+              Guest Web Link Domain
             </label>
             <input
               type="text"
               value={domainDraft}
               onChange={(e) => setDomainDraft(e.target.value)}
-              className="w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+              className="w-full rounded-xl border border-outline bg-surface px-3 py-2 text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
             />
           </div>
           <button
             type="submit"
-            className="w-full py-3 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
+            className="w-full py-2.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
           >
             Save Preferences
           </button>
           <PWAInstallButton />
         </form>
 
-        {/* Quick-Add Friend + Local/Firebase Deployment Status */}
-        <div className="flex flex-col gap-5">
+        {/* Right column / Friends + Google Backup & Data Status */}
+        <div className="flex flex-col gap-3 min-h-0 h-full">
           <form
             onSubmit={handleQuickAddFriend}
-            className="bg-surface-card rounded-[24px] p-5 border border-outline flex flex-col gap-3"
+            className={`bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2.5 ${
+              section === 'friends' ? 'flex' : 'hidden lg:flex'
+            }`}
           >
-            <h2 className="font-title text-base font-bold text-on-surface">
+            <h2 className="font-title text-sm font-bold text-on-surface">
               Friends ({state.friends.length}) — Zero Account Needed
             </h2>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto no-scrollbar">
               {state.friends.map((f) => (
                 <span
                   key={f.id}
@@ -414,52 +493,76 @@ export function SettingsView({
             </button>
           </form>
 
-          <div className="bg-surface-card rounded-[24px] p-5 border border-outline flex flex-col gap-3">
-            <h2 className="font-title text-base font-bold text-on-surface">
-              Local Storage &amp; Cloud Sync Status
-            </h2>
-            <p className="font-body text-xs text-on-surface-muted leading-relaxed">
-              Firebase project: <strong>pingu-split</strong> (#786260870406) •{' '}
-              {isFirebaseConfigured()
-                ? 'Live Firestore sync active'
-                : 'Paste apiKey & appId in firebaseConfig.ts to enable cloud sync'}
-              . Static guest bundle ready at <span className="font-mono">/guest/index.html</span>{' '}
-              &amp; Android App Links at{' '}
-              <span className="font-mono">/.well-known/assetlinks.json</span>.
-            </p>
+          <div
+            className={`flex-col gap-2.5 min-h-0 overflow-y-auto no-scrollbar pb-1 ${
+              section === 'data' ? 'flex flex-1' : 'hidden lg:flex'
+            }`}
+          >
+            <GoogleBackupCard
+              authUser={authUser}
+              onSyncNow={onSyncCloudTrips}
+              onNotify={onNotify}
+              variant="settings"
+            />
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handleExportJson}
-                className="py-2.5 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer"
-              >
-                Export JSON Backup
-              </button>
+            <div className="bg-surface-card rounded-[22px] p-4 border border-outline flex flex-col gap-2.5 shrink-0">
+              <h2 className="font-title text-sm font-bold text-on-surface">
+                Cloud Sync, AdMob &amp; Data
+              </h2>
+              <p className="font-body text-xs text-on-surface-muted leading-relaxed">
+                Firebase: <strong>pingu-split</strong> •{' '}
+                {isFirebaseConfigured() ? 'Live Firestore active' : 'Offline local mode'}.
+                <br />
+                AdMob Banner:{' '}
+                <span className="font-mono text-[11px]">{ADMOB_CONFIG.bannerUnitId}</span>
+              </p>
 
-              <button
-                type="button"
-                onClick={() => {
-                  onResetDemoData();
-                  onNotify('Demo groups and bills restored.');
-                }}
-                className="py-2.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-xs font-bold hover:opacity-90 cursor-pointer"
-              >
-                Reset Demo Data
-              </button>
-            </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="py-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer"
+                >
+                  Export Backup
+                </button>
 
-            <div className="pt-2 border-t border-outline flex items-center justify-between gap-2">
-              <div className="text-[11px] text-on-surface-muted font-body">
-                Android Package: <span className="font-mono font-bold text-on-surface">com.pingusplit.app</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onLoadDemoData();
+                    onNotify('Sample Goa & Zomato demo loaded.');
+                  }}
+                  className="py-2 rounded-full bg-frost-blue text-on-frost-blue font-label text-xs font-bold hover:opacity-90 cursor-pointer"
+                >
+                  Load Sample Demo
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowPrivacyModal(true)}
-                className="px-3 py-1.5 rounded-full bg-surface-container text-on-surface font-label text-xs font-bold hover:bg-electric-lime cursor-pointer"
-              >
-                Privacy Policy
-              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetDemoData();
+                    onNotify('Cleared all local trips and bills.');
+                  }}
+                  className="py-2 rounded-full bg-warning-soft text-on-warning-soft font-label text-xs font-bold hover:opacity-90 cursor-pointer"
+                >
+                  Clear All Data
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPrivacyModal(true)}
+                  className="py-2 rounded-full bg-surface-container text-on-surface font-label text-xs font-bold hover:bg-electric-lime cursor-pointer"
+                >
+                  Privacy Policy
+                </button>
+              </div>
+
+              <div className="pt-1 border-t border-outline flex items-center justify-between text-[11px] text-on-surface-muted">
+                <span>Android Bundle:</span>
+                <span className="font-mono font-bold text-on-surface">com.pingusplit.app</span>
+              </div>
             </div>
           </div>
         </div>
@@ -522,10 +625,10 @@ export function SettingsView({
               </div>
               <div className="rounded-2xl bg-surface p-3.5 border border-outline">
                 <p className="font-title font-bold text-on-surface mb-1">
-                  4. Play Store &amp; App Store Packaging
+                  4. Play Store &amp; AdMob Configuration
                 </p>
                 <p>
-                  Android bundle ID <span className="font-mono">com.pingusplit.app</span> and public privacy endpoint <span className="font-mono">/privacy.html</span> are pre-configured for Capacitor or Trusted Web Activity submission.
+                  Android bundle ID <span className="font-mono">com.pingusplit.app</span>, AdMob Banner <span className="font-mono">{ADMOB_CONFIG.bannerUnitId}</span>, and public privacy endpoint <span className="font-mono">/privacy.html</span> are active.
                 </p>
               </div>
             </div>

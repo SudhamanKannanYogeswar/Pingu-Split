@@ -1,10 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
-import { INITIAL_STATE } from '../data/seedData';
-import { fetchTripDocument, syncTripDocument } from '../services/firestoreSync';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEMO_STATE, INITIAL_STATE } from '../data/seedData';
+import {
+  ensureAnonymousAuth,
+  getFirebaseAuth,
+  subscribeAuthUser,
+} from '../services/firebaseAuth';
+import {
+  fetchOrganizerTrips,
+  fetchTripDocument,
+  submitGuestExpense,
+  submitGuestFlagPaid,
+  syncTripDocument,
+} from '../services/firestoreSync';
 import {
   ActivityEntry,
+  AuthUserSummary,
   Bill,
   ClayVariant,
+  FirestoreTripDoc,
   Friend,
   Group,
   PinguSettings,
@@ -13,7 +26,7 @@ import {
 } from '../types/pingu';
 import { getBillTotal, getTransferKey } from '../utils/splitMath';
 
-const STORAGE_KEY = 'pingusplit_state_v1';
+const STORAGE_KEY = 'pingusplit_state_v2';
 
 function loadState(): PinguState {
   try {
@@ -35,7 +48,7 @@ function loadState(): PinguState {
         : [],
       liveSyncGroupIds: Array.isArray(parsed.liveSyncGroupIds)
         ? parsed.liveSyncGroupIds
-        : ['goa-trip'],
+        : [],
       unlockedCardThemes: Array.isArray(parsed.unlockedCardThemes)
         ? parsed.unlockedCardThemes
         : ['dark'],
@@ -55,8 +68,178 @@ function loadState(): PinguState {
   }
 }
 
+function mergeTripDocsIntoState(
+  prev: PinguState,
+  remoteDocs: FirestoreTripDoc[],
+  currentAuthUid: string | null = null
+): PinguState {
+  if (remoteDocs.length === 0) return prev;
+  const activeUid = currentAuthUid ?? getFirebaseAuth()?.currentUser?.uid ?? null;
+
+  let nextFriends = [...prev.friends];
+  let nextGroups = [...prev.groups];
+  let nextBills = [...prev.bills];
+  let nextPaid = [...prev.paidTransferKeys];
+  let nextFlagged = [...prev.guestFlaggedTransferKeys];
+  let nextLiveIds = [...prev.liveSyncGroupIds];
+  let changed = false;
+
+  const existingFriendIds = new Set(nextFriends.map((f) => f.id));
+  const existingBillIds = new Set(nextBills.map((b) => b.id));
+
+  for (const remoteDoc of remoteDocs) {
+    for (const rf of remoteDoc.friends || []) {
+      if (!existingFriendIds.has(rf.id)) {
+        existingFriendIds.add(rf.id);
+        nextFriends.push({
+          id: rf.id,
+          name: rf.name,
+          upiId: rf.upiId || '',
+        });
+        changed = true;
+      }
+    }
+
+    const groupIdx = nextGroups.findIndex((g) => g.id === remoteDoc.tripId);
+    if (groupIdx === -1) {
+      nextGroups = [
+        {
+          id: remoteDoc.tripId,
+          name: remoteDoc.name,
+          subtitle: `${(remoteDoc.friends || []).length} members • Synced from cloud`,
+          icon: remoteDoc.icon || 'beach_access',
+          clay: 'blue',
+          memberIds: (remoteDoc.friends || []).map((f) => f.id),
+          updatedAtLabel: 'Live',
+          updatedAt: remoteDoc.updatedAt || Date.now(),
+          organizerUid: remoteDoc.organizerUid,
+        },
+        ...nextGroups,
+      ];
+      changed = true;
+    } else if (remoteDoc.organizerUid && !nextGroups[groupIdx].organizerUid) {
+      nextGroups[groupIdx] = {
+        ...nextGroups[groupIdx],
+        organizerUid: remoteDoc.organizerUid,
+      };
+      changed = true;
+    }
+
+    const newBills = (remoteDoc.expenses || []).filter(
+      (exp) => !existingBillIds.has(exp.id)
+    );
+    if (newBills.length > 0) {
+      newBills.forEach((b) => existingBillIds.add(b.id));
+      nextBills = [...newBills, ...nextBills];
+      changed = true;
+    }
+
+    for (const paidKey of remoteDoc.paidTransferKeys || []) {
+      if (!nextPaid.includes(paidKey)) {
+        nextPaid.push(paidKey);
+        changed = true;
+      }
+    }
+
+    for (const flagKey of remoteDoc.guestFlaggedTransferKeys || []) {
+      if (!nextPaid.includes(flagKey) && !nextFlagged.includes(flagKey)) {
+        nextFlagged.push(flagKey);
+        changed = true;
+      }
+    }
+
+    if (
+      activeUid &&
+      remoteDoc.organizerUid === activeUid &&
+      !nextLiveIds.includes(remoteDoc.tripId)
+    ) {
+      nextLiveIds.push(remoteDoc.tripId);
+      changed = true;
+    }
+  }
+
+  const cleanedFlagged = nextFlagged.filter((k) => !nextPaid.includes(k));
+  if (cleanedFlagged.length !== nextFlagged.length) {
+    nextFlagged = cleanedFlagged;
+    changed = true;
+  }
+
+  if (!changed) return prev;
+
+  return {
+    ...prev,
+    friends: nextFriends,
+    groups: nextGroups,
+    bills: nextBills,
+    paidTransferKeys: nextPaid,
+    guestFlaggedTransferKeys: nextFlagged,
+    liveSyncGroupIds: nextLiveIds,
+  };
+}
+
+function getGroupSyncSignature(group: Group, state: PinguState): string {
+  const bills = state.bills
+    .filter((b) => b.groupId === group.id)
+    .map((b) => ({
+      id: b.id,
+      createdAt: b.createdAt,
+      title: b.title,
+      paidBy: b.paidBy,
+      subtotal: b.subtotal,
+      taxAndFee: b.taxAndFee,
+      splitMode: b.splitMode,
+      proportionalTax: b.proportionalTax,
+      items: b.items,
+      exactAmounts: b.exactAmounts,
+      percentShares: b.percentShares,
+      participantIds: b.participantIds,
+    }));
+  const paid = state.paidTransferKeys.filter((k) => k.startsWith(`${group.id}:`));
+  const flagged = state.guestFlaggedTransferKeys.filter((k) =>
+    k.startsWith(`${group.id}:`)
+  );
+  const memberUpiKey = state.friends
+    .filter((f) => group.memberIds.includes(f.id))
+    .map((f) => `${f.id}:${f.name}:${f.upiId}`)
+    .join(',');
+  return JSON.stringify({
+    name: group.name,
+    icon: group.icon,
+    memberUpiKey,
+    bills,
+    paid,
+    flagged,
+  });
+}
+
 export function usePinguStore() {
   const [state, setState] = useState<PinguState>(() => loadState());
+  const [authUser, setAuthUser] = useState<AuthUserSummary>({
+    ready: false,
+    uid: null,
+    isAnonymous: false,
+    isGoogleLinked: false,
+    displayName: null,
+    email: null,
+    photoURL: null,
+  });
+
+  const lastSyncedSigRef = useRef<Map<string, string>>(new Map());
+  const restoredGoogleUidRef = useRef<string | null>(null);
+  const liveSyncIdsRef = useRef<string[]>(state.liveSyncGroupIds);
+  const groupsRef = useRef<Group[]>(state.groups);
+
+  useEffect(() => {
+    liveSyncIdsRef.current = state.liveSyncGroupIds;
+    groupsRef.current = state.groups;
+  }, [state.liveSyncGroupIds, state.groups]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeAuthUser((summary) => {
+      setAuthUser(summary);
+    });
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     try {
@@ -66,46 +249,123 @@ export function usePinguStore() {
     }
   }, [state]);
 
-  // Keep any live-shared groups synced in background when toggled ON
+  const restoreOrganizerTrips = useCallback(async (uid: string) => {
+    try {
+      const docs = await fetchOrganizerTrips(uid);
+      if (docs.length > 0) {
+        setState((prev) => mergeTripDocsIntoState(prev, docs, uid));
+      }
+      return docs.length;
+    } catch {
+      return 0;
+    }
+  }, []);
+
+  // Automatically restore backed-up cloud trips when a user signs in with Google on a device
   useEffect(() => {
+    if (
+      authUser.ready &&
+      authUser.uid &&
+      authUser.isGoogleLinked &&
+      restoredGoogleUidRef.current !== authUser.uid
+    ) {
+      restoredGoogleUidRef.current = authUser.uid;
+      void restoreOrganizerTrips(authUser.uid);
+    } else if (authUser.ready && !authUser.uid) {
+      restoredGoogleUidRef.current = null;
+    }
+  }, [authUser.ready, authUser.uid, authUser.isGoogleLinked, restoreOrganizerTrips]);
+
+  // Keep any live-shared organizer groups synced in background when toggled ON
+  useEffect(() => {
+    if (!authUser.ready) return;
+
     state.liveSyncGroupIds.forEach((groupId) => {
       const group = state.groups.find((g) => g.id === groupId);
-      if (group) {
-        void syncTripDocument(group, state).catch(() => {
-          // Graceful fallback: local state remains primary when offline
+      if (!group) return;
+      if (group.organizerUid && group.organizerUid !== authUser.uid) return;
+
+      const sig = getGroupSyncSignature(group, state);
+      if (lastSyncedSigRef.current.get(groupId) === sig) return;
+      lastSyncedSigRef.current.set(groupId, sig);
+
+      void syncTripDocument(group, state)
+        .then((res) => {
+          if (res.mode === 'firestore' && res.organizerUid && !group.organizerUid) {
+            setState((prev) => ({
+              ...prev,
+              groups: prev.groups.map((g) =>
+                g.id === groupId && !g.organizerUid
+                  ? { ...g, organizerUid: res.organizerUid }
+                  : g
+              ),
+            }));
+          }
+        })
+        .catch(() => {
+          // Graceful fallback: local state remains primary when offline or unconfigured
         });
-      }
     });
-  }, [state.liveSyncGroupIds, state.groups, state.bills, state.paidTransferKeys, state.guestFlaggedTransferKeys, state.friends]);
+  }, [
+    authUser.ready,
+    authUser.uid,
+    state.liveSyncGroupIds,
+    state.groups,
+    state.bills,
+    state.paidTransferKeys,
+    state.guestFlaggedTransferKeys,
+    state.friends,
+  ]);
 
   const addBill = useCallback((billInput: Omit<Bill, 'id' | 'createdAt'>) => {
     const now = Date.now();
+    const targetGroupId = billInput.groupId?.trim() || `group-${now}`;
     const newBill: Bill = {
       ...billInput,
+      groupId: targetGroupId,
       id: `bill-${now}`,
       createdAt: now,
     };
     const total = getBillTotal(newBill);
 
     setState((prev) => {
-      const updatedGroups = prev.groups.map((g) => {
-        if (g.id !== newBill.groupId) return g;
-        const mergedMembers = Array.from(
-          new Set([...g.memberIds, ...newBill.participantIds, newBill.paidBy])
-        );
-        return {
-          ...g,
-          memberIds: mergedMembers,
-          subtitle: `${mergedMembers.length} members • ${newBill.merchant}`,
-          updatedAtLabel: 'Just now',
-          updatedAt: now,
-        };
-      });
+      const hasExistingGroup = prev.groups.some((g) => g.id === targetGroupId);
+      const mergedMembers = Array.from(
+        new Set([...newBill.participantIds, newBill.paidBy].filter(Boolean))
+      );
+
+      const updatedGroups: Group[] = hasExistingGroup
+        ? prev.groups.map((g) => {
+            if (g.id !== targetGroupId) return g;
+            const nextMembers = Array.from(
+              new Set([...g.memberIds, ...mergedMembers])
+            );
+            return {
+              ...g,
+              memberIds: nextMembers,
+              subtitle: `${nextMembers.length} member${nextMembers.length === 1 ? '' : 's'} • ${newBill.merchant}`,
+              updatedAtLabel: 'Just now',
+              updatedAt: now,
+            };
+          })
+        : [
+            {
+              id: targetGroupId,
+              name: newBill.title || newBill.merchant || 'Quick Split',
+              subtitle: `${mergedMembers.length} member${mergedMembers.length === 1 ? '' : 's'} • ${newBill.merchant}`,
+              icon: newBill.entryMode === 'ocr' ? 'receipt_long' : 'payments',
+              clay: 'blue',
+              memberIds: mergedMembers,
+              updatedAtLabel: 'Just now',
+              updatedAt: now,
+            },
+            ...prev.groups,
+          ];
 
       const activity: ActivityEntry = {
         id: `act-${now}`,
         type: newBill.addedByGuest ? 'guest_flagged' : 'bill_added',
-        groupId: newBill.groupId,
+        groupId: targetGroupId,
         title: newBill.addedByGuest
           ? `Guest logged ${newBill.title}`
           : `Added ${newBill.title}`,
@@ -286,6 +546,9 @@ export function usePinguStore() {
   );
 
   const toggleGroupLiveSync = useCallback((groupId: string) => {
+    lastSyncedSigRef.current.delete(groupId);
+    // Trigger silent Anonymous Auth in background as soon as live sync is toggled on
+    void ensureAnonymousAuth();
     setState((prev) => {
       const enabled = prev.liveSyncGroupIds.includes(groupId);
       const nextIds = enabled
@@ -355,97 +618,66 @@ export function usePinguStore() {
     try {
       const remoteDoc = await fetchTripDocument(groupId);
       if (!remoteDoc) return false;
-      setState((prev) => {
-        const existingFriendIds = new Set(prev.friends.map((f) => f.id));
-        const newFriends: Friend[] = (remoteDoc.friends || [])
-          .filter((rf) => !existingFriendIds.has(rf.id))
-          .map((rf) => ({
-            id: rf.id,
-            name: rf.name,
-            upiId: rf.upiId || '',
-          }));
-
-        const hasGroup = prev.groups.some((g) => g.id === remoteDoc.tripId);
-        const nextGroups: Group[] = hasGroup
-          ? prev.groups
-          : [
-              {
-                id: remoteDoc.tripId,
-                name: remoteDoc.name,
-                subtitle: `${(remoteDoc.friends || []).length} members • Shared live link`,
-                icon: remoteDoc.icon || 'beach_access',
-                clay: 'blue',
-                memberIds: (remoteDoc.friends || []).map((f) => f.id),
-                updatedAtLabel: 'Live',
-                updatedAt: remoteDoc.updatedAt || Date.now(),
-              },
-              ...prev.groups,
-            ];
-
-        const existingBillIds = new Set(prev.bills.map((b) => b.id));
-        const newGuestBills = (remoteDoc.expenses || []).filter(
-          (exp) => !existingBillIds.has(exp.id)
-        );
-        const mergedPaid = Array.from(
-          new Set([
-            ...prev.paidTransferKeys,
-            ...(remoteDoc.paidTransferKeys || []),
-          ])
-        );
-        const mergedFlagged = Array.from(
-          new Set([
-            ...prev.guestFlaggedTransferKeys,
-            ...(remoteDoc.guestFlaggedTransferKeys || []),
-          ])
-        ).filter((k) => !mergedPaid.includes(k));
-
-        const nextLiveIds = prev.liveSyncGroupIds.includes(remoteDoc.tripId)
-          ? prev.liveSyncGroupIds
-          : [...prev.liveSyncGroupIds, remoteDoc.tripId];
-
-        if (
-          hasGroup &&
-          newFriends.length === 0 &&
-          newGuestBills.length === 0 &&
-          mergedPaid.length === prev.paidTransferKeys.length &&
-          mergedFlagged.length === prev.guestFlaggedTransferKeys.length
-        ) {
-          return prev;
-        }
-
-        return {
-          ...prev,
-          friends: newFriends.length ? [...prev.friends, ...newFriends] : prev.friends,
-          groups: nextGroups,
-          bills: [...newGuestBills, ...prev.bills],
-          paidTransferKeys: mergedPaid,
-          guestFlaggedTransferKeys: mergedFlagged,
-          liveSyncGroupIds: nextLiveIds,
-        };
-      });
+      const currentUid = getFirebaseAuth()?.currentUser?.uid ?? null;
+      setState((prev) => mergeTripDocsIntoState(prev, [remoteDoc], currentUid));
       return true;
     } catch {
       return false;
     }
   }, []);
 
+  const guestAddExpense = useCallback(
+    (billInput: Omit<Bill, 'id' | 'createdAt'>) => {
+      const created = addBill(billInput);
+      const targetGroup = groupsRef.current.find((g) => g.id === created.groupId);
+      if (!liveSyncIdsRef.current.includes(created.groupId)) {
+        void submitGuestExpense(created.groupId, created, targetGroup?.updatedAt || 0);
+      }
+      return created;
+    },
+    [addBill]
+  );
+
+  const guestFlagTransferPaid = useCallback(
+    (groupId: string, fromId: string, toId: string, amount: number) => {
+      flagTransferByGuest(groupId, fromId, toId, amount);
+      const key = getTransferKey(groupId, fromId, toId);
+      const targetGroup = groupsRef.current.find((g) => g.id === groupId);
+      if (!liveSyncIdsRef.current.includes(groupId)) {
+        void submitGuestFlagPaid(groupId, key, targetGroup?.updatedAt || 0);
+      }
+    },
+    [flagTransferByGuest]
+  );
+
   const resetDemoData = useCallback(() => {
+    lastSyncedSigRef.current.clear();
     setState(INITIAL_STATE);
+  }, []);
+
+  const loadDemoData = useCallback(() => {
+    lastSyncedSigRef.current.clear();
+    setState(DEMO_STATE);
   }, []);
 
   return {
     state,
+    authUser,
     addBill,
     createGroup,
     toggleTransferPaid,
     flagTransferByGuest,
+    guestAddExpense,
+    guestFlagTransferPaid,
     markAllGroupTransfersPaid,
     toggleGroupLiveSync,
     pullTripUpdates,
+    restoreOrganizerTrips,
     unlockCardTheme,
     updateFriendUpi,
     addFriend,
     updateSettings,
     resetDemoData,
+    loadDemoData,
   };
 }

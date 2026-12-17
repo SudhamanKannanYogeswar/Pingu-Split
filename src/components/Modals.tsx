@@ -6,6 +6,7 @@ import { Avatar } from './Avatar';
 interface NewTripModalProps {
   friends: Friend[];
   onClose: () => void;
+  onAddFriend: (name: string, upiId: string) => Friend | null;
   onCreateGroup: (payload: {
     name: string;
     description: string;
@@ -24,7 +25,12 @@ const GROUP_ICONS: { icon: string; label: string; clay: ClayVariant }[] = [
   { icon: 'celebration', label: 'Party', clay: 'frost' },
 ];
 
-export function NewTripModal({ friends, onClose, onCreateGroup }: NewTripModalProps) {
+export function NewTripModal({
+  friends,
+  onClose,
+  onAddFriend,
+  onCreateGroup,
+}: NewTripModalProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [selectedPreset, setSelectedPreset] = useState(0);
@@ -34,6 +40,18 @@ export function NewTripModal({ friends, onClose, onCreateGroup }: NewTripModalPr
   const [newFriendName, setNewFriendName] = useState('');
   const [newFriendUpi, setNewFriendUpi] = useState('');
   const [error, setError] = useState('');
+
+  const handleQuickAddFriend = () => {
+    if (!newFriendName.trim()) return;
+    const created = onAddFriend(newFriendName.trim(), newFriendUpi.trim());
+    if (created) {
+      setSelectedMembers((prev) =>
+        prev.includes(created.id) ? prev : [...prev, created.id]
+      );
+    }
+    setNewFriendName('');
+    setNewFriendUpi('');
+  };
 
   const toggleMember = (id: string) => {
     setSelectedMembers((prev) =>
@@ -170,21 +188,28 @@ export function NewTripModal({ friends, onClose, onCreateGroup }: NewTripModalPr
             <span className="font-label text-xs font-bold text-on-surface">
               Quick-Add Friend (No OTP or Login)
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex items-center gap-1.5">
               <input
                 type="text"
                 value={newFriendName}
                 onChange={(e) => setNewFriendName(e.target.value)}
                 placeholder="Friend name"
-                className="rounded-lg border border-outline bg-surface-card px-3 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                className="flex-1 min-w-0 rounded-lg border border-outline bg-surface-card px-2.5 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
               />
               <input
                 type="text"
                 value={newFriendUpi}
                 onChange={(e) => setNewFriendUpi(e.target.value)}
-                placeholder="name@okaxis (optional)"
-                className="rounded-lg border border-outline bg-surface-card px-3 py-2 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                placeholder="UPI (optional)"
+                className="w-28 rounded-lg border border-outline bg-surface-card px-2.5 py-2 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
               />
+              <button
+                type="button"
+                onClick={handleQuickAddFriend}
+                className="px-3 py-2 rounded-lg bg-charcoal text-on-charcoal font-label text-xs font-bold shrink-0 cursor-pointer"
+              >
+                + Add
+              </button>
             </div>
           </div>
 

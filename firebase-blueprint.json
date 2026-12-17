@@ -12,6 +12,13 @@
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "organizerUid": {
+          "type": "string",
+          "description": "Immutable Firebase Auth UID of the organizer who created the live trip.",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "name": {
           "type": "string",
           "description": "Display name of the group or trip.",
@@ -47,6 +54,7 @@
       },
       "required": [
         "tripId",
+        "organizerUid",
         "name",
         "icon",
         "updatedAt",
@@ -62,7 +70,7 @@
       "schema": {
         "$ref": "#/entities/SharedTrip"
       },
-      "description": "Single-document live trip snapshots synced on opt-in for zero-login guest access."
+      "description": "Single-document live trip snapshots owned by organizerUid and open to zero-login guest expense/payment flagging."
     }
   }
 }

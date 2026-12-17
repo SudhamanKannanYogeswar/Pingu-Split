@@ -59,6 +59,7 @@ export interface Group {
   memberIds: string[];
   updatedAtLabel: string;
   updatedAt: number;
+  organizerUid?: string;
 }
 
 export interface ActivityEntry {
@@ -79,6 +80,7 @@ export interface PinguSettings {
   magicAutoSettle: boolean;
   customSubdomain: string;
   currencySymbol: string;
+  backupNudgeDismissed?: boolean;
 }
 
 export interface PinguState {
@@ -95,6 +97,7 @@ export interface PinguState {
 
 export interface FirestoreTripDoc {
   tripId: string;
+  organizerUid: string;
   name: string;
   icon: string;
   updatedAt: number;
@@ -102,4 +105,14 @@ export interface FirestoreTripDoc {
   expenses: Bill[];
   paidTransferKeys: string[];
   guestFlaggedTransferKeys: string[];
+}
+
+export interface AuthUserSummary {
+  ready: boolean;
+  uid: string | null;
+  isAnonymous: boolean;
+  isGoogleLinked: boolean;
+  displayName: string | null;
+  email: string | null;
+  photoURL: string | null;
 }

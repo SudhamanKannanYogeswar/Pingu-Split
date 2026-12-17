@@ -1,5 +1,10 @@
 rules_version = '2';
 
+// Firebase Console Checklist for project `pingu-split`:
+// 1. Authentication -> Sign-in method: Enable **Anonymous** and **Google** providers.
+// 2. Authentication -> Settings -> Authorized domains: Confirm `pingusplit.untoldopinion.com` is listed.
+// 3. Authentication -> Settings -> User actions: Optionally enable automatic cleanup for anonymous accounts older than 30 days.
+
 service cloud.firestore {
   match /databases/{database}/documents {
     // Global safety net: deny everything by default
@@ -15,6 +20,10 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     function isValidTripId(id) {
       return id is string
         && id.size() >= 6
@@ -25,6 +34,7 @@ service cloud.firestore {
     function isValidSharedTrip(data, tripId) {
       return data.keys().hasAll([
           'tripId',
+          'organizerUid',
           'name',
           'icon',
           'updatedAt',
@@ -35,6 +45,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'tripId',
+          'organizerUid',
           'name',
           'icon',
           'updatedAt',
@@ -45,6 +56,9 @@ service cloud.firestore {
         ])
         && data.tripId is string
         && data.tripId == tripId
+        && data.organizerUid is string
+        && data.organizerUid.size() >= 6
+        && data.organizerUid.size() <= 128
         && data.name is string
         && data.name.size() >= 1
         && data.name.size() <= 80
@@ -67,36 +81,47 @@ service cloud.firestore {
         && (data.guestFlaggedTransferKeys.size() == 0 || data.guestFlaggedTransferKeys[0] is string);
     }
 
-    // Zero-login shared trip snapshots: single-doc get only, list queries blocked to prevent enumeration
+    // Shared trip snapshots:
+    // - Guests can `get` a specific trip by ID without login and append expenses / flag "I Paid".
+    // - Organizers authenticate silently (Anonymous) or via Google and own `organizerUid`.
     match /trips/{tripId} {
       allow get: if isValidTripId(tripId);
-      allow list: if false;
+      // Only allow an authenticated organizer to query their own trips (blocks scraping & enables new-device Google restore).
+      allow list: if isSignedIn() && resource.data.organizerUid == request.auth.uid;
 
-      allow create: if isValidTripId(tripId)
-        && isValidSharedTrip(incoming(), tripId);
+      allow create: if isSignedIn()
+        && isValidTripId(tripId)
+        && isValidSharedTrip(incoming(), tripId)
+        && incoming().organizerUid == request.auth.uid;
 
       allow update: if isValidTripId(tripId)
         && isValidSharedTrip(incoming(), tripId)
         && incoming().tripId == existing().tripId
+        && incoming().organizerUid == existing().organizerUid
+        && incoming().updatedAt >= existing().updatedAt
         && (
-          // Action 1: Organizer full live-link sync (cannot modify immutable tripId)
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'name',
-            'icon',
-            'updatedAt',
-            'friends',
-            'expenses',
-            'paidTransferKeys',
-            'guestFlaggedTransferKeys'
-          ])
+          // Action 1: Organizer full live-link sync (requires auth UID match)
+          (
+            isSignedIn()
+            && request.auth.uid == existing().organizerUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'icon',
+              'updatedAt',
+              'friends',
+              'expenses',
+              'paidTransferKeys',
+              'guestFlaggedTransferKeys'
+            ])
+          )
           ||
-          // Action 2: Guest adds an expense without modifying organizer settlement state
+          // Action 2: Guest adds an expense without login
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['expenses', 'updatedAt'])
             && incoming().expenses.size() >= existing().expenses.size()
           )
           ||
-          // Action 3: Guest flags a transfer as paid ("I Paid") awaiting organizer approval
+          // Action 3: Guest flags a transfer as paid ("I Paid") without login
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['guestFlaggedTransferKeys', 'updatedAt'])
             && incoming().guestFlaggedTransferKeys.size() >= existing().guestFlaggedTransferKeys.size()

@@ -20,23 +20,59 @@ export function GuestTripPreview({
   onGuestFlagPaid,
 }: GuestTripPreviewProps) {
   const group = state.groups.find((g) => g.id === groupId) || state.groups[0];
-  const members = state.friends.filter((f) => group.memberIds.includes(f.id));
+  const safeGroup = group || {
+    id: groupId,
+    name: 'Shared Trip',
+    description: '',
+    icon: 'group',
+    clay: 'blue' as const,
+    memberIds: ['self'],
+    updatedAtLabel: '',
+  };
+  const members = state.friends.filter((f) => safeGroup.memberIds.includes(f.id));
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
-  const [paidBy, setPaidBy] = useState(members[0]?.id || 'rahul');
+  const [paidBy, setPaidBy] = useState(members[0]?.id || 'self');
+
+  const activePaidBy = members.some((m) => m.id === paidBy)
+    ? paidBy
+    : members[0]?.id || 'self';
 
   const settlement = useMemo(
     () =>
       computeGroupSettlement(
-        group,
+        safeGroup,
         state.bills,
         state.friends,
         state.paidTransferKeys,
         state.guestFlaggedTransferKeys
       ),
-    [group, state.bills, state.friends, state.paidTransferKeys, state.guestFlaggedTransferKeys]
+    [safeGroup, state.bills, state.friends, state.paidTransferKeys, state.guestFlaggedTransferKeys]
   );
+
+  if (!group) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center text-center gap-3 p-6 max-w-[430px] mx-auto w-full">
+        <span className="material-symbols-outlined text-4xl text-on-surface-muted">
+          cloud_sync
+        </span>
+        <p className="font-title text-base font-bold text-on-surface">
+          Trip not found locally
+        </p>
+        <p className="font-body text-xs text-on-surface-muted max-w-xs">
+          Make sure Live Web Link is enabled by the organizer or return to the app.
+        </p>
+        <button
+          type="button"
+          onClick={onExitPreview}
+          className="px-5 py-2.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
+        >
+          Back to App
+        </button>
+      </div>
+    );
+  }
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,8 +83,12 @@ export function GuestTripPreview({
       groupId: group.id,
       title: title.trim(),
       merchant: title.trim(),
-      date: '16 Dec 2026',
-      paidBy,
+      date: new Date().toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
+      paidBy: activePaidBy,
       splitMode: 'equal',
       entryMode: 'manual',
       items: [],
@@ -66,7 +106,7 @@ export function GuestTripPreview({
   };
 
   return (
-    <div className="flex flex-col gap-5 pb-12 max-w-[430px] mx-auto w-full">
+    <div className="h-full overflow-y-auto no-scrollbar flex flex-col gap-4 pb-6 max-w-[430px] mx-auto w-full">
       {/* Guest Web View Header */}
       <header className="pt-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -206,7 +246,7 @@ export function GuestTripPreview({
                 className="w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm font-bold tabular-nums text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
               />
               <select
-                value={paidBy}
+                value={activePaidBy}
                 onChange={(e) => setPaidBy(e.target.value)}
                 className="w-full rounded-xl border border-outline bg-surface px-3 py-2.5 text-sm font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
               >

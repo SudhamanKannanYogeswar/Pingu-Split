@@ -165,21 +165,23 @@ export async function renderShareCardPngBlob(
 
   ctx.fillStyle = '#5B6052';
   ctx.font = '600 20px "Source Code Pro", monospace';
-  ctx.fillText(data.upiId, 72, qrBlockY + 84);
+  ctx.fillText(data.upiId || 'Set UPI ID in Pingu', 72, qrBlockY + 84);
 
   ctx.fillStyle = '#416900';
   ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('GPay  •  PhonePe  •  Paytm', 72, qrBlockY + 122);
 
-  // Draw QR code image
-  const qrUrl = await generateQrDataUrl(data.upiUri);
-  const qrImg = new Image();
-  await new Promise<void>((resolve) => {
-    qrImg.onload = () => resolve();
-    qrImg.onerror = () => resolve();
-    qrImg.src = qrUrl;
-  });
-  ctx.drawImage(qrImg, width - 208, qrBlockY + 18, 132, 132);
+  // Draw QR code image safely (skip if no UPI URI set yet)
+  if (data.upiUri) {
+    const qrUrl = await generateQrDataUrl(data.upiUri);
+    const qrImg = new Image();
+    await new Promise<void>((resolve) => {
+      qrImg.onload = () => resolve();
+      qrImg.onerror = () => resolve();
+      qrImg.src = qrUrl;
+    });
+    ctx.drawImage(qrImg, width - 208, qrBlockY + 18, 132, 132);
+  }
 
   // Branding footer
   ctx.fillStyle = palette.footer;
@@ -188,7 +190,7 @@ export async function renderShareCardPngBlob(
 
   ctx.fillStyle = palette.kicker;
   ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('pingu.app', width - 146, height - 30);
+  ctx.fillText('pingusplit.untoldopinion.com', width - 320, height - 30);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');
