@@ -43,6 +43,11 @@ function loadState(): PinguState {
       settings: {
         ...INITIAL_STATE.settings,
         ...(parsed.settings || {}),
+        customSubdomain:
+          !parsed.settings?.customSubdomain ||
+          parsed.settings.customSubdomain === 'split.yourdomain.com'
+            ? 'pingusplit.untoldopinion.com'
+            : parsed.settings.customSubdomain,
       },
     };
   } catch {

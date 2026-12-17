@@ -278,7 +278,7 @@ export function SettingsView({
     onUpdateSettings({
       userName: nameDraft.trim() || 'Aarav',
       userUpiId: upiDraft.trim() || 'aarav@okaxis',
-      customSubdomain: domainDraft.trim() || 'split.yourdomain.com',
+      customSubdomain: domainDraft.trim() || 'pingusplit.untoldopinion.com',
     });
     onNotify('Preferences saved locally.');
   };

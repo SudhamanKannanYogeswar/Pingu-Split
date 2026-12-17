@@ -229,7 +229,7 @@ export const INITIAL_STATE: PinguState = {
     autoSimplifyDebts: true,
     defaultProportionalTax: true,
     magicAutoSettle: true,
-    customSubdomain: 'split.yourdomain.com',
+    customSubdomain: 'pingusplit.untoldopinion.com',
     currencySymbol: '₹',
   },
 };
