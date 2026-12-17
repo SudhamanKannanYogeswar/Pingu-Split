@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "SharedTrip": {
+      "title": "SharedTrip",
+      "description": "Single-document live trip snapshot shared with friends without requiring sign-up.",
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": "string",
+          "description": "Immutable unique identifier of the shared group/trip.",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the group or trip.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "icon": {
+          "type": "string",
+          "description": "Material symbol icon identifier for the trip card.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch timestamp in milliseconds of the last sync."
+        },
+        "friends": {
+          "type": "array",
+          "description": "Bounded list of trip member objects (id, name, optional upiId)."
+        },
+        "expenses": {
+          "type": "array",
+          "description": "Bounded list of shared expense items inside the trip."
+        },
+        "paidTransferKeys": {
+          "type": "array",
+          "description": "Transfer keys marked settled by the trip organizer."
+        },
+        "guestFlaggedTransferKeys": {
+          "type": "array",
+          "description": "Transfer keys flagged by guests awaiting organizer approval."
+        }
+      },
+      "required": [
+        "tripId",
+        "name",
+        "icon",
+        "updatedAt",
+        "friends",
+        "expenses",
+        "paidTransferKeys",
+        "guestFlaggedTransferKeys"
+      ]
+    }
+  },
+  "firestore": {
+    "/trips/{tripId}": {
+      "schema": {
+        "$ref": "#/entities/SharedTrip"
+      },
+      "description": "Single-document live trip snapshots synced on opt-in for zero-login guest access."
+    }
+  }
+}

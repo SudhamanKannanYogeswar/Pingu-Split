@@ -1,0 +1,402 @@
+import { useState } from 'react';
+import { PINGU_IMAGES } from '../data/seedData';
+import { EntryMode, Friend, Group, PinguState } from '../types/pingu';
+import { computeGroupSettlement, formatINR } from '../utils/splitMath';
+import { Avatar } from './Avatar';
+
+interface HomeDashboardProps {
+  state: PinguState;
+  onOpenAddBill: (entryMode: EntryMode, groupId?: string) => void;
+  onOpenGroupSettlement: (groupId: string) => void;
+  onOpenNewTrip: () => void;
+  onOpenAutoSettle: () => void;
+  onOpenTuneSettings: () => void;
+}
+
+const CLAY_CLASSES: Record<Group['clay'], { bg: string; iconText: string }> = {
+  blue: { bg: 'clay-blue', iconText: 'text-on-frost-blue' },
+  lilac: { bg: 'clay-lilac', iconText: 'text-on-frost-lilac' },
+  lime: { bg: 'clay-lime', iconText: 'text-on-electric-lime' },
+  frost: { bg: 'clay-frost border border-outline', iconText: 'text-success' },
+};
+
+export function HomeDashboard({
+  state,
+  onOpenAddBill,
+  onOpenGroupSettlement,
+  onOpenNewTrip,
+  onOpenAutoSettle,
+  onOpenTuneSettings,
+}: HomeDashboardProps) {
+  const [pinguFailed, setPinguFailed] = useState(false);
+
+  const groupSummaries = state.groups.map((group) => ({
+    group,
+    settlement: computeGroupSettlement(
+      group,
+      state.bills,
+      state.friends,
+      state.paidTransferKeys,
+      state.guestFlaggedTransferKeys
+    ),
+  }));
+
+  const totalPending = groupSummaries.reduce(
+    (sum, g) => sum + g.settlement.pendingAmount,
+    0
+  );
+  const totalVolume = groupSummaries.reduce(
+    (sum, g) => sum + g.settlement.totalSpent,
+    0
+  );
+  const totalSettled = Math.max(0, totalVolume - totalPending);
+  const clearedPct =
+    totalVolume > 0 ? Math.min(100, Math.round((totalSettled / totalVolume) * 100)) : 100;
+
+  const pendingTransfersCount = groupSummaries.reduce(
+    (sum, g) => sum + g.settlement.transfers.filter((t) => !t.paid).length,
+    0
+  );
+
+  const pendingGroupsCount = groupSummaries.filter((g) => !g.settlement.isSettled).length;
+
+  const friendLookup = (id: string): Friend | undefined =>
+    state.friends.find((f) => f.id === id);
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Top Header */}
+      <header className="pt-4 pb-1 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-12 h-12 rounded-full bg-surface-container border border-outline flex items-center justify-center overflow-hidden shrink-0">
+            {!pinguFailed ? (
+              <img
+                src={PINGU_IMAGES.wave}
+                alt="Pingu mascot waving"
+                referrerPolicy="no-referrer"
+                onError={() => setPinguFailed(true)}
+                className="w-full h-full object-cover animate-pingu-bob"
+              />
+            ) : (
+              <span className="material-symbols-outlined text-2xl text-on-surface-container">
+                cruelty_free
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col min-w-0">
+            <span className="font-body text-xs text-on-surface-muted truncate">
+              Hey, {state.settings.userName}!
+            </span>
+            <h1 className="font-headline text-xl leading-6 font-bold tracking-tight text-on-surface truncate">
+              Pingu
+            </h1>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            role="status"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold whitespace-nowrap"
+          >
+            <span
+              className="material-symbols-outlined text-sm text-success"
+              aria-hidden="true"
+            >
+              lock
+            </span>
+            <span>Offline • Local</span>
+          </span>
+
+          <button
+            type="button"
+            onClick={onOpenTuneSettings}
+            aria-label="Auto-match settings"
+            className="w-10 h-10 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-xl" aria-hidden="true">
+              tune
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Responsive Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Hero Balance Summary + Quick Actions */}
+        <div className="lg:col-span-5 flex flex-col gap-6">
+          {/* Hero Dark Charcoal Card */}
+          <section aria-label="Group balance summary">
+            <article className="bg-charcoal text-on-charcoal rounded-[24px] p-6 shadow-md flex flex-col gap-4">
+              <header className="flex items-center justify-between gap-2">
+                <span className="font-body text-xs text-electric-lime font-medium">
+                  Total to collect
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenAutoSettle}
+                  className="inline-flex items-center gap-1.5 font-label text-xs font-bold bg-electric-lime text-on-electric-lime px-3 py-1 rounded-full whitespace-nowrap transition-transform duration-150 active:scale-95 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                    {pendingTransfersCount > 0 ? 'fastfood' : 'verified'}
+                  </span>
+                  {pendingTransfersCount > 0
+                    ? `${pendingTransfersCount} transfer${
+                        pendingTransfersCount === 1 ? '' : 's'
+                      } pending`
+                    : 'All settled up!'}
+                </button>
+              </header>
+
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="font-display text-[28px] leading-[34px] font-extrabold tracking-tight text-on-charcoal tabular-nums">
+                  {formatINR(totalPending)}
+                </p>
+                <span className="font-body text-xs text-outline tabular-nums">
+                  of {formatINR(totalVolume)} total
+                </span>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="flex flex-col gap-1.5">
+                <div className="w-full h-3 rounded-full bg-surface-container/20 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-electric-lime transition-all duration-300"
+                    style={{ width: `${clearedPct}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-body text-xs text-electric-lime tabular-nums">
+                    {formatINR(totalSettled)} settled
+                  </span>
+                  <span className="font-body text-xs text-outline tabular-nums">
+                    {clearedPct}% cleared
+                  </span>
+                </div>
+              </div>
+            </article>
+          </section>
+
+          {/* Quick Action Row */}
+          <section aria-label="Quick actions" className="grid grid-cols-4 gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenAddBill('ocr')}
+              className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform duration-150 cursor-pointer"
+            >
+              <div className="w-14 h-14 rounded-[20px] clay-lime flex items-center justify-center">
+                <span
+                  className="material-symbols-outlined text-2xl text-on-electric-lime"
+                  aria-hidden="true"
+                >
+                  qr_code_scanner
+                </span>
+              </div>
+              <span className="font-label text-xs font-bold text-on-surface text-center">
+                Scan Bill
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenAddBill('manual')}
+              className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform duration-150 cursor-pointer"
+            >
+              <div className="w-14 h-14 rounded-[20px] clay-blue flex items-center justify-center">
+                <span
+                  className="material-symbols-outlined text-2xl text-on-frost-blue"
+                  aria-hidden="true"
+                >
+                  receipt_long
+                </span>
+              </div>
+              <span className="font-label text-xs font-bold text-on-surface text-center">
+                Add Expense
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenNewTrip}
+              className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform duration-150 cursor-pointer"
+            >
+              <div className="w-14 h-14 rounded-[20px] clay-lilac flex items-center justify-center">
+                <span
+                  className="material-symbols-outlined text-2xl text-on-frost-lilac"
+                  aria-hidden="true"
+                >
+                  flight_takeoff
+                </span>
+              </div>
+              <span className="font-label text-xs font-bold text-on-surface text-center">
+                New Trip
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenAutoSettle}
+              className="flex flex-col items-center gap-1.5 group active:scale-95 transition-transform duration-150 cursor-pointer"
+            >
+              <div className="w-14 h-14 rounded-[20px] clay-frost border border-outline flex items-center justify-center">
+                <span
+                  className="material-symbols-outlined text-2xl text-success"
+                  aria-hidden="true"
+                >
+                  verified_user
+                </span>
+              </div>
+              <span className="font-label text-xs font-bold text-on-surface text-center">
+                Auto-Settle
+              </span>
+            </button>
+          </section>
+
+          {/* Desktop Zero-Login Info Card */}
+          <div className="hidden lg:flex bg-surface-card rounded-[20px] p-5 border border-outline items-center justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <span className="font-label text-xs font-bold text-success">
+                Split bills freely. Only you need the app.
+              </span>
+              <p className="font-body text-xs text-on-surface-muted leading-relaxed">
+                Zero forced sign-ups or paywalls.{' '}
+                {pendingGroupsCount > 0
+                  ? `${pendingGroupsCount} group${pendingGroupsCount > 1 ? 's' : ''} ready to settle.`
+                  : 'Every group is currently cleared.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenGroupSettlement(state.groups[0]?.id || 'zomato-order')}
+              className="px-4 py-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold whitespace-nowrap shrink-0 hover:opacity-90 cursor-pointer"
+            >
+              View Share Card
+            </button>
+          </div>
+        </div>
+
+        {/* Right Column: Active Groups / Trips List + Non-Intrusive Banner Ad Slot */}
+        <section
+          aria-label="Active groups and trips"
+          className="lg:col-span-7 flex flex-col gap-4"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-xl font-bold tracking-tight text-on-surface">
+              Active Groups
+            </h2>
+            <span className="font-label text-xs font-bold text-on-surface-muted">
+              {state.groups.length} group{state.groups.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            {groupSummaries.map(({ group, settlement }) => {
+              const clayStyle = CLAY_CLASSES[group.clay] || CLAY_CLASSES.blue;
+              const isSettled = settlement.isSettled;
+              const visibleMembers = group.memberIds.slice(0, 4);
+              const isLive = state.liveSyncGroupIds.includes(group.id);
+
+              return (
+                <button
+                  key={group.id}
+                  type="button"
+                  onClick={() => onOpenGroupSettlement(group.id)}
+                  className="w-full text-left block bg-surface-card text-on-surface-card rounded-[24px] p-4 border border-outline shadow-sm transition-transform duration-150 active:scale-[0.98] hover:border-lime-deep cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-11 h-11 rounded-[16px] ${clayStyle.bg} flex items-center justify-center shrink-0`}
+                      >
+                        <span
+                          className={`material-symbols-outlined text-xl ${clayStyle.iconText}`}
+                          aria-hidden="true"
+                        >
+                          {group.icon}
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-title text-base font-bold text-on-surface-card truncate">
+                          {group.name}
+                        </h3>
+                        <p className="font-body text-xs text-on-surface-muted truncate">
+                          {group.memberIds.length} members • {group.updatedAtLabel}
+                          {isLive ? ' • Live link' : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isSettled ? (
+                      <span
+                        role="status"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold shrink-0"
+                      >
+                        <span
+                          className="material-symbols-outlined text-sm"
+                          aria-hidden="true"
+                        >
+                          check_circle
+                        </span>
+                        <span>Settled</span>
+                      </span>
+                    ) : (
+                      <span
+                        role="status"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-soft text-on-warning-soft font-label text-xs font-bold shrink-0"
+                      >
+                        <span>Pending</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-outline">
+                    <div className="flex -space-x-2">
+                      {visibleMembers.map((memberId) => {
+                        const friend = friendLookup(memberId);
+                        return (
+                          <Avatar
+                            key={memberId}
+                            friend={friend}
+                            sizeClass="w-7 h-7"
+                            className="border-2 border-surface-card"
+                          />
+                        );
+                      })}
+                      {group.memberIds.length > 4 && (
+                        <div className="w-7 h-7 rounded-full bg-surface-container text-on-surface-container border-2 border-surface-card text-[10px] font-bold flex items-center justify-center">
+                          +{group.memberIds.length - 4}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="text-right flex items-center gap-2">
+                      {!isSettled && settlement.pendingAmount > 0 && (
+                        <span className="font-body text-xs text-on-surface-muted tabular-nums">
+                          {formatINR(settlement.pendingAmount)} due
+                        </span>
+                      )}
+                      <span className="font-headline text-xl font-bold text-on-surface-card tabular-nums">
+                        {formatINR(settlement.totalSpent)}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Subtle, non-annoying AdMob Banner Slot (never blocks primary CTAs) */}
+          <aside
+            aria-label="Sponsored banner slot"
+            className="rounded-[20px] border border-dashed border-outline bg-surface-container/60 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-on-surface-muted"
+          >
+            <span>AdMob Banner (320×50)</span>
+            <span className="font-label font-bold text-on-surface-container">
+              100% Free Forever
+            </span>
+          </aside>
+        </section>
+      </div>
+    </div>
+  );
+}

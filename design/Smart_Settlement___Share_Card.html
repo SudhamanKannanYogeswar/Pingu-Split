@@ -1,0 +1,302 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PinguSplit — Smart Settlement &amp; Share Card</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1dd5faea5d7cb0e2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes pingu-double-hop {
+      0%, 100% { transform: translateY(0px) rotate(0deg) scale(1, 1); }
+      10% { transform: translateY(2px) rotate(-4deg) scale(1.06, 0.92); }
+      22% { transform: translateY(-10px) rotate(-7deg) scale(0.97, 1.05); }
+      34% { transform: translateY(1px) rotate(-3deg) scale(1.05, 0.93); }
+      46% { transform: translateY(-13px) rotate(6deg) scale(0.98, 1.06); }
+      58% { transform: translateY(2px) rotate(2deg) scale(1.04, 0.94); }
+      68%, 100% { transform: translateY(0px) rotate(0deg) scale(1, 1); }
+    }
+    .animate-pingu-cheer {
+      animation: pingu-double-hop 2.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+      transform-origin: bottom center;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-pingu-cheer { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-surface flex flex-col relative pb-8">
+
+    <!-- Contextual Header -->
+    <header class="px-page-margin pt-gutter-md pb-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Go back" class="w-10 h-10 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Smart Settlement</h1>
+
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm" data-design-text-token="label-sm">
+        Simplified
+      </span>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-gutter-lg mt-gutter-xs">
+
+      <!-- Simplified Debt Summary -->
+      <section aria-label="Simplified debt transactions" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Minimized Transfers (2)</h2>
+          <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">No messy chains</span>
+        </div>
+
+        <!-- Transaction 1 -->
+        <div class="bg-surface-card rounded-lg p-gutter-md border border-outline flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHnuWlWTexzPcZrUAZVLBfnaIT3AcBBWxFoXQ68x760DWlS9Y0WtCAcAGMcZSMWlqW-mB6fh18cDsPsgXFtwduQZy5JvEvKvtaFCiTywk1hqepUBhYshLha1S_7rKu6t1MgnmXLEDRbgXGJ2kgeI0yIfdioHY8LlBArrbUwxkzrm0SlN_W_60cpo8qV5BsLPTLI35r71HkGD3spA2TtAmt2kh5UhhA8mDRw5FfB5cY8icOFVL4" alt="Rahul" class="w-9 h-9 rounded-full object-cover" data-stitch-original-src="a581d1ba298bab90===../../images/avatar_rahul.jpg">
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Rahul pays Priya</p>
+              <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">₹450.00 • Zomato share</p>
+            </div>
+          </div>
+          <button type="button" onclick="togglePaid(this)" class="px-3 py-1.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm transition-colors duration-tap-press">
+            <span data-design-text-token="label-sm">Mark as Paid</span>
+          </button>
+        </div>
+
+        <!-- Transaction 2 -->
+        <div class="bg-surface-card rounded-lg p-gutter-md border border-outline flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBKIN6jxA_NwrjGqRayRDJZuOUyZ3ige1f5gEtoko_qN6-gvs3l_Likd4nNueS_K3qfrsnLnOnZ8tdSolzvcpU-4MbiLpWklNDRJ2EP_6NF89HwUh9K01I9c-mikxk8qVsIULF-E9M3jJ4Cd2ibquEH9lxQoEjxl2cZDwVzroMMKOSLbx9iP5YnsHn2D2zoPx97HNTE1PoAzhvrmYNEqaGxViNSPdrv8yxO7Us8GgQ87Q4OK2pf8xRk" alt="Ananya" class="w-9 h-9 rounded-full object-cover" data-stitch-original-src="b95f9c9caa87eb8e===../../images/avatar_ananya.jpg">
+            <div>
+              <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Ananya pays You</p>
+              <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">₹890.00 • Pizza + Coffee</p>
+            </div>
+          </div>
+          <button type="button" onclick="togglePaid(this)" class="px-3 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm transition-colors duration-tap-press">
+            <span data-design-text-token="label-sm">Paid</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Live Preview of Shareable WhatsApp Card -->
+      <section aria-label="Shareable WhatsApp card preview" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">WhatsApp Card Preview</h2>
+          <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Ready to screenshot</span>
+        </div>
+
+        <!-- Screenshot-Ready Card -->
+        <article class="bg-charcoal text-on-charcoal rounded-xl p-gutter-lg shadow-lg flex flex-col gap-gutter-md relative overflow-hidden">
+          <!-- Top Row with Cheering Penguin -->
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-electric-lime" data-design-text-token="label-sm">FRIDAY ZOMATO ORDER</span>
+              <h3 class="font-headline text-headline-md text-on-charcoal" data-design-text-token="headline-md">Truffles Cafe Split</h3>
+            </div>
+
+            <!-- Cheering Starry-Eyed Penguin (Double-Hop Animation) -->
+            <button type="button" onclick="replayHop(this)" aria-label="Replay penguin double hop" class="w-20 h-20 rounded-xl overflow-hidden shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-electric-lime">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBhF3tRVK-fdAdxk0841vjBA2Vdi_bIUNKSQjp8iRUqSOaLaSnGtR11QmUS-BnHPtnx_e2WFyZfpG7hvZyoENTrz1UmC8_tya_ISYlxcCWyTSHEIkRm4iw2hVtpd9hicjkKfyJL6md5Is9UmJG8TpMC35LyWBzMkfhjh6rp_nrEYAF30QpJ3RAkWPLkjvabjFAzYMPzowrdTGO5Gae5ZT1np0eWyMmemLM0sX2TWDeB8ydvPKfi0oZ9LsQHuA" alt="Pingu cheering with starry eyes" class="w-full h-full object-cover animate-pingu-cheer" data-stitch-original-src="4fc552cfc6d01e9b===../../images/pingu_starry_cheer.jpg">
+            </button>
+          </div>
+
+          <!-- Itemized Split Breakdown -->
+          <div class="bg-surface-card text-on-surface-card rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between border-b border-outline pb-gutter-xs">
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Rahul (Pasta + Pizza)</span>
+              <span class="font-title text-title-md text-on-surface-card tabular-nums" data-design-text-token="title-md">₹646.67</span>
+            </div>
+            <div class="flex items-center justify-between border-b border-outline pb-gutter-xs">
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Ananya (Pizza + Coffee)</span>
+              <span class="font-title text-title-md text-on-surface-card tabular-nums" data-design-text-token="title-md">₹890.00</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Priya (Paid Bill)</span>
+              <span class="font-label text-label-sm bg-electric-lime text-on-electric-lime px-2 py-0.5 rounded-full tabular-nums" data-design-text-token="label-sm">Collects ₹1,536.67</span>
+            </div>
+
+            <!-- Embedded Scannable UPI QR Code Strip -->
+            <div class="mt-gutter-xs pt-gutter-sm border-t border-outline flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <span class="font-label text-label-sm text-on-surface-card" data-design-text-token="label-sm">Scan &amp; Pay via UPI</span>
+                <span class="font-mono text-mono-sm text-on-surface-muted" data-design-text-token="mono-sm">priya@okaxis</span>
+                <div class="flex items-center gap-1.5 mt-0.5">
+                  <span class="px-2 py-0.5 rounded-sm bg-frost-blue text-on-frost-blue font-label text-label-sm" data-design-text-token="label-sm">GPay</span>
+                  <span class="px-2 py-0.5 rounded-sm bg-frost-lilac text-on-frost-lilac font-label text-label-sm" data-design-text-token="label-sm">PhonePe</span>
+                  <span class="px-2 py-0.5 rounded-sm bg-surface-container text-on-surface-container font-label text-label-sm" data-design-text-token="label-sm">Paytm</span>
+                </div>
+              </div>
+
+              <!-- Crisp SVG QR Code -->
+              <div class="w-20 h-20 p-1.5 rounded-md bg-surface-card border border-outline shrink-0">
+                <svg viewBox="0 0 36 36" class="w-full h-full" aria-label="UPI QR Code">
+                  <rect x="2" y="2" width="10" height="10" rx="1.5" fill="none" stroke="#111413" stroke-width="2"></rect>
+                  <rect x="5" y="5" width="4" height="4" fill="#111413"></rect>
+                  <rect x="24" y="2" width="10" height="10" rx="1.5" fill="none" stroke="#111413" stroke-width="2"></rect>
+                  <rect x="27" y="5" width="4" height="4" fill="#111413"></rect>
+                  <rect x="2" y="24" width="10" height="10" rx="1.5" fill="none" stroke="#111413" stroke-width="2"></rect>
+                  <rect x="5" y="27" width="4" height="4" fill="#111413"></rect>
+                  <rect x="15" y="3" width="3" height="3" fill="#111413"></rect>
+                  <rect x="19" y="6" width="3" height="3" fill="#111413"></rect>
+                  <rect x="15" y="14" width="6" height="6" rx="1" fill="#84CC16"></rect>
+                  <rect x="3" y="15" width="4" height="3" fill="#111413"></rect>
+                  <rect x="9" y="18" width="3" height="4" fill="#111413"></rect>
+                  <rect x="24" y="15" width="4" height="4" fill="#111413"></rect>
+                  <rect x="30" y="19" width="4" height="3" fill="#111413"></rect>
+                  <rect x="16" y="24" width="4" height="4" fill="#111413"></rect>
+                  <rect x="23" y="26" width="5" height="3" fill="#111413"></rect>
+                  <rect x="29" y="30" width="5" height="4" fill="#111413"></rect>
+                  <rect x="18" y="31" width="4" height="3" fill="#111413"></rect>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Branding Footer -->
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-sm text-outline" data-design-text-token="body-sm">Split free with zero login on PinguSplit</span>
+            <span class="font-label text-label-sm text-electric-lime" data-design-text-token="label-sm">pingusplit.in</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Action Buttons -->
+      <section aria-label="Share actions" class="flex flex-col gap-gutter-sm">
+        <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-4 rounded-full bg-charcoal text-on-charcoal font-label text-label-lg shadow-sm transition-transform duration-tap-press active:scale-95">
+          <span class="material-symbols-outlined text-xl text-electric-lime" aria-hidden="true">chat</span>
+          <span data-design-text-token="label-lg">Share Card to WhatsApp</span>
+        </button>
+
+        <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" onclick="copyUpiLink(this)" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3.5 rounded-full bg-surface-card text-on-surface border border-outline font-label text-label-lg transition-transform duration-tap-press hover:bg-surface-container active:scale-95">
+          <span class="material-symbols-outlined text-xl" aria-hidden="true">link</span>
+          <span class="btn-text" data-design-text-token="label-lg">Copy UPI Payment Link</span>
+        </button>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    function replayHop(btn) {
+      var img = btn.querySelector('img');
+      img.classList.remove('animate-pingu-cheer');
+      void img.offsetWidth;
+      img.classList.add('animate-pingu-cheer');
+    }
+    function togglePaid(btn) {
+      var isPaid = btn.textContent.trim() === 'Paid';
+      if (isPaid) {
+        btn.className = 'px-3 py-1.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm transition-colors duration-tap-press';
+        btn.querySelector('span').textContent = 'Mark as Paid';
+      } else {
+        btn.className = 'px-3 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm transition-colors duration-tap-press';
+        btn.querySelector('span').textContent = 'Paid';
+      }
+    }
+    function copyUpiLink(btn) {
+      var span = btn.querySelector('.btn-text');
+      span.textContent = 'UPI Link Copied!';
+      setTimeout(function() {
+        span.textContent = 'Copy UPI Payment Link';
+      }, 2000);
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,377 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PinguSplit — Add &amp; Split Bill</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1dd5faea5d7cb0e2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes pingu-scan {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-3px) rotate(2deg); }
+    }
+    .animate-pingu-scan { animation: pingu-scan 2.6s ease-in-out infinite; }
+    .clay-lilac {
+      background: linear-gradient(145deg, #F3E8FF 0%, #E9D5FF 100%);
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.85), 0 6px 14px -4px rgba(76,29,149,0.12);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-pingu-scan { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-surface flex flex-col relative pb-28">
+
+    <!-- Contextual Header -->
+    <header class="px-page-margin pt-gutter-md pb-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Go back" class="w-10 h-10 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Add &amp; Split Bill</h1>
+
+      <!-- Expressive Penguin Holding Receipt -->
+      <div class="w-11 h-11 rounded-full bg-surface-card border border-outline flex items-center justify-center overflow-hidden shrink-0">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCydbsRTPQ6LroE_MGwegGTRqqUJaCVgiUaBpxFgk7Bk1JPtBHhqvi_ywMQ77-Kg6SOCcMcho84lA2j8IkzkG8JR-C3uxvYVupl9XVU5gWPi-VXtbSMCIz6TjdKf4tMwB9tz1NGVlMHG6_JQW24NQrwVPyMWyM_MTL4yCIISzGwuDZFw1s-bJAV-YycRQkXf4Q8n9fljBMde7juQZhe0J3nxUkZm3CT9Fk_Q0--80leObreP190L0Huvaz4Ytw" alt="Pingu scanning receipt" class="w-full h-full object-cover animate-pingu-scan" data-stitch-original-src="a41d654cfb40be45===../../images/pingu_receipt_scan.jpg">
+      </div>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-gutter-md mt-gutter-xs">
+
+      <!-- Top Toggle Pill: Manual Entry vs Scan Receipt (OCR) -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="w-full">
+        <div role="tablist" aria-label="Entry mode" class="grid grid-cols-2 p-1 rounded-full bg-surface-container border border-outline">
+          <button role="tab" id="tab-manual" aria-selected="false" tabindex="-1" onclick="switchEntryMode(&#39;manual&#39;)" class="py-2 px-2 rounded-full text-on-surface-muted font-label text-label-lg transition-colors duration-tap-press">
+            <span data-design-text-token="label-lg">Manual Entry</span>
+          </button>
+          <button role="tab" id="tab-ocr" aria-selected="true" tabindex="0" onclick="switchEntryMode(&#39;ocr&#39;)" class="py-2 px-2 rounded-full bg-charcoal text-on-charcoal font-label text-label-lg transition-colors duration-tap-press">
+            <span data-design-text-token="label-lg">Scan Receipt (OCR)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bill Summary Card -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card text-on-surface-card rounded-xl p-gutter-md border border-outline shadow-sm flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm" data-design-text-token="label-sm">
+              <span class="material-symbols-outlined text-sm" aria-hidden="true">restaurant</span>
+              Zomato • Truffles Cafe
+            </span>
+          </div>
+          <span class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">16 Dec 2026</span>
+        </div>
+
+        <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+          <div>
+            <span class="font-body text-body-sm text-on-surface-muted block" data-design-text-token="body-sm">Total Bill Amount</span>
+            <p class="font-display text-display-lg-mobile text-on-surface-card tabular-nums" data-design-text-token="display-lg-mobile">₹2,460.00</p>
+            <span class="inline-block mt-1 font-label text-label-sm text-success bg-surface-container px-2.5 py-0.5 rounded-full" data-design-text-token="label-sm">OCR 99% Match</span>
+          </div>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCydbsRTPQ6LroE_MGwegGTRqqUJaCVgiUaBpxFgk7Bk1JPtBHhqvi_ywMQ77-Kg6SOCcMcho84lA2j8IkzkG8JR-C3uxvYVupl9XVU5gWPi-VXtbSMCIz6TjdKf4tMwB9tz1NGVlMHG6_JQW24NQrwVPyMWyM_MTL4yCIISzGwuDZFw1s-bJAV-YycRQkXf4Q8n9fljBMde7juQZhe0J3nxUkZm3CT9Fk_Q0--80leObreP190L0Huvaz4Ytw" alt="Pingu inspecting Zomato receipt" class="w-20 h-20 rounded-lg object-cover shrink-0 animate-pingu-scan" data-stitch-original-src="a41d654cfb40be45===../../images/pingu_receipt_scan.jpg">
+        </div>
+      </article>
+
+      <!-- Split Mode Selector -->
+      <section aria-label="Split mode">
+        <div role="tablist" aria-label="Split mode" class="grid grid-cols-4 gap-gutter-xs">
+          <button type="button" onclick="selectSplitMode(this)" class="split-mode-btn py-2 px-2 rounded-full bg-surface-card border border-outline text-on-surface-muted font-label text-label-sm text-center">
+            <span data-design-text-token="label-sm">Equal</span>
+          </button>
+          <button type="button" onclick="selectSplitMode(this)" class="split-mode-btn py-2 px-2 rounded-full bg-surface-card border border-outline text-on-surface-muted font-label text-label-sm text-center">
+            <span data-design-text-token="label-sm">Exact ₹</span>
+          </button>
+          <button type="button" onclick="selectSplitMode(this)" class="split-mode-btn py-2 px-2 rounded-full bg-surface-card border border-outline text-on-surface-muted font-label text-label-sm text-center">
+            <span data-design-text-token="label-sm">Percent %</span>
+          </button>
+          <button type="button" onclick="selectSplitMode(this)" class="split-mode-btn py-2 px-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm text-center">
+            <span data-design-text-token="label-sm">Itemized</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Itemized List with Interactive Friend Avatar Chips -->
+      <section aria-label="Itemized food list" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Tap who ate what</h2>
+          <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">4 items • ₹2,220</span>
+        </div>
+
+        <!-- Item 1 -->
+        <div class="bg-surface-card rounded-lg p-gutter-md border border-outline flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Truffle Pasta</p>
+            <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">₹840.00 • ₹420 each</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="true" class="relative w-8 h-8 rounded-full ring-2 ring-electric-lime transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHnuWlWTexzPcZrUAZVLBfnaIT3AcBBWxFoXQ68x760DWlS9Y0WtCAcAGMcZSMWlqW-mB6fh18cDsPsgXFtwduQZy5JvEvKvtaFCiTywk1hqepUBhYshLha1S_7rKu6t1MgnmXLEDRbgXGJ2kgeI0yIfdioHY8LlBArrbUwxkzrm0SlN_W_60cpo8qV5BsLPTLI35r71HkGD3spA2TtAmt2kh5UhhA8mDRw5FfB5cY8icOFVL4" alt="Rahul" class="w-full h-full rounded-full object-cover" data-stitch-original-src="a581d1ba298bab90===../../images/avatar_rahul.jpg">
+              <span class="check-dot absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="true" class="relative w-8 h-8 rounded-full ring-2 ring-electric-lime transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrC6D0D6yIs3rXV-EJQGmtSK0_rxjAZ-Tg0ppPf26sL6PxMkoG3KMWhu3hyQD5InSM69RwfMnX3de8cZ3NnQa56po-utZc98aHypv1Oqj1SCJmtV_L8hk1-vNvassLG0dqVZIJ0CGctQO18wX9UxkW2konlAhCxgBbDaOg583pYuGvSNyrCN92E947S7MEM8IrquzQqAK000sQ0d-JqXVfozQ3FlGBt20YnIhJPRIsFxt4i3eBh8Lw" alt="Priya" class="w-full h-full rounded-full object-cover" data-stitch-original-src="93c2c5ac138534ac===../../images/avatar_priya.jpg">
+              <span class="check-dot absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="false" class="relative w-8 h-8 rounded-full opacity-40 transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZTt5xeuOFvYwCgBTmhfujAVvlBhR-5ffG7QO2BTFcQLao7oWJbf3irUvz-Q1b5Qd4AK4qqli4ZlmNZ3taqDPPzDMuzKV-d-jGHpxNHnqX0UyltDf3YkZECt_xzlnSldFT3M0eRJJxrcC4vEwuEsYf3Yep17L078hSq1XkUBWEtEqZ78N9Jyp-qQXEMXRoCQp4yGYi_rcsQYXrpWkkM0VOXqA80JYXp7QW5kPQfYkUPSEAnsRlPg" alt="Arjun" class="w-full h-full rounded-full object-cover" data-stitch-original-src="4a12d70817d4da8b===../../images/avatar_arjun.jpg">
+              <span class="check-dot hidden absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Item 2 -->
+        <div class="bg-surface-card rounded-lg p-gutter-md border border-outline flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Paneer Tikka Pizza</p>
+            <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">₹680.00 • ₹226.67 each</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="true" class="relative w-8 h-8 rounded-full ring-2 ring-electric-lime transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHnuWlWTexzPcZrUAZVLBfnaIT3AcBBWxFoXQ68x760DWlS9Y0WtCAcAGMcZSMWlqW-mB6fh18cDsPsgXFtwduQZy5JvEvKvtaFCiTywk1hqepUBhYshLha1S_7rKu6t1MgnmXLEDRbgXGJ2kgeI0yIfdioHY8LlBArrbUwxkzrm0SlN_W_60cpo8qV5BsLPTLI35r71HkGD3spA2TtAmt2kh5UhhA8mDRw5FfB5cY8icOFVL4" alt="Rahul" class="w-full h-full rounded-full object-cover" data-stitch-original-src="a581d1ba298bab90===../../images/avatar_rahul.jpg">
+              <span class="check-dot absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="true" class="relative w-8 h-8 rounded-full ring-2 ring-electric-lime transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrC6D0D6yIs3rXV-EJQGmtSK0_rxjAZ-Tg0ppPf26sL6PxMkoG3KMWhu3hyQD5InSM69RwfMnX3de8cZ3NnQa56po-utZc98aHypv1Oqj1SCJmtV_L8hk1-vNvassLG0dqVZIJ0CGctQO18wX9UxkW2konlAhCxgBbDaOg583pYuGvSNyrCN92E947S7MEM8IrquzQqAK000sQ0d-JqXVfozQ3FlGBt20YnIhJPRIsFxt4i3eBh8Lw" alt="Priya" class="w-full h-full rounded-full object-cover" data-stitch-original-src="93c2c5ac138534ac===../../images/avatar_priya.jpg">
+              <span class="check-dot absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="true" class="relative w-8 h-8 rounded-full ring-2 ring-electric-lime transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBKIN6jxA_NwrjGqRayRDJZuOUyZ3ige1f5gEtoko_qN6-gvs3l_Likd4nNueS_K3qfrsnLnOnZ8tdSolzvcpU-4MbiLpWklNDRJ2EP_6NF89HwUh9K01I9c-mikxk8qVsIULF-E9M3jJ4Cd2ibquEH9lxQoEjxl2cZDwVzroMMKOSLbx9iP5YnsHn2D2zoPx97HNTE1PoAzhvrmYNEqaGxViNSPdrv8yxO7Us8GgQ87Q4OK2pf8xRk" alt="Ananya" class="w-full h-full rounded-full object-cover" data-stitch-original-src="b95f9c9caa87eb8e===../../images/avatar_ananya.jpg">
+              <span class="check-dot absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Item 3 -->
+        <div class="bg-surface-card rounded-lg p-gutter-md border border-outline flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Peri Peri Fries</p>
+            <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">₹320.00 • ₹160 each</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="true" class="relative w-8 h-8 rounded-full ring-2 ring-electric-lime transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZTt5xeuOFvYwCgBTmhfujAVvlBhR-5ffG7QO2BTFcQLao7oWJbf3irUvz-Q1b5Qd4AK4qqli4ZlmNZ3taqDPPzDMuzKV-d-jGHpxNHnqX0UyltDf3YkZECt_xzlnSldFT3M0eRJJxrcC4vEwuEsYf3Yep17L078hSq1XkUBWEtEqZ78N9Jyp-qQXEMXRoCQp4yGYi_rcsQYXrpWkkM0VOXqA80JYXp7QW5kPQfYkUPSEAnsRlPg" alt="Arjun" class="w-full h-full rounded-full object-cover" data-stitch-original-src="4a12d70817d4da8b===../../images/avatar_arjun.jpg">
+              <span class="check-dot absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="true" class="relative w-8 h-8 rounded-full ring-2 ring-electric-lime transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBKIN6jxA_NwrjGqRayRDJZuOUyZ3ige1f5gEtoko_qN6-gvs3l_Likd4nNueS_K3qfrsnLnOnZ8tdSolzvcpU-4MbiLpWklNDRJ2EP_6NF89HwUh9K01I9c-mikxk8qVsIULF-E9M3jJ4Cd2ibquEH9lxQoEjxl2cZDwVzroMMKOSLbx9iP5YnsHn2D2zoPx97HNTE1PoAzhvrmYNEqaGxViNSPdrv8yxO7Us8GgQ87Q4OK2pf8xRk" alt="Ananya" class="w-full h-full rounded-full object-cover" data-stitch-original-src="b95f9c9caa87eb8e===../../images/avatar_ananya.jpg">
+              <span class="check-dot absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Item 4 -->
+        <div class="bg-surface-card rounded-lg p-gutter-md border border-outline flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-md text-on-surface" data-design-text-token="title-md">2x Cold Coffee</p>
+            <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">₹380.00 • ₹190 each</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="true" class="relative w-8 h-8 rounded-full ring-2 ring-electric-lime transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrC6D0D6yIs3rXV-EJQGmtSK0_rxjAZ-Tg0ppPf26sL6PxMkoG3KMWhu3hyQD5InSM69RwfMnX3de8cZ3NnQa56po-utZc98aHypv1Oqj1SCJmtV_L8hk1-vNvassLG0dqVZIJ0CGctQO18wX9UxkW2konlAhCxgBbDaOg583pYuGvSNyrCN92E947S7MEM8IrquzQqAK000sQ0d-JqXVfozQ3FlGBt20YnIhJPRIsFxt4i3eBh8Lw" alt="Priya" class="w-full h-full rounded-full object-cover" data-stitch-original-src="93c2c5ac138534ac===../../images/avatar_priya.jpg">
+              <span class="check-dot absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+            <button type="button" onclick="toggleAvatar(this)" aria-pressed="true" class="relative w-8 h-8 rounded-full ring-2 ring-electric-lime transition-transform active:scale-90">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBKIN6jxA_NwrjGqRayRDJZuOUyZ3ige1f5gEtoko_qN6-gvs3l_Likd4nNueS_K3qfrsnLnOnZ8tdSolzvcpU-4MbiLpWklNDRJ2EP_6NF89HwUh9K01I9c-mikxk8qVsIULF-E9M3jJ4Cd2ibquEH9lxQoEjxl2cZDwVzroMMKOSLbx9iP5YnsHn2D2zoPx97HNTE1PoAzhvrmYNEqaGxViNSPdrv8yxO7Us8GgQ87Q4OK2pf8xRk" alt="Ananya" class="w-full h-full rounded-full object-cover" data-stitch-original-src="b95f9c9caa87eb8e===../../images/avatar_ananya.jpg">
+              <span class="check-dot absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
+                <span class="material-symbols-outlined text-[10px]" aria-hidden="true">check</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Smart Proportional GST & Delivery Toggle -->
+      <label data-component-id="toggle-description" data-component-type="toggle" data-component-variant="with-description" class="flex items-center justify-between gap-gutter-sm bg-surface-card border border-outline rounded-xl p-gutter-md cursor-pointer">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-10 h-10 rounded-md clay-lilac flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-xl text-on-frost-lilac" aria-hidden="true">percent</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Split GST &amp; Delivery Proportionally</span>
+            <span class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">₹240.00 tax + fee weighted by order</span>
+          </div>
+        </div>
+        <button type="button" role="switch" aria-checked="true" onclick="toggleSwitch(this)" class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-electric-lime p-0.5 transition-colors duration-tap-press">
+          <span class="thumb pointer-events-none inline-block h-6 w-6 translate-x-5 rounded-full bg-charcoal shadow-sm transition-transform duration-tap-press"></span>
+        </button>
+      </label>
+
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30">
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-4 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-lg shadow-lg transition-transform duration-tap-press ease-tap-press hover:bg-lime-deep active:scale-95">
+        <span data-design-text-token="label-lg">Generate Settlement Card</span>
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_forward</span>
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    function switchEntryMode(mode) {
+      var manual = document.getElementById('tab-manual');
+      var ocr = document.getElementById('tab-ocr');
+      if (mode === 'manual') {
+        manual.className = 'py-2 px-gutter-md rounded-full bg-charcoal text-on-charcoal font-label text-label-lg transition-colors duration-tap-press';
+        ocr.className = 'py-2 px-gutter-md rounded-full text-on-surface-muted font-label text-label-lg transition-colors duration-tap-press';
+      } else {
+        ocr.className = 'py-2 px-gutter-md rounded-full bg-charcoal text-on-charcoal font-label text-label-lg transition-colors duration-tap-press';
+        manual.className = 'py-2 px-gutter-md rounded-full text-on-surface-muted font-label text-label-lg transition-colors duration-tap-press';
+      }
+    }
+    function selectSplitMode(btn) {
+      var btns = document.querySelectorAll('.split-mode-btn');
+      btns.forEach(function(b) {
+        b.className = 'split-mode-btn py-2 px-2 rounded-full bg-surface-card border border-outline text-on-surface-muted font-label text-label-sm text-center';
+      });
+      btn.className = 'split-mode-btn py-2 px-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm text-center';
+    }
+    function toggleAvatar(btn) {
+      var pressed = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+      var dot = btn.querySelector('.check-dot');
+      if (pressed) {
+        btn.classList.remove('ring-2', 'ring-electric-lime');
+        btn.classList.add('opacity-40');
+        dot.classList.add('hidden');
+      } else {
+        btn.classList.add('ring-2', 'ring-electric-lime');
+        btn.classList.remove('opacity-40');
+        dot.classList.remove('hidden');
+      }
+    }
+    function toggleSwitch(btn) {
+      var checked = btn.getAttribute('aria-checked') === 'true';
+      btn.setAttribute('aria-checked', checked ? 'false' : 'true');
+      var thumb = btn.querySelector('.thumb');
+      if (checked) {
+        btn.classList.remove('bg-electric-lime');
+        btn.classList.add('bg-outline');
+        thumb.classList.remove('translate-x-5');
+        thumb.classList.add('translate-x-0');
+      } else {
+        btn.classList.add('bg-electric-lime');
+        btn.classList.remove('bg-outline');
+        thumb.classList.add('translate-x-5');
+        thumb.classList.remove('translate-x-0');
+      }
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,57 @@
+# Pingu: Easy Bill & UPI Split — Android Play Store Launch Guide
+
+This project already gives you the complete React + Vite + PWA app and the Cloudflare Pages Guest Web View (`public/guest/index.html`). To publish **Pingu** on the Google Play Store as an Android `.aab` (Android App Bundle), follow these steps one by one:
+
+---
+
+## Step 1: Firebase Setup (`pingu-split`) — Provisioned
+Cloud Firestore (`ai-studio-281181e5-a768-45a7-ad82-04de39a80efd`) and hardened `firestore.rules` are provisioned on project **`pingu-split`** and wired in `firebase-applet-config.json` and `public/guest/index.html`.
+- Your registered Android app **`com.pingusplit.app`**: download `google-services.json` from Firebase Console → Project Settings → Your apps → Android (`com.pingusplit.app`) and place it in `android/app/google-services.json` once you add the Android wrapper below.
+
+---
+
+## Step 2: Wrap This Codebase for Android (Choose One Path)
+
+### Option A — Capacitor (Recommended for Play Store + Native Android Features)
+Capacitor packages the exact `dist/` output of this React + Vite app into a real Android Studio project (`android/`), and lets you add native Android plugins for **AdMob**, **Google ML Kit OCR**, and **`NotificationListenerService`** (Magic Auto-Settle). `capacitor.config.json` is already pre-configured for **`com.pingusplit.app`**:
+```bash
+npm install @capacitor/core @capacitor/cli @capacitor/android
+npm run build
+npx cap add android
+npx cap open android
+```
+Optional native plugins to install inside the Capacitor project before Play Store submission:
+- `@capacitor-community/admob` (real AdMob banners & rewarded video ads)
+- `@capacitor-mlkit/text-recognition` (on-device Google ML Kit receipt OCR)
+- Custom Android `NotificationListenerService` plugin (strictly on-device UPI alert matching)
+
+### Option B — Trusted Web Activity / Bubblewrap (Fastest, Zero Native Code)
+If you want to launch first without native notification listening:
+1. Deploy this main web app + `public/guest/` to Cloudflare Pages (HTTPS).
+2. Run Bubblewrap against your deployed `manifest.webmanifest`:
+   ```bash
+   npx @bubblewrap/cli init --manifest https://app.yourdomain.com/manifest.webmanifest
+   npx @bubblewrap/cli build
+   ```
+3. Bubblewrap outputs a signed `.aab` ready for Play Console.
+
+---
+
+## Step 3: Host Guest Web View & Privacy Policy on Cloudflare Pages
+1. Deploy `public/guest/` to Cloudflare Pages (`split.yourdomain.com`).
+2. Copy `public/privacy.html` so your Privacy Policy URL (`https://split.yourdomain.com/privacy.html`) is live—Google Play Console requires a public Privacy Policy URL.
+3. Update `public/guest/.well-known/assetlinks.json` with your Play Console **App Signing SHA-256** fingerprint so Android App Links open `https://split.yourdomain.com/trip/...` directly inside the installed Pingu app.
+
+---
+
+## Step 4: Google Play Console Submission Checklist
+- **App Name (28/30):** `Pingu: Easy Bill & UPI Split`
+- **Short Description (78/80):** `Free group expense & trip splitter. No login needed, receipt scan & UPI cards.`
+- **Home Screen Icon Label:** `Pingu`
+- **Privacy Policy URL:** `https://split.yourdomain.com/privacy.html`
+- **Data Safety Form:**
+  - Account creation: **Not required** (zero login).
+  - Receipt/payment photos: **Processed ephemerally on-device** (not collected or uploaded).
+  - Shared trip JSON (optional Live Link): **User-initiated opt-in only** (`trips/{tripId}`).
+  - Ads: Declare AdMob Advertising ID usage if AdMob SDK is enabled.
+- **Release Format:** Build signed `.aab` in Android Studio (**Build → Generate Signed Bundle / APK → Android App Bundle**) and upload to **Internal Testing → Closed Testing → Production**.

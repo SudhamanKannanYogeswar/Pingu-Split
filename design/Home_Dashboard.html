@@ -1,0 +1,370 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PinguSplit — Home Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1dd5faea5d7cb0e2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes pingu-bob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-3px) rotate(2deg); }
+    }
+    @keyframes pingu-blink {
+      0%, 92%, 100% { transform: scaleY(1); }
+      96% { transform: scaleY(0.1); }
+    }
+    @keyframes pingu-wave {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-14deg); }
+    }
+    .animate-pingu-bob { animation: pingu-bob 3s ease-in-out infinite; }
+    .animate-pingu-blink { animation: pingu-blink 4s ease-in-out infinite; }
+    .animate-pingu-wave { animation: pingu-wave 2.2s ease-in-out infinite; }
+    .clay-blue {
+      background: linear-gradient(145deg, #E0F2FE 0%, #BAE6FD 100%);
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.85), 0 6px 14px -4px rgba(12,74,110,0.12);
+    }
+    .clay-lilac {
+      background: linear-gradient(145deg, #F3E8FF 0%, #E9D5FF 100%);
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.85), 0 6px 14px -4px rgba(76,29,149,0.12);
+    }
+    .clay-lime {
+      background: linear-gradient(145deg, #D3FF99 0%, #A3E635 100%);
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.8), 0 6px 14px -4px rgba(65,105,0,0.18);
+    }
+    .clay-frost {
+      background: linear-gradient(145deg, #FFFFFF 0%, #EEF3E0 100%);
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.9), 0 6px 14px -4px rgba(17,20,19,0.08);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-pingu-bob, .animate-pingu-blink, .animate-pingu-wave { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-surface flex flex-col relative pb-28">
+
+    <!-- Top Header -->
+    <header class="px-page-margin pt-gutter-md pb-gutter-sm flex items-center justify-between gap-gutter-xs">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <!-- Animated Expressive Penguin Mascot -->
+        <div class="w-12 h-12 rounded-full bg-surface-container border border-outline flex items-center justify-center overflow-hidden shrink-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCKL5wrkSImbK3d4f3JHzVgjHpfDnRgDY0TpRpjGzTVIxG_3SrJtbueBEoZLOgRggnG1_mZQLY9w662kT6Q7mm464ah3znVRGzhSsNVavx1RHavz0yOmCcXUjfRrkYPxMz2EzkG_SH6927teU6vpqXQqm1JnYmAa1n3o_OXQltxGVLeIfdYhwaN3l3nDrCP-STC8V7ktRk4H25JUE6TJiMb6ID3S4nXsCnziOdelvzu-5lgB1A7kF8Hl6o" alt="Pingu mascot waving" class="w-full h-full object-cover animate-pingu-bob" data-stitch-original-src="cdd1970e2d8f2700===../../images/pingu_peek_wave.jpg">
+        </div>
+
+        <div class="flex flex-col min-w-0">
+          <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Hey, Aarav!</span>
+          <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">PinguSplit</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs shrink-0">
+        <!-- COMPONENT: badge-status -->
+        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-label-sm whitespace-nowrap">
+          <span class="material-symbols-outlined text-sm text-success" aria-hidden="true">lock</span>
+          <span data-design-text-token="label-sm">Offline • Local</span>
+        </span>
+
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Auto-match settings" class="w-10 h-10 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-tap-press ease-tap-press active:scale-95">
+          <span class="material-symbols-outlined text-xl" aria-hidden="true">tune</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-page-margin flex flex-col gap-gutter-lg mt-gutter-sm">
+
+      <!-- Hero Card (Dark Charcoal Card) -->
+      <section aria-label="Group balance summary">
+        <!-- COMPONENT: card-hero-dark -->
+        <article data-component-id="card-hero-dark" data-component-type="card" data-component-variant="filled" class="bg-charcoal text-on-charcoal rounded-xl p-gutter-lg shadow-md flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <span class="font-body text-body-sm text-electric-lime" data-design-text-token="body-sm">Total to collect</span>
+            <span class="inline-flex items-center gap-1.5 font-label text-label-sm bg-electric-lime text-on-electric-lime px-3 py-1 rounded-full whitespace-nowrap" data-design-text-token="label-sm">
+              <span class="material-symbols-outlined text-sm" aria-hidden="true">fastfood</span>
+              2 friends owe snacks
+            </span>
+          </header>
+
+          <div class="flex items-baseline justify-between gap-gutter-sm">
+            <p class="font-display text-display-lg-mobile text-on-charcoal tabular-nums" data-design-text-token="display-lg-mobile">₹4,850</p>
+            <span class="font-body text-body-sm text-outline tabular-nums" data-design-text-token="body-sm">of ₹12,480 total</span>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="w-full h-3 rounded-full bg-surface-container/20 overflow-hidden">
+              <div class="h-full w-3/5 rounded-full bg-electric-lime transition-transform duration-sheet-enter"></div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-body text-body-sm text-electric-lime tabular-nums" data-design-text-token="body-sm">₹7,630 settled</span>
+              <span class="font-body text-body-sm text-outline tabular-nums" data-design-text-token="body-sm">61% cleared</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Quick Action Row -->
+      <section aria-label="Quick actions" class="grid grid-cols-4 gap-gutter-sm">
+        <button type="button" class="flex flex-col items-center gap-gutter-xs group active:scale-95 transition-transform duration-tap-press">
+          <div class="w-14 h-14 rounded-lg clay-lime flex items-center justify-center">
+            <span class="material-symbols-outlined text-2xl text-on-electric-lime" aria-hidden="true">qr_code_scanner</span>
+          </div>
+          <span class="font-label text-label-sm text-on-surface text-center" data-design-text-token="label-sm">Scan Bill</span>
+        </button>
+
+        <button type="button" class="flex flex-col items-center gap-gutter-xs group active:scale-95 transition-transform duration-tap-press">
+          <div class="w-14 h-14 rounded-lg clay-blue flex items-center justify-center">
+            <span class="material-symbols-outlined text-2xl text-on-frost-blue" aria-hidden="true">receipt_long</span>
+          </div>
+          <span class="font-label text-label-sm text-on-surface text-center" data-design-text-token="label-sm">Add Expense</span>
+        </button>
+
+        <button type="button" class="flex flex-col items-center gap-gutter-xs group active:scale-95 transition-transform duration-tap-press">
+          <div class="w-14 h-14 rounded-lg clay-lilac flex items-center justify-center">
+            <span class="material-symbols-outlined text-2xl text-on-frost-lilac" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-label text-label-sm text-on-surface text-center" data-design-text-token="label-sm">New Trip</span>
+        </button>
+
+        <button type="button" class="flex flex-col items-center gap-gutter-xs group active:scale-95 transition-transform duration-tap-press">
+          <div class="w-14 h-14 rounded-lg clay-frost border border-outline flex items-center justify-center">
+            <span class="material-symbols-outlined text-2xl text-success" aria-hidden="true">verified_user</span>
+          </div>
+          <span class="font-label text-label-sm text-on-surface text-center" data-design-text-token="label-sm">Auto-Settle</span>
+        </button>
+      </section>
+
+      <!-- Active Groups / Trips List -->
+      <section aria-label="Active groups and trips" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Active Groups</h2>
+          <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">3 groups</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <!-- Group 1: Goa Weekend Trip -->
+          <a href="#goa-trip" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface-card text-on-surface-card rounded-xl p-gutter-md border border-outline shadow-sm transition-transform duration-tap-press ease-tap-press active:scale-[0.98]">
+            <div class="flex items-center justify-between gap-gutter-sm mb-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-11 h-11 rounded-md clay-blue flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl text-on-frost-blue" aria-hidden="true">beach_access</span>
+                </div>
+                <div>
+                  <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Goa Weekend Trip</h3>
+                  <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">4 members • Updated 2h ago</p>
+                </div>
+              </div>
+              <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm shrink-0">
+                <span data-design-text-token="label-sm">Pending</span>
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between pt-gutter-xs border-t border-outline">
+              <div class="flex -space-x-2">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHnuWlWTexzPcZrUAZVLBfnaIT3AcBBWxFoXQ68x760DWlS9Y0WtCAcAGMcZSMWlqW-mB6fh18cDsPsgXFtwduQZy5JvEvKvtaFCiTywk1hqepUBhYshLha1S_7rKu6t1MgnmXLEDRbgXGJ2kgeI0yIfdioHY8LlBArrbUwxkzrm0SlN_W_60cpo8qV5BsLPTLI35r71HkGD3spA2TtAmt2kh5UhhA8mDRw5FfB5cY8icOFVL4" alt="Rahul" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="a581d1ba298bab90===../../images/avatar_rahul.jpg">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrC6D0D6yIs3rXV-EJQGmtSK0_rxjAZ-Tg0ppPf26sL6PxMkoG3KMWhu3hyQD5InSM69RwfMnX3de8cZ3NnQa56po-utZc98aHypv1Oqj1SCJmtV_L8hk1-vNvassLG0dqVZIJ0CGctQO18wX9UxkW2konlAhCxgBbDaOg583pYuGvSNyrCN92E947S7MEM8IrquzQqAK000sQ0d-JqXVfozQ3FlGBt20YnIhJPRIsFxt4i3eBh8Lw" alt="Priya" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="93c2c5ac138534ac===../../images/avatar_priya.jpg">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZTt5xeuOFvYwCgBTmhfujAVvlBhR-5ffG7QO2BTFcQLao7oWJbf3irUvz-Q1b5Qd4AK4qqli4ZlmNZ3taqDPPzDMuzKV-d-jGHpxNHnqX0UyltDf3YkZECt_xzlnSldFT3M0eRJJxrcC4vEwuEsYf3Yep17L078hSq1XkUBWEtEqZ78N9Jyp-qQXEMXRoCQp4yGYi_rcsQYXrpWkkM0VOXqA80JYXp7QW5kPQfYkUPSEAnsRlPg" alt="Arjun" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="4a12d70817d4da8b===../../images/avatar_arjun.jpg">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBKIN6jxA_NwrjGqRayRDJZuOUyZ3ige1f5gEtoko_qN6-gvs3l_Likd4nNueS_K3qfrsnLnOnZ8tdSolzvcpU-4MbiLpWklNDRJ2EP_6NF89HwUh9K01I9c-mikxk8qVsIULF-E9M3jJ4Cd2ibquEH9lxQoEjxl2cZDwVzroMMKOSLbx9iP5YnsHn2D2zoPx97HNTE1PoAzhvrmYNEqaGxViNSPdrv8yxO7Us8GgQ87Q4OK2pf8xRk" alt="Ananya" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="b95f9c9caa87eb8e===../../images/avatar_ananya.jpg">
+              </div>
+              <div class="text-right">
+                <span class="font-headline text-headline-md text-on-surface-card tabular-nums" data-design-text-token="headline-md">₹12,480</span>
+              </div>
+            </div>
+          </a>
+
+          <!-- Group 2: Friday Zomato Order -->
+          <a href="#zomato-order" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface-card text-on-surface-card rounded-xl p-gutter-md border border-outline shadow-sm transition-transform duration-tap-press ease-tap-press active:scale-[0.98]">
+            <div class="flex items-center justify-between gap-gutter-sm mb-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-11 h-11 rounded-md clay-lilac flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl text-on-frost-lilac" aria-hidden="true">lunch_dining</span>
+                </div>
+                <div>
+                  <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Friday Zomato Order</h3>
+                  <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">3 members • Truffles Cafe</p>
+                </div>
+              </div>
+              <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm shrink-0">
+                <span data-design-text-token="label-sm">Pending</span>
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between pt-gutter-xs border-t border-outline">
+              <div class="flex -space-x-2">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHnuWlWTexzPcZrUAZVLBfnaIT3AcBBWxFoXQ68x760DWlS9Y0WtCAcAGMcZSMWlqW-mB6fh18cDsPsgXFtwduQZy5JvEvKvtaFCiTywk1hqepUBhYshLha1S_7rKu6t1MgnmXLEDRbgXGJ2kgeI0yIfdioHY8LlBArrbUwxkzrm0SlN_W_60cpo8qV5BsLPTLI35r71HkGD3spA2TtAmt2kh5UhhA8mDRw5FfB5cY8icOFVL4" alt="Rahul" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="a581d1ba298bab90===../../images/avatar_rahul.jpg">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrC6D0D6yIs3rXV-EJQGmtSK0_rxjAZ-Tg0ppPf26sL6PxMkoG3KMWhu3hyQD5InSM69RwfMnX3de8cZ3NnQa56po-utZc98aHypv1Oqj1SCJmtV_L8hk1-vNvassLG0dqVZIJ0CGctQO18wX9UxkW2konlAhCxgBbDaOg583pYuGvSNyrCN92E947S7MEM8IrquzQqAK000sQ0d-JqXVfozQ3FlGBt20YnIhJPRIsFxt4i3eBh8Lw" alt="Priya" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="93c2c5ac138534ac===../../images/avatar_priya.jpg">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBKIN6jxA_NwrjGqRayRDJZuOUyZ3ige1f5gEtoko_qN6-gvs3l_Likd4nNueS_K3qfrsnLnOnZ8tdSolzvcpU-4MbiLpWklNDRJ2EP_6NF89HwUh9K01I9c-mikxk8qVsIULF-E9M3jJ4Cd2ibquEH9lxQoEjxl2cZDwVzroMMKOSLbx9iP5YnsHn2D2zoPx97HNTE1PoAzhvrmYNEqaGxViNSPdrv8yxO7Us8GgQ87Q4OK2pf8xRk" alt="Ananya" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="b95f9c9caa87eb8e===../../images/avatar_ananya.jpg">
+              </div>
+              <div class="text-right">
+                <span class="font-headline text-headline-md text-on-surface-card tabular-nums" data-design-text-token="headline-md">₹2,460</span>
+              </div>
+            </div>
+          </a>
+
+          <!-- Group 3: Flatmates Oct -->
+          <a href="#flatmates-oct" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface-card text-on-surface-card rounded-xl p-gutter-md border border-outline shadow-sm transition-transform duration-tap-press ease-tap-press active:scale-[0.98]">
+            <div class="flex items-center justify-between gap-gutter-sm mb-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-11 h-11 rounded-md clay-lime flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl text-on-electric-lime" aria-hidden="true">home</span>
+                </div>
+                <div>
+                  <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Flatmates Oct</h3>
+                  <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">4 members • Wi-Fi &amp; Maid</p>
+                </div>
+              </div>
+              <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm shrink-0">
+                <span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="label-sm">Settled</span>
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between pt-gutter-xs border-t border-outline">
+              <div class="flex -space-x-2">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHnuWlWTexzPcZrUAZVLBfnaIT3AcBBWxFoXQ68x760DWlS9Y0WtCAcAGMcZSMWlqW-mB6fh18cDsPsgXFtwduQZy5JvEvKvtaFCiTywk1hqepUBhYshLha1S_7rKu6t1MgnmXLEDRbgXGJ2kgeI0yIfdioHY8LlBArrbUwxkzrm0SlN_W_60cpo8qV5BsLPTLI35r71HkGD3spA2TtAmt2kh5UhhA8mDRw5FfB5cY8icOFVL4" alt="Rahul" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="a581d1ba298bab90===../../images/avatar_rahul.jpg">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrC6D0D6yIs3rXV-EJQGmtSK0_rxjAZ-Tg0ppPf26sL6PxMkoG3KMWhu3hyQD5InSM69RwfMnX3de8cZ3NnQa56po-utZc98aHypv1Oqj1SCJmtV_L8hk1-vNvassLG0dqVZIJ0CGctQO18wX9UxkW2konlAhCxgBbDaOg583pYuGvSNyrCN92E947S7MEM8IrquzQqAK000sQ0d-JqXVfozQ3FlGBt20YnIhJPRIsFxt4i3eBh8Lw" alt="Priya" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="93c2c5ac138534ac===../../images/avatar_priya.jpg">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZTt5xeuOFvYwCgBTmhfujAVvlBhR-5ffG7QO2BTFcQLao7oWJbf3irUvz-Q1b5Qd4AK4qqli4ZlmNZ3taqDPPzDMuzKV-d-jGHpxNHnqX0UyltDf3YkZECt_xzlnSldFT3M0eRJJxrcC4vEwuEsYf3Yep17L078hSq1XkUBWEtEqZ78N9Jyp-qQXEMXRoCQp4yGYi_rcsQYXrpWkkM0VOXqA80JYXp7QW5kPQfYkUPSEAnsRlPg" alt="Arjun" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="4a12d70817d4da8b===../../images/avatar_arjun.jpg">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBKIN6jxA_NwrjGqRayRDJZuOUyZ3ige1f5gEtoko_qN6-gvs3l_Likd4nNueS_K3qfrsnLnOnZ8tdSolzvcpU-4MbiLpWklNDRJ2EP_6NF89HwUh9K01I9c-mikxk8qVsIULF-E9M3jJ4Cd2ibquEH9lxQoEjxl2cZDwVzroMMKOSLbx9iP5YnsHn2D2zoPx97HNTE1PoAzhvrmYNEqaGxViNSPdrv8yxO7Us8GgQ87Q4OK2pf8xRk" alt="Ananya" class="w-7 h-7 rounded-full object-cover border-2 border-surface-card" data-stitch-original-src="b95f9c9caa87eb8e===../../images/avatar_ananya.jpg">
+              </div>
+              <div class="text-right">
+                <span class="font-headline text-headline-md text-on-surface-card tabular-nums" data-design-text-token="headline-md">₹8,920</span>
+              </div>
+            </div>
+          </a>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Floating Bottom Navigation Bar -->
+    <nav aria-label="Primary navigation" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30">
+      <div class="bg-charcoal text-on-charcoal rounded-full px-gutter-md py-2 shadow-lg flex items-center justify-between relative">
+        <a href="#home" aria-current="page" class="flex flex-col items-center gap-0.5 text-electric-lime px-2 py-1">
+          <span class="material-symbols-outlined text-xl" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+        </a>
+
+        <a href="#groups" class="flex flex-col items-center gap-0.5 text-outline px-2 py-1 hover:text-on-charcoal">
+          <span class="material-symbols-outlined text-xl" aria-hidden="true">groups</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Groups</span>
+        </a>
+
+        <!-- Big Central '+' Add/Scan Button -->
+        <button type="button" aria-label="Add or scan bill" class="-mt-6 w-14 h-14 rounded-full bg-electric-lime text-on-electric-lime shadow-lg border-4 border-surface flex items-center justify-center transition-transform duration-tap-press active:scale-90">
+          <span class="material-symbols-outlined text-3xl" aria-hidden="true">add</span>
+        </button>
+
+        <a href="#activity" class="flex flex-col items-center gap-0.5 text-outline px-2 py-1 hover:text-on-charcoal">
+          <span class="material-symbols-outlined text-xl" aria-hidden="true">bolt</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Activity</span>
+        </a>
+
+        <a href="#settings" class="flex flex-col items-center gap-0.5 text-outline px-2 py-1 hover:text-on-charcoal">
+          <span class="material-symbols-outlined text-xl" aria-hidden="true">settings</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Settings</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+
+</body></html>

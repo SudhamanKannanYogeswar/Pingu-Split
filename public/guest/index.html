@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pingu — Live Trip Split</title>
+    <meta
+      name="description"
+      content="View and settle shared trip expenses without signing up."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f8f9fa;
+        --card: #ffffff;
+        --charcoal: #111413;
+        --lime: #a3e635;
+        --lime-deep: #84cc16;
+        --muted: #5b6052;
+        --outline: #dde6cb;
+        --soft: #eef3e0;
+        --warn-bg: #fff7ed;
+        --warn-fg: #c2410c;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+        background: var(--bg);
+        color: var(--charcoal);
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        max-width: 430px;
+        margin: 0 auto;
+        padding: 16px 16px 96px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .mascot {
+        width: 44px;
+        height: 44px;
+        border-radius: 999px;
+        background: var(--charcoal);
+        color: var(--lime);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 18px;
+        border: 2px solid var(--lime);
+      }
+      .pill {
+        background: var(--soft);
+        color: #181d12;
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .hero {
+        background: var(--charcoal);
+        color: #ffffff;
+        border-radius: 24px;
+        padding: 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .hero-kicker {
+        color: var(--lime);
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .hero-total {
+        font-size: 30px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        margin: 0;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--outline);
+        border-radius: 22px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--outline);
+      }
+      .row:last-child { border-bottom: 0; padding-bottom: 0; }
+      .btn {
+        border: 0;
+        border-radius: 999px;
+        padding: 10px 16px;
+        font-family: inherit;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .btn-lime { background: var(--lime); color: var(--charcoal); }
+      .btn-dark { background: var(--charcoal); color: #ffffff; width: 100%; padding: 14px; }
+      .btn-warn { background: var(--warn-bg); color: var(--warn-fg); }
+      .form {
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+        padding-top: 8px;
+      }
+      .form.open { display: flex; }
+      input, select {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--outline);
+        font-family: inherit;
+        font-size: 14px;
+      }
+      .ad-slot {
+        border: 1px dashed var(--outline);
+        background: var(--soft);
+        border-radius: 16px;
+        padding: 10px 14px;
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .footer-cta {
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted);
+        padding: 8px 4px;
+      }
+      .footer-cta strong { color: var(--charcoal); }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="header">
+        <div class="brand">
+          <div class="mascot" aria-hidden="true">P</div>
+          <div>
+            <div style="font-size:12px;color:var(--muted);font-weight:600;">Pingu Guest View</div>
+            <h1 id="trip-name" style="margin:0;font-size:18px;font-weight:800;">Loading trip...</h1>
+          </div>
+        </div>
+        <span class="pill">No login needed</span>
+      </header>
+
+      <section class="hero" aria-label="Trip summary">
+        <span class="hero-kicker" id="trip-meta">1 Firestore read • Live sync</span>
+        <p class="hero-total" id="trip-total">₹0.00</p>
+        <div style="font-size:12px;color:var(--outline);" id="trip-sub">
+          Waiting for trip data
+        </div>
+      </section>
+
+      <section class="card" aria-label="Minimized transfers">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2 style="margin:0;font-size:16px;font-weight:700;">Who Owes Whom</h2>
+          <span style="font-size:12px;color:var(--muted);">Simplified</span>
+        </div>
+        <div id="transfers-list"></div>
+      </section>
+
+      <section class="card" aria-label="Guest quick expense">
+        <button id="toggle-expense-btn" type="button" class="btn btn-dark">+ Add Expense</button>
+        <form id="expense-form" class="form">
+          <input id="exp-title" type="text" placeholder="What did you pay for?" required />
+          <input id="exp-amount" type="number" min="1" step="1" placeholder="Amount in ₹" required />
+          <select id="exp-payer"></select>
+          <button type="submit" class="btn btn-lime">Save to Live Trip</button>
+        </form>
+      </section>
+
+      <!-- Tasteful Web AdSense Placeholder Slot (never blocks primary CTAs) -->
+      <aside class="ad-slot" aria-label="Sponsored banner">
+        <span>AdSense Banner Slot (320×50)</span>
+        <span style="font-weight:700;">Keeps Pingu 100% free</span>
+      </aside>
+
+      <footer class="footer-cta">
+        Want to start your own trip? <strong>Get Pingu free.</strong>
+      </footer>
+    </main>
+
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
+      import { doc, getDoc, getFirestore, updateDoc, arrayUnion } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+
+      // Provisioned Firebase config for pingu-split (Project #786260870406)
+      const firebaseConfig = {
+        apiKey: 'AIzaSyAuHZewy_zVoIuQdyH7yV_DTifQEQxOMKM',
+        authDomain: 'pingu-split.firebaseapp.com',
+        projectId: 'pingu-split',
+        storageBucket: 'pingu-split.firebasestorage.app',
+        messagingSenderId: '786260870406',
+        appId: '1:786260870406:web:82fc6016e182d8816b0a87',
+        firestoreDatabaseId: 'ai-studio-281181e5-a768-45a7-ad82-04de39a80efd',
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const pathParts = window.location.pathname.split('/').filter(Boolean);
+      const tripId = params.get('trip') || (pathParts[0] === 'trip' ? pathParts[1] : 'goa-trip');
+
+      const isConfigured = !firebaseConfig.apiKey.startsWith('PASTE_');
+      const db = isConfigured
+        ? getFirestore(initializeApp(firebaseConfig), firebaseConfig.firestoreDatabaseId)
+        : null;
+
+      let tripData = {
+        tripId,
+        name: 'Goa Weekend Trip',
+        friends: [
+          { id: 'aarav', name: 'Aarav', upiId: 'aarav@okaxis' },
+          { id: 'rahul', name: 'Rahul', upiId: 'rahul@okicici' },
+          { id: 'priya', name: 'Priya', upiId: 'priya@okaxis' },
+          { id: 'ananya', name: 'Ananya', upiId: 'ananya@okhdfcbank' }
+        ],
+        expenses: [
+          { id: 'b1', title: 'Brittos Beach Shack', paidBy: 'aarav', subtotal: 4450, taxAndFee: 400, participantIds: ['aarav', 'rahul', 'priya', 'ananya'] }
+        ],
+        paidTransferKeys: [],
+        guestFlaggedTransferKeys: []
+      };
+
+      async function loadTrip() {
+        if (db) {
+          try {
+            const snap = await getDoc(doc(db, 'trips', tripId));
+            if (snap.exists()) tripData = snap.data();
+          } catch (err) {
+            console.warn('Offline or Firestore read fallback:', err);
+          }
+        }
+        render();
+      }
+
+      function computeTransfers(data) {
+        const net = {};
+        data.friends.forEach(f => { net[f.id] = 0; });
+        let total = 0;
+        data.expenses.forEach(exp => {
+          const sum = Number(exp.subtotal || 0) + Number(exp.taxAndFee || 0);
+          total += sum;
+          net[exp.paidBy] = (net[exp.paidBy] || 0) + sum;
+          const parts = exp.participantIds && exp.participantIds.length ? exp.participantIds : data.friends.map(f => f.id);
+          const each = sum / parts.length;
+          parts.forEach(id => { net[id] = (net[id] || 0) - each; });
+        });
+        const debtors = [], creditors = [];
+        Object.entries(net).forEach(([id, v]) => {
+          if (v < -0.5) debtors.push({ id, amt: Math.abs(v) });
+          else if (v > 0.5) creditors.push({ id, amt: v });
+        });
+        debtors.sort((a, b) => b.amt - a.amt);
+        creditors.sort((a, b) => b.amt - a.amt);
+        const res = [];
+        let i = 0, j = 0;
+        while (i < debtors.length && j < creditors.length) {
+          const amt = Math.round(Math.min(debtors[i].amt, creditors[j].amt) * 100) / 100;
+          if (amt >= 1) {
+            res.push({
+              key: `${data.tripId}:${debtors[i].id}->${creditors[j].id}`,
+              from: data.friends.find(f => f.id === debtors[i].id),
+              to: data.friends.find(f => f.id === creditors[j].id),
+              amount: amt
+            });
+          }
+          debtors[i].amt -= amt;
+          creditors[j].amt -= amt;
+          if (debtors[i].amt < 0.5) i++;
+          if (creditors[j].amt < 0.5) j++;
+        }
+        return { total, transfers: res };
+      }
+
+      function render() {
+        document.getElementById('trip-name').textContent = tripData.name;
+        const { total, transfers } = computeTransfers(tripData);
+        document.getElementById('trip-total').textContent = '₹' + total.toLocaleString('en-IN');
+        document.getElementById('trip-sub').textContent = `${tripData.friends.length} friends • ${tripData.expenses.length} expenses`;
+
+        const select = document.getElementById('exp-payer');
+        select.innerHTML = '';
+        tripData.friends.forEach(f => {
+          const opt = document.createElement('option');
+          opt.value = f.id;
+          opt.textContent = `Paid by ${f.name}`;
+          select.appendChild(opt);
+        });
+
+        const list = document.getElementById('transfers-list');
+        list.innerHTML = '';
+        if (!transfers.length) {
+          list.innerHTML = '<p style="font-size:13px;color:var(--muted);">All settled! Zero pending transfers.</p>';
+          return;
+        }
+        transfers.forEach(t => {
+          const isPaid = (tripData.paidTransferKeys || []).includes(t.key);
+          const isFlagged = (tripData.guestFlaggedTransferKeys || []).includes(t.key);
+          const row = document.createElement('div');
+          row.className = 'row';
+          const left = document.createElement('div');
+          const titleEl = document.createElement('div');
+          titleEl.style.fontWeight = '700';
+          titleEl.style.fontSize = '14px';
+          titleEl.textContent = `${t.from?.name || 'Member'} pays ${t.to?.name || 'Member'}`;
+          const amtEl = document.createElement('div');
+          amtEl.style.fontSize = '12px';
+          amtEl.style.color = 'var(--muted)';
+          amtEl.textContent = `₹${t.amount.toFixed(0)}`;
+          left.appendChild(titleEl);
+          left.appendChild(amtEl);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn ' + (isPaid ? 'btn-lime' : 'btn-warn');
+          btn.textContent = isPaid ? 'Paid' : isFlagged ? 'Awaiting Approval' : `I Paid ₹${Math.round(t.amount)}`;
+          btn.disabled = isPaid || isFlagged;
+          btn.onclick = async () => {
+            tripData.guestFlaggedTransferKeys = [...(tripData.guestFlaggedTransferKeys || []), t.key];
+            if (db) {
+              try {
+                await updateDoc(doc(db, 'trips', tripId), {
+                  guestFlaggedTransferKeys: arrayUnion(t.key),
+                  updatedAt: Date.now()
+                });
+              } catch (err) {
+                console.warn('Could not sync flag to Firestore:', err);
+                document.getElementById('trip-meta').textContent = 'Saved on this page • Sync pending';
+              }
+            }
+            render();
+          };
+          row.appendChild(left);
+          row.appendChild(btn);
+          list.appendChild(row);
+        });
+      }
+
+      document.getElementById('toggle-expense-btn').onclick = () => {
+        document.getElementById('expense-form').classList.toggle('open');
+      };
+
+      document.getElementById('expense-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const title = document.getElementById('exp-title').value.trim();
+        const amount = Number(document.getElementById('exp-amount').value);
+        const paidBy = document.getElementById('exp-payer').value;
+        if (!title || amount <= 0) return;
+        const expense = {
+          id: 'guest-' + Date.now(),
+          groupId: tripId,
+          title,
+          merchant: title,
+          date: 'Today',
+          paidBy,
+          splitMode: 'equal',
+          items: [],
+          subtotal: amount,
+          taxAndFee: 0,
+          proportionalTax: false,
+          participantIds: tripData.friends.map(f => f.id),
+          createdAt: Date.now(),
+          addedByGuest: true
+        };
+        tripData.expenses.unshift(expense);
+        if (db) {
+          try {
+            await updateDoc(doc(db, 'trips', tripId), {
+              expenses: arrayUnion(expense),
+              updatedAt: Date.now()
+            });
+          } catch (err) {
+            console.warn('Could not sync guest expense to Firestore:', err);
+            document.getElementById('trip-meta').textContent = 'Saved locally • Sync pending';
+          }
+        }
+        e.target.reset();
+        document.getElementById('expense-form').classList.remove('open');
+        render();
+      };
+
+      loadTrip();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "PinguSplit",
+  "description": "Offline-first bill splitting and smart UPI settlement app with receipt OCR and shareable cards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
