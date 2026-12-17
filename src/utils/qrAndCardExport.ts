@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { PINGU_IMAGES } from '../data/seedData';
 import { ShareCardTheme } from '../types/pingu';
 import { formatINR } from './splitMath';
 
@@ -16,8 +17,9 @@ export interface ShareCardExportData {
 
 export async function generateQrDataUrl(text: string): Promise<string> {
   return QRCode.toDataURL(text, {
-    width: 240,
-    margin: 1,
+    width: 280,
+    margin: 2,
+    errorCorrectionLevel: 'M',
     color: {
       dark: '#111413',
       light: '#FFFFFF',
@@ -102,13 +104,59 @@ export async function renderShareCardPngBlob(
   ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(data.subtitle.slice(0, 28), 44, 112);
 
-  // Mascot state badge on top-right
-  drawRoundedRect(ctx, width - 220, 44, 176, 50, 25);
-  ctx.fillStyle = palette.badgeBg;
-  ctx.fill();
-  ctx.fillStyle = palette.badgeText;
-  ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(data.isSettled ? 'Pingu: Settled!' : 'Pingu Nudge', width - 194, 76);
+  // Mascot artwork on top-right (with CORS-safe badge fallback)
+  let drewMascotImg = false;
+  try {
+    const mascotUrl = data.isSettled
+      ? data.theme === 'dark'
+        ? PINGU_IMAGES.squadMvp
+        : PINGU_IMAGES.cheer
+      : data.theme === 'nudge'
+      ? PINGU_IMAGES.puppyEyes
+      : PINGU_IMAGES.nudge;
+    const mascotImg = new Image();
+    mascotImg.crossOrigin = 'anonymous';
+    const loaded = await new Promise<boolean>((resolve) => {
+      const t = window.setTimeout(() => resolve(false), 1800);
+      mascotImg.onload = () => {
+        window.clearTimeout(t);
+        resolve(true);
+      };
+      mascotImg.onerror = () => {
+        window.clearTimeout(t);
+        resolve(false);
+      };
+      mascotImg.src = mascotUrl;
+    });
+    if (loaded) {
+      // Verify canvas stays untainted before drawing onto main canvas
+      const probe = document.createElement('canvas');
+      probe.width = 4;
+      probe.height = 4;
+      const pctx = probe.getContext('2d');
+      if (pctx) {
+        pctx.drawImage(mascotImg, 0, 0, 4, 4);
+        probe.toDataURL('image/png');
+      }
+      ctx.save();
+      drawRoundedRect(ctx, width - 124, 34, 84, 84, 20);
+      ctx.clip();
+      ctx.drawImage(mascotImg, width - 124, 34, 84, 84);
+      ctx.restore();
+      drewMascotImg = true;
+    }
+  } catch {
+    drewMascotImg = false;
+  }
+
+  if (!drewMascotImg) {
+    drawRoundedRect(ctx, width - 220, 44, 176, 50, 25);
+    ctx.fillStyle = palette.badgeBg;
+    ctx.fill();
+    ctx.fillStyle = palette.badgeText;
+    ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(data.isSettled ? 'Pingu: Settled!' : 'Pingu Nudge', width - 194, 76);
+  }
 
   // Inner white breakdown card
   const innerY = 148;
@@ -218,6 +266,116 @@ export function buildTripCsvReport(params: {
     ),
   ];
   return lines.join('\n');
+}
+
+export async function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to encode image'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Failed to read image blob'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export interface UniversalImageSaveResult {
+  method: 'filesystem' | 'native-share' | 'web-download' | 'preview-fallback';
+  dataUrl: string;
+}
+
+interface CapacitorSaveWindow extends Window {
+  Capacitor?: {
+    isNativePlatform?: () => boolean;
+    Plugins?: {
+      Filesystem?: {
+        writeFile?: (opts: {
+          path: string;
+          data: string;
+          directory?: string;
+          recursive?: boolean;
+        }) => Promise<{ uri: string }>;
+      };
+      Share?: {
+        share?: (opts: {
+          title?: string;
+          text?: string;
+          url?: string;
+          files?: string[];
+          dialogTitle?: string;
+        }) => Promise<unknown>;
+      };
+    };
+  };
+}
+
+export async function saveImageBlobUniversal(params: {
+  blob: Blob;
+  filename: string;
+  title: string;
+}): Promise<UniversalImageSaveResult> {
+  const dataUrl = await blobToDataUrl(params.blob);
+  const cap =
+    typeof window !== 'undefined' ? (window as CapacitorSaveWindow).Capacitor : undefined;
+  const isNative = Boolean(cap?.isNativePlatform?.());
+
+  if (isNative) {
+    const fs = cap?.Plugins?.Filesystem;
+    const sharePlugin = cap?.Plugins?.Share;
+    const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+
+    if (fs?.writeFile && sharePlugin?.share) {
+      try {
+        const written = await fs.writeFile({
+          path: params.filename,
+          data: base64Data,
+          directory: 'CACHE',
+          recursive: true,
+        });
+        await sharePlugin.share({
+          title: params.title,
+          url: written.uri,
+          dialogTitle: 'Save or share card PNG',
+        });
+        return { method: 'filesystem', dataUrl };
+      } catch {
+        // Fall through to Web Share / preview fallback
+      }
+    }
+
+    try {
+      const pngFile = new File([params.blob], params.filename, { type: 'image/png' });
+      if (navigator.share && navigator.canShare?.({ files: [pngFile] })) {
+        await navigator.share({
+          title: params.title,
+          files: [pngFile],
+        });
+        return { method: 'native-share', dataUrl };
+      }
+    } catch {
+      // Fall through to preview modal
+    }
+
+    return { method: 'preview-fallback', dataUrl };
+  }
+
+  // Standard web browser download (keep ObjectURL alive long enough for mobile browsers)
+  const objectUrl = URL.createObjectURL(params.blob);
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = params.filename;
+  a.rel = 'noopener noreferrer';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+
+  return { method: 'web-download', dataUrl };
 }
 
 export { formatINR };

@@ -1,0 +1,666 @@
+<!-- App Splash & Launch Loader -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PinguSplit — App Splash &amp; Launch Loader</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes pingu-float-zoom {
+      0%, 100% { transform: translateY(0px) scale(1) rotate(-2deg); }
+      50% { transform: translateY(-10px) scale(1.04) rotate(2deg); }
+    }
+    @keyframes ring-pulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.45; }
+      50% { transform: scale(1.08); opacity: 0.9; }
+    }
+    @keyframes progress-loop {
+      0% { transform: scaleX(0.08); }
+      50% { transform: scaleX(0.68); }
+      90%, 100% { transform: scaleX(1); }
+    }
+    .animate-pingu-float { animation: pingu-float-zoom 2.6s ease-in-out infinite; }
+    .animate-ring-pulse { animation: ring-pulse 2.2s ease-in-out infinite; }
+    .animate-progress-loop {
+      animation: progress-loop 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      transform-origin: left center;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-pingu-float, .animate-ring-pulse, .animate-progress-loop { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-charcoal text-on-charcoal font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-charcoal flex flex-col justify-between relative overflow-hidden px-page-margin py-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 60fps Animated Particle Motion Canvas -->
+    <canvas id="splash-canvas" class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></canvas>
+
+    <!-- Top Offline Trust Pill -->
+    <header class="relative z-10 flex items-center justify-between pt-gutter-sm">
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container/10 border border-outline/20 text-electric-lime font-label text-label-sm" data-design-text-token="label-sm">
+        <span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span>
+        Offline • 100% Local
+      </span>
+
+      <button type="button" onclick="replaySplash()" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-container/10 text-on-charcoal font-label text-label-sm transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-sm text-electric-lime" aria-hidden="true">replay</span>
+        <span data-design-text-token="label-sm">Replay</span>
+      </button>
+    </header>
+
+    <!-- Center Animated Pingu Motion Stage -->
+    <main class="relative z-10 flex flex-col items-center justify-center text-center gap-gutter-lg my-auto">
+      <div class="relative w-52 h-52 flex items-center justify-center">
+        <!-- Pulsing Electric Lime Halo Ring -->
+        <div class="absolute inset-2 rounded-full border-2 border-electric-lime/40 animate-ring-pulse"></div>
+        <div class="absolute inset-6 rounded-full border border-electric-lime/20 animate-ring-pulse"></div>
+
+        <!-- Dark & Lime Glow Pingu -->
+        <div class="w-40 h-40 rounded-full overflow-hidden shadow-lg animate-pingu-float">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAg2tV8tmZBq9IpCx3yPYFKDp_tixWuac29GlG3fMTR3ItOMq_QsVCq5DKaHNUr2bHLhtZjrQO_zweNu8k8ly71qPQhCtwz4gy9_Vhk7eTiFBtO9Emyk8aFrBuYxoDLXKaHc8znGZELD-an5PiCiCQEa7SPE9sBLzE35RXI3GVJg1Lt6QHaaih-sE3Bghg1XAnJ7vy-alWwOzezjdOYmqP8bQh5mas6BdvqUHcCOF0E3qDuGwjre05w3hyl" alt="Pingu zooming with electric lime coin" class="w-full h-full object-cover">
+        </div>
+      </div>
+
+      <!-- Brand Title & Rotating Quip -->
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <h1 class="font-display text-display-lg-mobile text-on-charcoal" data-design-text-token="display-lg-mobile">PinguSplit</h1>
+        <p id="splash-quip" class="font-body text-body-md text-electric-lime" data-design-text-token="body-md">Waking up Pingu...</p>
+      </div>
+    </main>
+
+    <!-- Bottom Liquid Progress Loader -->
+    <footer class="relative z-10 flex flex-col gap-gutter-sm pb-gutter-md">
+      <div class="w-full h-2.5 rounded-full bg-surface-container/15 overflow-hidden">
+        <div id="splash-bar" class="h-full w-full rounded-full bg-electric-lime animate-progress-loop"></div>
+      </div>
+      <div class="flex items-center justify-between">
+        <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">ZERO LOGIN • LOCAL VAULT</span>
+        <span id="splash-pct" class="font-label text-label-sm text-electric-lime tabular-nums" data-design-text-token="label-sm">84%</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    // 60fps floating electric-lime sparks canvas
+    (function() {
+      var canvas = document.getElementById('splash-canvas');
+      var ctx = canvas.getContext('2d');
+      var w = canvas.width = 390;
+      var h = canvas.height = 844;
+      var sparks = [];
+      for (var i = 0; i < 22; i++) {
+        sparks.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 1.5 + Math.random() * 3,
+          vy: -0.4 - Math.random() * 0.9,
+          vx: (Math.random() - 0.5) * 0.3,
+          alpha: 0.25 + Math.random() * 0.65
+        });
+      }
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        sparks.forEach(function(s) {
+          s.y += s.vy;
+          s.x += s.vx;
+          if (s.y < -10) { s.y = h + 10; s.x = Math.random() * w; }
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(163, 230, 53, ' + s.alpha + ')';
+          ctx.fill();
+        });
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
+
+    var quips = [
+      'Waking up Pingu...',
+      'Warming up offline OCR...',
+      'Zero login, 100% yours...',
+      'Ready to split!'
+    ];
+    var qIdx = 0;
+    setInterval(function() {
+      qIdx = (qIdx + 1) % quips.length;
+      document.getElementById('splash-quip').textContent = quips[qIdx];
+      document.getElementById('splash-pct').textContent = ['24%', '56%', '84%', '100%'][qIdx];
+    }, 900);
+
+    function replaySplash() {
+      var bar = document.getElementById('splash-bar');
+      bar.classList.remove('animate-progress-loop');
+      void bar.offsetWidth;
+      bar.classList.add('animate-progress-loop');
+      qIdx = 0;
+      document.getElementById('splash-quip').textContent = quips[0];
+      document.getElementById('splash-pct').textContent = '24%';
+    }
+  </script>
+
+
+</body></html>
+
+<!-- OCR Receipt Scanning Loader -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PinguSplit — OCR Receipt Scanning Loader</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes laser-sweep {
+      0%, 100% { transform: translateY(8px); }
+      50% { transform: translateY(156px); }
+    }
+    @keyframes pingu-inspect {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-5px) rotate(2deg); }
+    }
+    .animate-laser { animation: laser-sweep 2.2s ease-in-out infinite; }
+    .animate-pingu-inspect { animation: pingu-inspect 2.4s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-laser, .animate-pingu-inspect { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col justify-between px-page-margin py-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-label-sm" data-design-text-token="label-sm">
+        <span class="material-symbols-outlined text-sm text-success" aria-hidden="true">document_scanner</span>
+        On-Device OCR
+      </span>
+      <button type="button" onclick="replayScan()" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-card border border-outline text-on-surface font-label text-label-sm transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-sm" aria-hidden="true">replay</span>
+        <span data-design-text-token="label-sm">Rescan</span>
+      </button>
+    </header>
+
+    <!-- Animated Receipt Scanner Stage -->
+    <main class="flex flex-col items-center gap-gutter-lg my-auto">
+
+      <!-- Pingu + Speech Bubble -->
+      <div class="flex items-center gap-gutter-md bg-charcoal text-on-charcoal rounded-xl p-gutter-md w-full shadow-md">
+        <div class="w-16 h-16 rounded-lg overflow-hidden bg-surface-card shrink-0 animate-pingu-inspect">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB9QykXLlLRFWRnvfWTWdcat-3kGZjnmz0miS13V6udTMjW2dTF_ay-pCQ_sM_gn4KaJgXCprLBD1FH2JrYw1nvBuBe8f3BWMePdGTzSbuhGX5SGVCCALxemxfTGWG9m-qjHCWc4K5XiG9cz-5BLz-3p24EJklS6tAgYyHZ9_QugkQCCE1olNuSHRiiLhewgCJxNQfM8iD0ePiQEp8tMquQYN9O0xMvyzKrqhbX7iN-2H6TmrOecTdjT-l9pQ0" alt="Pingu scanning receipt" class="w-full h-full object-cover">
+        </div>
+        <div class="flex flex-col gap-0.5 min-w-0">
+          <span class="font-label text-label-sm text-electric-lime" data-design-text-token="label-sm">PINGU IS READING...</span>
+          <p id="scan-status" class="font-title text-title-md text-on-charcoal" data-design-text-token="title-md">Separating GST &amp; fries...</p>
+        </div>
+      </div>
+
+      <!-- Animated Laser Sweep Receipt Card -->
+      <div class="relative w-full bg-surface-card border-2 border-charcoal rounded-xl p-gutter-lg shadow-lg overflow-hidden">
+        <!-- Sweeping Electric Lime Laser Beam -->
+        <div id="laser-beam" class="absolute left-3 right-3 top-0 h-1 rounded-full bg-electric-lime shadow-md animate-laser z-10 pointer-events-none"></div>
+
+        <div class="flex items-center justify-between border-b border-outline pb-gutter-sm mb-gutter-sm">
+          <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Truffles Cafe</span>
+          <span class="font-mono text-mono-sm text-on-surface-muted" data-design-text-token="mono-sm">ZOMATO #4821</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Truffle Pasta</span>
+            <span class="inline-flex items-center gap-1 font-label text-label-sm text-success tabular-nums" data-design-text-token="label-sm">
+              ₹840.00
+              <span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span>
+            </span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Paneer Tikka Pizza</span>
+            <span class="inline-flex items-center gap-1 font-label text-label-sm text-success tabular-nums" data-design-text-token="label-sm">
+              ₹680.00
+              <span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span>
+            </span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">GST &amp; Delivery</span>
+            <span class="inline-flex items-center gap-1 font-label text-label-sm text-on-warning-soft bg-warning-soft px-2 py-0.5 rounded-full tabular-nums" data-design-text-token="label-sm">
+              ₹240.00 • Matching...
+            </span>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Bottom Cancel Action -->
+    <footer class="flex flex-col items-center gap-gutter-sm pb-gutter-sm">
+      <button type="button" class="w-full py-3.5 rounded-full bg-surface-card border border-outline text-on-surface font-label text-label-lg transition-transform duration-tap-press active:scale-95">
+        <span data-design-text-token="label-lg">Cancel Scan</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    var scanMsgs = [
+      'Separating GST & fries...',
+      'Spotting ₹840 Truffle Pasta...',
+      'Checking delivery fee split...',
+      'Almost ready to split!'
+    ];
+    var sIdx = 0;
+    setInterval(function() {
+      sIdx = (sIdx + 1) % scanMsgs.length;
+      document.getElementById('scan-status').textContent = scanMsgs[sIdx];
+    }, 1500);
+
+    function replayScan() {
+      var beam = document.getElementById('laser-beam');
+      beam.classList.remove('animate-laser');
+      void beam.offsetWidth;
+      beam.classList.add('animate-laser');
+    }
+  </script>
+
+
+</body></html>
+
+<!-- UPI Waiting & Auto-Match -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PinguSplit — UPI Waiting &amp; Auto-Match</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes radar-ping {
+      0% { transform: scale(0.8); opacity: 0.75; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    @keyframes pingu-sway {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-4px) rotate(2deg); }
+    }
+    .animate-radar { animation: radar-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+    .animate-radar-delay { animation: radar-ping 2.2s cubic-bezier(0, 0, 0.2, 1) 1.1s infinite; }
+    .animate-pingu-sway { animation: pingu-sway 2.8s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-radar, .animate-radar-delay, .animate-pingu-sway { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-charcoal text-on-charcoal font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-charcoal flex flex-col justify-between px-page-margin py-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <button type="button" aria-label="Go back" class="w-10 h-10 rounded-full bg-surface-container/10 text-on-charcoal inline-flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <h1 class="font-headline text-headline-md text-on-charcoal" data-design-text-token="headline-md">Waiting for Squad</h1>
+
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm" data-design-text-token="label-sm">
+        Live Match
+      </span>
+    </header>
+
+    <!-- Radar + Mood Switcher Pingu Stage -->
+    <main class="flex flex-col items-center gap-gutter-lg my-auto">
+      <div class="relative w-44 h-44 flex items-center justify-center">
+        <div class="absolute inset-4 rounded-full border-2 border-electric-lime animate-radar"></div>
+        <div class="absolute inset-4 rounded-full border-2 border-electric-lime animate-radar-delay"></div>
+
+        <div class="w-32 h-32 rounded-full overflow-hidden shadow-lg relative z-10 animate-pingu-sway">
+          <img id="wait-pingu-img" src="https://lh3.googleusercontent.com/aida/ALJJyrBpG9e38AgijothaWV1J8Zubm_UQ24Z_ravJDL5X1_0OTcB_n9f7Dh1XtZRs5FStNAdehMc2s2qQLYfYVu8LPtpBSZ2YEcd-UHdFy41lGy3e6oMOBx8swjHDuygFIL7k2D45HXkZOsp-ggKZP2bjT7HL_A2woTgz9nD1iaHaavRLoh6grUqiHUdBnTK7VOTgrBdV-rFGiX1YU53d_iJEBzgd3lM928PwCtEYbmu-hLuZ9_gsa2zfI3bI1z80H1RfiU" alt="Pingu vibing while waiting for UPI" class="w-full h-full object-cover">
+        </div>
+      </div>
+
+      <div class="text-center flex flex-col gap-1">
+        <p id="wait-caption" class="font-headline text-headline-md text-on-charcoal" data-design-text-token="headline-md">Listening for UPI alerts...</p>
+        <span class="font-body text-body-sm text-outline" data-design-text-token="body-sm">On-device GPay &amp; PhonePe matcher active</span>
+      </div>
+
+      <!-- Mood Switcher Pills -->
+      <div class="flex items-center gap-gutter-xs">
+        <button type="button" onclick="setWaitMood(&#39;headphones&#39;, &#39;Listening for UPI alerts...&#39;)" class="px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm" data-design-text-token="label-sm">Chill</button>
+        <button type="button" onclick="setWaitMood(&#39;shy&#39;, &#39;Pretty please, Rahul?&#39;)" class="px-3 py-1 rounded-full bg-surface-container/15 text-on-charcoal font-label text-label-sm" data-design-text-token="label-sm">Puppy Eyes</button>
+        <button type="button" onclick="setWaitMood(&#39;nudge&#39;, &#39;Psst... snacks aren\&#39;t free!&#39;)" class="px-3 py-1 rounded-full bg-surface-container/15 text-on-charcoal font-label text-label-sm" data-design-text-token="label-sm">Side-Eye</button>
+      </div>
+
+      <!-- Live Squad Payment Status List -->
+      <div class="w-full flex flex-col gap-gutter-sm">
+        <div class="bg-surface-card text-on-surface-card rounded-lg px-gutter-md py-3 flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrA9rayRkYhltzTu5bIiCmiALuD-TuOftHvpiIQ8n5MfFt3kttbFg5HaLHC7TbzpJC2VS6GSjR_fKLjZ1P5bEadODWY9KT3Qwas3dwi0EGD8631FhQjvkuBJsoh1X--LCMzuaUxNj1PGnqJA0FsCmuzwcS3LRv15siyxqYd28zaelvQyU8aQu9K0H6HGzWpFHUvBJnDf3KJtNHoodg_mNKlfbwbt9yRrvSJgqPJUQknXnm-1WeVTve_5" alt="Ananya" class="w-8 h-8 rounded-full object-cover">
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Ananya • ₹890</span>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm" data-design-text-token="label-sm">Paid ✓</span>
+        </div>
+
+        <div class="bg-surface-card text-on-surface-card rounded-lg px-gutter-md py-3 flex items-center justify-between">
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCQXfRXzLclGdXgUbHURtxJqiod43sjDZ57iAPuzjN1CQdSiNWG4OLFcu-jYAmHdPPmPRZ9sOv197t0-Fsesf3w7ksXhHZv8nUtr87LnFQ3G1EQLEWjmHR_5B6rqNPIJE43xhW6meJM7j_u3MCGxmHhKI6RUJdRwroOI55xQ2KvLDvPdgbHXtN9mJVZ6rWlX3FCuTY_4IVFLU0BTsvzSnF_TOfsLz537kY4VEHjGzFaSN84FrVi" alt="Rahul" class="w-8 h-8 rounded-full object-cover">
+            <span class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Rahul • ₹450</span>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm" data-design-text-token="label-sm">Waiting...</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Nudge CTA -->
+    <footer class="pt-gutter-sm">
+      <button type="button" onclick="sendNudge(this)" class="w-full inline-flex items-center justify-center gap-gutter-sm py-4 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-lg transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">notifications_active</span>
+        <span class="nudge-text" data-design-text-token="label-lg">Send Gentle Pingu Nudge</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <script data-stitch-original-script="9b1d66581010db3f===../../images/pingu_dark_headphones.jpg|||e27648368de8b734===../../images/pingu_dark_shy_blush.jpg|||0d416650147849ca===../../images/pingu_side_eye_nudge.jpg">
+    function setWaitMood(mood, text) {
+      var img = document.getElementById('wait-pingu-img');
+      if (mood === 'headphones') img.src = 'https://lh3.googleusercontent.com/aida/ALJJyrBpG9e38AgijothaWV1J8Zubm_UQ24Z_ravJDL5X1_0OTcB_n9f7Dh1XtZRs5FStNAdehMc2s2qQLYfYVu8LPtpBSZ2YEcd-UHdFy41lGy3e6oMOBx8swjHDuygFIL7k2D45HXkZOsp-ggKZP2bjT7HL_A2woTgz9nD1iaHaavRLoh6grUqiHUdBnTK7VOTgrBdV-rFGiX1YU53d_iJEBzgd3lM928PwCtEYbmu-hLuZ9_gsa2zfI3bI1z80H1RfiU';
+      if (mood === 'shy') img.src = 'https://lh3.googleusercontent.com/aida/ALJJyrCAZaJjZ7eHf4H7jhBwP-qrajgjVkSQWxXTTe5CocioF_6cy9rCXRi9HaT0SnLsPhD4qDz9pzpRy5fh1MjopIdDnw9A8GV0BxPeOAQ6eSDeSABsktqmGhOaVJfWMeQr4wsq1TqP9GSAgtVfcsOTSyxDt5hW_iGLKfSsmSWLbtSRrhJWO8gxfxv_53-a7-0J3i6oHY_H_d4_ErIZ9wj5nlIwo5Yd8n2NfXeoWofcOl2vhIIEsVC3Whf8QSUhkuvk';
+      if (mood === 'nudge') img.src = 'https://lh3.googleusercontent.com/aida/ALJJyrCGkaDbSswW2x5_8F9PimrfdGMXUhV3fhO1vsKhmDRoJ6TsINcr2jFXcqaEj_0WFuowZ60pI5vXHZ-apH-WdGENLefC4OmneJUQF9RAc7T-tB1wW5MzU9fXeK9pozZ74RC4eQy4eO53zSl83Y5txaCeaXfrcqZ5f__pKTfp7FQQdwHWJk3frJ6cc4dnBCr8xrKoCWBZBCJ3Ued5e_b6yPIEUnZaz3mp0qKCxSbYJrGB4AD1q6Q7e4GwJ906eSFkfg';
+      document.getElementById('wait-caption').textContent = text;
+    }
+    function sendNudge(btn) {
+      var span = btn.querySelector('.nudge-text');
+      span.textContent = 'Pingu Nudge Sent!';
+      setTimeout(function() {
+        span.textContent = 'Send Gentle Pingu Nudge';
+      }, 2000);
+    }
+  </script>
+
+
+</body></html>

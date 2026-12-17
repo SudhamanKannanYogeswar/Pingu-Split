@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { PINGU_IMAGES } from '../data/seedData';
+import { PinguMascotId } from '../data/seedData';
 import { AuthUserSummary, EntryMode, Friend, Group, PinguState } from '../types/pingu';
 import { computeGroupSettlement, formatINR } from '../utils/splitMath';
 import { AdBanner } from './AdBanner';
 import { Avatar } from './Avatar';
 import { GoogleBackupCard } from './GoogleBackupCard';
+import { PinguMascot } from './PinguMascot';
 
 interface HomeDashboardProps {
   state: PinguState;
@@ -15,6 +15,10 @@ interface HomeDashboardProps {
   onOpenNewTrip: () => void;
   onOpenAutoSettle: () => void;
   onOpenTuneSettings: () => void;
+  onOpenDashboard: () => void;
+  onOpenPersonalDashboard: () => void;
+  onOpenTutorial: () => void;
+  dashboardUnlocked: boolean;
   onSyncCloudTrips: (uid: string) => Promise<number>;
   onDismissBackupNudge: () => void;
   onNotify: (msg: string) => void;
@@ -36,11 +40,14 @@ export function HomeDashboard({
   onOpenNewTrip,
   onOpenAutoSettle,
   onOpenTuneSettings,
+  onOpenDashboard,
+  onOpenPersonalDashboard,
+  onOpenTutorial,
+  dashboardUnlocked,
   onSyncCloudTrips,
   onDismissBackupNudge,
   onNotify,
 }: HomeDashboardProps) {
-  const [pinguFailed, setPinguFailed] = useState(false);
 
   const groupSummaries = state.groups.map((group) => ({
     group,
@@ -90,26 +97,25 @@ export function HomeDashboard({
       ? state.settings.userName
       : 'there';
 
+  const headerMood: PinguMascotId =
+    state.groups.length === 0
+      ? 'sleepy'
+      : pendingTransfersCount === 0
+      ? 'chillVibes'
+      : 'wave';
+
   return (
     <div className="h-full flex flex-col justify-between gap-2.5 overflow-hidden">
       {/* Top Header */}
-      <header className="pt-2.5 pb-0.5 flex items-center justify-between gap-2 shrink-0">
+      <header className="pt-safe pb-0.5 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-surface-container border border-outline flex items-center justify-center overflow-hidden shrink-0">
-            {!pinguFailed ? (
-              <img
-                src={PINGU_IMAGES.wave}
-                alt="Pingu mascot waving"
-                referrerPolicy="no-referrer"
-                onError={() => setPinguFailed(true)}
-                className="w-full h-full object-cover animate-pingu-bob"
-              />
-            ) : (
-              <span className="material-symbols-outlined text-xl text-on-surface-container">
-                cruelty_free
-              </span>
-            )}
-          </div>
+          <PinguMascot
+            mood={headerMood}
+            sizeClass="w-10 h-10"
+            roundedClass="rounded-full"
+            className="border border-outline"
+            bubblePlacement="bottom-start"
+          />
 
           <div className="flex flex-col min-w-0">
             <span className="font-body text-[11px] leading-tight text-on-surface-muted truncate">
@@ -124,7 +130,7 @@ export function HomeDashboard({
         <div className="flex items-center gap-1.5 shrink-0">
           <span
             role="status"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold whitespace-nowrap"
+            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold whitespace-nowrap"
           >
             <span
               className="material-symbols-outlined text-xs text-success"
@@ -132,14 +138,26 @@ export function HomeDashboard({
             >
               lock
             </span>
-            <span>Offline • Local</span>
+            <span>Saved Locally</span>
           </span>
+
+          <button
+            type="button"
+            onClick={onOpenTutorial}
+            aria-label="How Pingu works tutorial"
+            title="Quick Guide"
+            className="touch-target w-11 h-11 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-lg" aria-hidden="true">
+              help
+            </span>
+          </button>
 
           <button
             type="button"
             onClick={onOpenTuneSettings}
             aria-label="Auto-match settings"
-            className="w-9 h-9 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer"
+            className="touch-target w-11 h-11 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer"
           >
             <span className="material-symbols-outlined text-lg" aria-hidden="true">
               tune
@@ -193,13 +211,32 @@ export function HomeDashboard({
                     style={{ width: `${clearedPct}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="font-body text-[11px] text-electric-lime tabular-nums">
-                    {formatINR(totalSettled)} settled
+                    {formatINR(totalSettled)} settled · {clearedPct}% cleared
                   </span>
-                  <span className="font-body text-[11px] text-outline tabular-nums">
-                    {clearedPct}% cleared
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={onOpenPersonalDashboard}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-on-charcoal font-label text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                    >
+                      <span className="material-symbols-outlined text-xs text-electric-lime" aria-hidden="true">
+                        monitoring
+                      </span>
+                      <span>My Stats</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenDashboard}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-electric-lime font-label text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                    >
+                      <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                        analytics
+                      </span>
+                      <span>{dashboardUnlocked ? 'Dashboard' : 'Ad · Insights'}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>
@@ -282,28 +319,38 @@ export function HomeDashboard({
 
           {/* Desktop Zero-Login Info Card */}
           <div className="hidden lg:flex bg-surface-card rounded-[20px] p-4 border border-outline items-center justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <span className="font-label text-xs font-bold text-success">
-                Split bills freely. Only you need the app.
-              </span>
-              <p className="font-body text-xs text-on-surface-muted leading-relaxed">
-                Zero forced sign-ups or paywalls.{' '}
-                {state.groups.length === 0
-                  ? 'Start your first group or scan a receipt.'
-                  : pendingGroupsCount > 0
-                  ? `${pendingGroupsCount} group${pendingGroupsCount > 1 ? 's' : ''} ready to settle.`
-                  : 'Every group is currently cleared.'}
-              </p>
+            <div className="flex items-center gap-3 min-w-0">
+              <PinguMascot
+                mood="chai"
+                sizeClass="w-12 h-12"
+                roundedClass="rounded-2xl"
+                className="bg-warning-soft border border-outline"
+                bubblePlacement="top"
+              />
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className="font-label text-xs font-bold text-success">
+                  Split bills freely. Only you need the app.
+                </span>
+                <p className="font-body text-xs text-on-surface-muted leading-relaxed">
+                  Zero forced sign-ups or paywalls.{' '}
+                  {state.groups.length === 0
+                    ? 'Start your first group or scan a receipt.'
+                    : pendingGroupsCount > 0
+                    ? `${pendingGroupsCount} group${pendingGroupsCount > 1 ? 's' : ''} ready to settle.`
+                    : 'Every group is currently cleared.'}
+                </p>
+              </div>
             </div>
-            {state.groups[0] && (
-              <button
-                type="button"
-                onClick={() => onOpenGroupSettlement(state.groups[0].id)}
-                className="px-4 py-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold whitespace-nowrap shrink-0 hover:opacity-90 cursor-pointer"
-              >
-                View Share Card
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onOpenDashboard}
+              className="px-4 py-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold whitespace-nowrap shrink-0 hover:opacity-90 cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <span className="material-symbols-outlined text-sm text-electric-lime" aria-hidden="true">
+                analytics
+              </span>
+              <span>{dashboardUnlocked ? 'Open Dashboard' : 'Ad · Insights'}</span>
+            </button>
           </div>
         </div>
 
@@ -334,11 +381,14 @@ export function HomeDashboard({
 
             {state.groups.length === 0 ? (
               <div className="flex-1 min-h-0 bg-surface-card rounded-[22px] p-4 border border-outline flex flex-col items-center justify-center text-center gap-2.5">
-                <div className="w-11 h-11 rounded-[14px] clay-lime flex items-center justify-center">
-                  <span className="material-symbols-outlined text-2xl text-on-electric-lime">
-                    group_add
-                  </span>
-                </div>
+                <PinguMascot
+                  mood="sleepy"
+                  sizeClass="w-16 h-16"
+                  roundedClass="rounded-[18px]"
+                  className="bg-frost-lilac border border-outline"
+                  bubblePlacement="top"
+                  fallbackIcon="group_add"
+                />
                 <div className="flex flex-col gap-0.5 max-w-xs">
                   <h3 className="font-title text-sm font-bold text-on-surface">
                     No active trips or splits yet

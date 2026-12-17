@@ -14,6 +14,10 @@ async function startServer() {
 
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(__dirname, 'dist');
+    app.get('/.well-known/apple-app-site-association', (_req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.sendFile(path.join(distPath, '.well-known', 'apple-app-site-association'));
+    });
     app.use(express.static(distPath));
     app.get('/trip/*', (_req, res) => {
       res.sendFile(path.join(distPath, 'guest', 'index.html'));
@@ -25,7 +29,8 @@ async function startServer() {
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR !== 'true',
+        hmr: false,
+        ws: false,
       },
       appType: 'spa',
     });

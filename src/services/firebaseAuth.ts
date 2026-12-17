@@ -18,12 +18,14 @@ import { FirebaseApp, getApps, initializeApp } from 'firebase/app';
 import {
   Auth,
   AuthCredential,
+  deleteUser,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
   linkWithPopup,
   linkWithRedirect,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInAnonymously,
   signInWithCredential,
   signInWithPopup,
@@ -323,4 +325,49 @@ export async function signOutPinguAuth(): Promise<void> {
   const auth = getFirebaseAuth();
   if (!auth) return;
   await signOut(auth);
+}
+
+export async function deleteSignedInFirebaseAccount(): Promise<{
+  status: 'deleted' | 'cancelled' | 'error';
+  message?: string;
+}> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser;
+  if (!auth || !user) {
+    return { status: 'deleted' };
+  }
+
+  try {
+    await deleteUser(user);
+    return { status: 'deleted' };
+  } catch (error) {
+    const code = getErrorCode(error);
+    if (code === 'auth/requires-recent-login') {
+      try {
+        await reauthenticateWithPopup(user, createGoogleProvider());
+        await deleteUser(user);
+        return { status: 'deleted' };
+      } catch (reauthError) {
+        const reauthCode = getErrorCode(reauthError);
+        if (
+          reauthCode === 'auth/popup-closed-by-user' ||
+          reauthCode === 'auth/cancelled-popup-request'
+        ) {
+          return { status: 'cancelled' };
+        }
+        return {
+          status: 'error',
+          message:
+            reauthError instanceof Error
+              ? reauthError.message
+              : 'Please sign in again before deleting your cloud account.',
+        };
+      }
+    }
+    return {
+      status: 'error',
+      message:
+        error instanceof Error ? error.message : 'Could not delete cloud account.',
+    };
+  }
 }

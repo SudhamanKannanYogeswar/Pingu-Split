@@ -41,10 +41,11 @@
           locally on your device.
         </p>
 
-        <h2>2. Receipt Photos &amp; Payment Screenshots</h2>
+        <h2>2. Camera, Photos &amp; Payment Screenshots</h2>
         <p>
-          Receipt images and UPI payment screenshots selected inside Pingu are processed strictly
-          on your device and are never uploaded to cloud storage.
+          Camera and photo library access is requested only when you tap Scan Receipt or save a PNG
+          settlement card. Receipt images and UPI screenshots are processed strictly on your device
+          and are never uploaded to cloud storage.
         </p>
 
         <h2>3. Optional Live Trip Sharing (Firebase Firestore)</h2>
@@ -62,11 +63,15 @@
           are never transmitted off your device.
         </p>
 
-        <h2>5. Advertising</h2>
+        <h2>5. Advertising &amp; iOS Tracking Transparency (AdMob)</h2>
         <p>
-          Pingu uses non-intrusive banner and user-initiated rewarded ads (Google AdMob / AdSense)
-          to keep all expense splitting features 100% free. Ad SDKs may process standard device
-          advertising identifiers according to Google&apos;s policies.
+          Pingu uses policy-compliant Google AdMob placements (<code>ca-app-pub-7279678697929131~9542340601</code>)
+          to keep all bill splitting features 100% free: non-overlapping adaptive banners on primary
+          tabs, frequency-capped transition interstitials after completed tasks, and opt-in
+          rewarded / rewarded-interstitial prompts for optional themes, OCR scans, and CSV exports.
+          On iOS, Pingu requests Apple App Tracking Transparency (ATT) permission before accessing
+          the advertising identifier; declining tracking still lets you use every splitting feature
+          with non-personalized ads.
         </p>
       </div>
     </main>

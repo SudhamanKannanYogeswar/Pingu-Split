@@ -1,19 +1,68 @@
 import { useEffect, useState } from 'react';
 import { AddSplitBill } from './components/AddSplitBill';
 import { AppTab, BottomNav } from './components/BottomNav';
+import { ExpenseDetailDashboard } from './components/ExpenseDetailDashboard';
 import { GuestTripPreview } from './components/GuestTripPreview';
 import { HomeDashboard } from './components/HomeDashboard';
+import { AppSplashLoader } from './components/LoadingScreens';
 import { AutoSettleModal, NewTripModal, TuneModal } from './components/Modals';
 import { OfflineIndicator } from './components/PWAInstallBanner';
+import { QuickTutorialModal } from './components/QuickTutorialModal';
+import { RewardedAdModal } from './components/RewardedAdModal';
 import { ActivityView, GroupsView, SettingsView } from './components/SecondaryViews';
 import { SmartSettlement } from './components/SmartSettlement';
+import { SpendDashboard } from './components/SpendDashboard';
 import { usePinguStore } from './hooks/usePinguStore';
-import { EntryMode } from './types/pingu';
+import { maybeShowPolicySafeInterstitial } from './services/admobService';
+import { Bill, EntryMode } from './types/pingu';
+import { registerNativeBackHandler, triggerHaptic } from './utils/mobileFeedback';
+
+const DASHBOARD_UNLOCK_KEY = 'pingu_dashboard_unlocked_until';
+const DASHBOARD_UNLOCK_DURATION_MS = 30 * 60 * 1000;
+const TUTORIAL_SEEN_KEY = 'pingu_tutorial_seen_v1';
+
+function hasSeenTutorialBefore(): boolean {
+  try {
+    return window.localStorage.getItem(TUTORIAL_SEEN_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markTutorialSeen() {
+  try {
+    window.localStorage.setItem(TUTORIAL_SEEN_KEY, '1');
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function readInitialDashboardUnlock(): number {
+  try {
+    const raw = window.sessionStorage.getItem(DASHBOARD_UNLOCK_KEY);
+    const num = raw ? Number(raw) : 0;
+    return Number.isFinite(num) ? num : 0;
+  } catch {
+    return 0;
+  }
+}
 
 type ActiveScreen =
   | { kind: 'tab'; tab: AppTab }
-  | { kind: 'add-bill'; entryMode: EntryMode; groupId?: string }
+  | { kind: 'add-bill'; entryMode: EntryMode; groupId?: string; editingBill?: Bill }
   | { kind: 'settlement'; groupId: string }
+  | {
+      kind: 'dashboard';
+      groupId: string | 'all';
+      initialMode?: 'group' | 'personal';
+      returnTab?: AppTab;
+    }
+  | {
+      kind: 'expense-detail';
+      billId: string;
+      returnGroupId: string | 'all';
+      returnTab?: AppTab;
+    }
   | { kind: 'guest-preview'; groupId: string };
 
 function getInitialScreen(): ActiveScreen {
@@ -36,7 +85,11 @@ export default function App() {
     state,
     authUser,
     addBill,
+    updateBill,
+    deleteBill,
+    cloneRecurringBill,
     createGroup,
+    renameGroup,
     toggleTransferPaid,
     guestAddExpense,
     guestFlagTransferPaid,
@@ -44,25 +97,105 @@ export default function App() {
     toggleGroupLiveSync,
     pullTripUpdates,
     restoreOrganizerTrips,
+    deleteCloudAccountAndData,
     unlockCardTheme,
     updateFriendUpi,
     addFriend,
+    removeFriend,
     updateSettings,
     resetDemoData,
     loadDemoData,
   } = usePinguStore();
 
   const [screen, setScreen] = useState<ActiveScreen>(() => getInitialScreen());
+  const [showSplash, setShowSplash] = useState<boolean>(
+    () => getInitialScreen().kind !== 'guest-preview'
+  );
   const [showNewTrip, setShowNewTrip] = useState(false);
   const [showAutoSettle, setShowAutoSettle] = useState(false);
   const [showTuneModal, setShowTuneModal] = useState(false);
+  const [showTutorial, setShowTutorial] = useState<boolean>(
+    () => getInitialScreen().kind !== 'guest-preview' && !hasSeenTutorialBefore()
+  );
+  const [dashboardUnlockedUntil, setDashboardUnlockedUntil] = useState<number>(() =>
+    readInitialDashboardUnlock()
+  );
+  const [pendingDashboardTarget, setPendingDashboardTarget] = useState<{
+    groupId: string | 'all';
+    initialMode?: 'group' | 'personal';
+    billId?: string;
+    returnTab?: AppTab;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const isDashboardUnlocked = Date.now() < dashboardUnlockedUntil;
 
   useEffect(() => {
     if (screen.kind === 'guest-preview') {
       void pullTripUpdates(screen.groupId);
     }
   }, [screen, pullTripUpdates]);
+
+  useEffect(() => {
+    return registerNativeBackHandler(() => {
+      if (showTutorial) {
+        markTutorialSeen();
+        setShowTutorial(false);
+        return true;
+      }
+      if (pendingDashboardTarget) {
+        setPendingDashboardTarget(null);
+        return true;
+      }
+      if (showNewTrip) {
+        setShowNewTrip(false);
+        return true;
+      }
+      if (showAutoSettle) {
+        setShowAutoSettle(false);
+        return true;
+      }
+      if (showTuneModal) {
+        setShowTuneModal(false);
+        return true;
+      }
+      if (screen.kind === 'add-bill') {
+        if (screen.editingBill) {
+          setScreen({ kind: 'settlement', groupId: screen.editingBill.groupId });
+        } else if (screen.groupId) {
+          setScreen({ kind: 'settlement', groupId: screen.groupId });
+        } else {
+          setScreen({ kind: 'tab', tab: 'home' });
+        }
+        return true;
+      }
+      if (screen.kind === 'expense-detail') {
+        setScreen({
+          kind: 'dashboard',
+          groupId: screen.returnGroupId,
+          returnTab: screen.returnTab,
+        });
+        return true;
+      }
+      if (screen.kind === 'dashboard') {
+        setScreen({ kind: 'tab', tab: screen.returnTab || 'home' });
+        return true;
+      }
+      if (screen.kind === 'guest-preview') {
+        setScreen({ kind: 'settlement', groupId: screen.groupId });
+        return true;
+      }
+      if (screen.kind === 'settlement') {
+        setScreen({ kind: 'tab', tab: 'home' });
+        return true;
+      }
+      if (screen.kind === 'tab' && screen.tab !== 'home') {
+        setScreen({ kind: 'tab', tab: 'home' });
+        return true;
+      }
+      return false;
+    });
+  }, [screen, showNewTrip, showAutoSettle, showTuneModal, showTutorial, pendingDashboardTarget]);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -71,12 +204,52 @@ export default function App() {
     }, 2800);
   };
 
-  const openAddBill = (entryMode: EntryMode = 'ocr', groupId?: string) => {
-    setScreen({ kind: 'add-bill', entryMode, groupId });
+  const openAddBill = (
+    entryMode: EntryMode = 'ocr',
+    groupId?: string,
+    editingBill?: Bill
+  ) => {
+    setScreen({ kind: 'add-bill', entryMode, groupId, editingBill });
   };
 
   const openSettlement = (groupId: string) => {
     setScreen({ kind: 'settlement', groupId });
+  };
+
+  const navigateToDashboardTarget = (target: {
+    groupId: string | 'all';
+    initialMode?: 'group' | 'personal';
+    billId?: string;
+    returnTab?: AppTab;
+  }) => {
+    if (target.billId) {
+      setScreen({
+        kind: 'expense-detail',
+        billId: target.billId,
+        returnGroupId: target.groupId,
+        returnTab: target.returnTab,
+      });
+      return;
+    }
+    setScreen({
+      kind: 'dashboard',
+      groupId: target.groupId,
+      initialMode: target.initialMode,
+      returnTab: target.returnTab,
+    });
+  };
+
+  const requestOpenDashboard = (target: {
+    groupId: string | 'all';
+    initialMode?: 'group' | 'personal';
+    billId?: string;
+    returnTab?: AppTab;
+  }) => {
+    if (Date.now() < dashboardUnlockedUntil) {
+      navigateToDashboardTarget(target);
+      return;
+    }
+    setPendingDashboardTarget(target);
   };
 
   const currentTab: AppTab = screen.kind === 'tab' ? screen.tab : 'home';
@@ -87,7 +260,9 @@ export default function App() {
 
       <div
         className={`flex-1 min-h-0 max-w-[430px] lg:max-w-5xl w-full mx-auto px-4 sm:px-6 flex flex-col relative overflow-hidden ${
-          screen.kind === 'tab' ? 'pb-20' : 'pb-2'
+          screen.kind === 'tab'
+            ? 'pb-[max(5.25rem,calc(4.5rem+env(safe-area-inset-bottom)))]'
+            : 'pb-safe'
         }`}
       >
         {screen.kind === 'tab' && screen.tab === 'home' && (
@@ -100,6 +275,18 @@ export default function App() {
             onOpenNewTrip={() => setShowNewTrip(true)}
             onOpenAutoSettle={() => setShowAutoSettle(true)}
             onOpenTuneSettings={() => setShowTuneModal(true)}
+            onOpenDashboard={() =>
+              requestOpenDashboard({ groupId: 'all', returnTab: 'home' })
+            }
+            onOpenPersonalDashboard={() =>
+              requestOpenDashboard({
+                groupId: 'all',
+                initialMode: 'personal',
+                returnTab: 'home',
+              })
+            }
+            onOpenTutorial={() => setShowTutorial(true)}
+            dashboardUnlocked={isDashboardUnlocked}
             onSyncCloudTrips={restoreOrganizerTrips}
             onDismissBackupNudge={() =>
               updateSettings({ backupNudgeDismissed: true })
@@ -112,13 +299,30 @@ export default function App() {
           <GroupsView
             state={state}
             onOpenGroupSettlement={openSettlement}
+            onOpenDashboard={(gId) =>
+              requestOpenDashboard({ groupId: gId, returnTab: 'groups' })
+            }
+            dashboardUnlocked={isDashboardUnlocked}
             onOpenAddBill={(gId) => openAddBill('manual', gId)}
             onOpenNewTrip={() => setShowNewTrip(true)}
+            onRenameGroup={renameGroup}
+            onNotify={notify}
           />
         )}
 
         {screen.kind === 'tab' && screen.tab === 'activity' && (
-          <ActivityView state={state} onOpenGroupSettlement={openSettlement} />
+          <ActivityView
+            state={state}
+            onOpenGroupSettlement={openSettlement}
+            onOpenDashboard={() =>
+              requestOpenDashboard({
+                groupId: 'all',
+                initialMode: 'personal',
+                returnTab: 'activity',
+              })
+            }
+            dashboardUnlocked={isDashboardUnlocked}
+          />
         )}
 
         {screen.kind === 'tab' && screen.tab === 'settings' && (
@@ -127,9 +331,12 @@ export default function App() {
             authUser={authUser}
             onUpdateSettings={updateSettings}
             onAddFriend={addFriend}
+            onRemoveFriend={removeFriend}
             onSyncCloudTrips={restoreOrganizerTrips}
+            onDeleteCloudAccount={deleteCloudAccountAndData}
             onResetDemoData={resetDemoData}
             onLoadDemoData={loadDemoData}
+            onOpenTutorial={() => setShowTutorial(true)}
             onNotify={notify}
           />
         )}
@@ -139,12 +346,25 @@ export default function App() {
             state={state}
             initialEntryMode={screen.entryMode}
             initialGroupId={screen.groupId}
-            onBack={() => setScreen({ kind: 'tab', tab: 'home' })}
+            editingBill={screen.editingBill}
+            onBack={() =>
+              screen.editingBill
+                ? setScreen({ kind: 'settlement', groupId: screen.editingBill.groupId })
+                : setScreen({ kind: 'tab', tab: 'home' })
+            }
             onAddFriend={addFriend}
             onSaveAndSettle={(billInput) => {
-              const created = addBill(billInput);
-              notify(`Added ${created.title}`);
-              setScreen({ kind: 'settlement', groupId: created.groupId });
+              if (screen.editingBill) {
+                updateBill(screen.editingBill.id, billInput);
+                const targetGroupId =
+                  billInput.groupId || screen.editingBill.groupId;
+                notify(`Updated ${billInput.title}`);
+                setScreen({ kind: 'settlement', groupId: targetGroupId });
+              } else {
+                const created = addBill(billInput);
+                notify(`Added ${created.title}`);
+                setScreen({ kind: 'settlement', groupId: created.groupId });
+              }
             }}
           />
         )}
@@ -154,10 +374,19 @@ export default function App() {
             state={state}
             authUser={authUser}
             groupId={screen.groupId}
-            onBack={() => setScreen({ kind: 'tab', tab: 'home' })}
+            onBack={() => {
+              setScreen({ kind: 'tab', tab: 'home' });
+              void maybeShowPolicySafeInterstitial('settlement_exit');
+            }}
             onAddBillToGroup={(gId) => openAddBill('ocr', gId)}
-            onTogglePaid={(gId, fromId, toId, amount) => {
-              toggleTransferPaid(gId, fromId, toId, amount);
+            onEditBill={(bill) => openAddBill(bill.entryMode, bill.groupId, bill)}
+            onDeleteBill={deleteBill}
+            onCloneRecurringBill={(billId) => {
+              cloneRecurringBill(billId);
+            }}
+            onRenameGroup={renameGroup}
+            onTogglePaid={(gId, fromId, toId, amount, existingTransferId) => {
+              toggleTransferPaid(gId, fromId, toId, amount, existingTransferId);
             }}
             onToggleLiveSync={toggleGroupLiveSync}
             onPullTripUpdates={async (gId) => {
@@ -176,7 +405,60 @@ export default function App() {
             onOpenGuestPreview={(gId) =>
               setScreen({ kind: 'guest-preview', groupId: gId })
             }
+            onOpenDashboard={(gId) =>
+              requestOpenDashboard({ groupId: gId, returnTab: 'groups' })
+            }
+            onOpenExpenseBreakdown={(billId) =>
+              requestOpenDashboard({
+                billId,
+                groupId: screen.groupId,
+                returnTab: 'groups',
+              })
+            }
             onUpdateFriendUpi={updateFriendUpi}
+            onNotify={notify}
+          />
+        )}
+
+        {screen.kind === 'dashboard' && (
+          <SpendDashboard
+            state={state}
+            initialGroupId={screen.groupId}
+            initialMode={screen.initialMode}
+            onBack={() =>
+              setScreen({ kind: 'tab', tab: screen.returnTab || 'home' })
+            }
+            onSelectBill={(billId, scopeGroupId) =>
+              setScreen({
+                kind: 'expense-detail',
+                billId,
+                returnGroupId: scopeGroupId,
+                returnTab: screen.returnTab,
+              })
+            }
+            onOpenSettle={(gId) => openSettlement(gId)}
+            onOpenAddBill={(gId) => openAddBill('manual', gId)}
+            onOpenNewTrip={() => setShowNewTrip(true)}
+            onNotify={notify}
+          />
+        )}
+
+        {screen.kind === 'expense-detail' && (
+          <ExpenseDetailDashboard
+            state={state}
+            billId={screen.billId}
+            onBack={() =>
+              setScreen({
+                kind: 'dashboard',
+                groupId: screen.returnGroupId,
+                returnTab: screen.returnTab,
+              })
+            }
+            onEditBill={(bill) => openAddBill(bill.entryMode, bill.groupId, bill)}
+            onTogglePaid={(gId, fromId, toId, amount, existingTransferId) =>
+              toggleTransferPaid(gId, fromId, toId, amount, existingTransferId)
+            }
+            onOpenGroupSettlement={(gId) => openSettlement(gId)}
             onNotify={notify}
           />
         )}
@@ -188,6 +470,7 @@ export default function App() {
             onExitPreview={() =>
               setScreen({ kind: 'settlement', groupId: screen.groupId })
             }
+            onRetrySync={() => pullTripUpdates(screen.groupId)}
             onGuestAddExpense={(billInput) => {
               const created = guestAddExpense(billInput);
               notify(`Guest logged ${created.title}`);
@@ -218,6 +501,7 @@ export default function App() {
           onCreateGroup={(payload) => {
             const created = createGroup(payload);
             notify(`Created ${created.name}`);
+            void maybeShowPolicySafeInterstitial('trip_created');
           }}
         />
       )}
@@ -230,6 +514,7 @@ export default function App() {
           onMarkAllPaid={(gId, keys, amt) => {
             markAllGroupTransfersPaid(gId, keys, amt);
             notify('Marked all pending transfers as paid!');
+            void maybeShowPolicySafeInterstitial('auto_settle_done');
           }}
           onTogglePaid={toggleTransferPaid}
           onUpdateSettings={updateSettings}
@@ -242,6 +527,53 @@ export default function App() {
           settings={state.settings}
           onUpdateSettings={updateSettings}
           onClose={() => setShowTuneModal(false)}
+        />
+      )}
+
+      {pendingDashboardTarget && (
+        <RewardedAdModal
+          kind="dashboard"
+          onClose={() => setPendingDashboardTarget(null)}
+          onComplete={() => {
+            const nextUnlock = Date.now() + DASHBOARD_UNLOCK_DURATION_MS;
+            setDashboardUnlockedUntil(nextUnlock);
+            try {
+              window.sessionStorage.setItem(DASHBOARD_UNLOCK_KEY, String(nextUnlock));
+            } catch {
+              // Ignore storage restrictions
+            }
+            const target = pendingDashboardTarget;
+            setPendingDashboardTarget(null);
+            triggerHaptic('success');
+            notify('Spend Dashboards unlocked for 30 min!');
+            navigateToDashboardTarget(target);
+          }}
+        />
+      )}
+
+      {showTutorial && !showSplash && (
+        <QuickTutorialModal
+          hasGroups={state.groups.length > 0}
+          onLoadDemo={() => {
+            loadDemoData();
+            notify('Loaded Goa & Zomato sample demo!');
+          }}
+          onClose={() => {
+            markTutorialSeen();
+            setShowTutorial(false);
+          }}
+          onStartBill={() => {
+            markTutorialSeen();
+            setShowTutorial(false);
+            openAddBill('manual');
+          }}
+        />
+      )}
+
+      {showSplash && (
+        <AppSplashLoader
+          autoDismissMs={1700}
+          onComplete={() => setShowSplash(false)}
         />
       )}
 

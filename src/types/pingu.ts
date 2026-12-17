@@ -37,6 +37,7 @@ export interface Bill {
   participantIds: string[];
   createdAt: number;
   addedByGuest?: boolean;
+  recurringMonthly?: boolean;
 }
 
 export interface Transfer {
@@ -64,7 +65,14 @@ export interface Group {
 
 export interface ActivityEntry {
   id: string;
-  type: 'bill_added' | 'settlement_paid' | 'group_created' | 'guest_flagged';
+  type:
+    | 'bill_added'
+    | 'bill_updated'
+    | 'bill_deleted'
+    | 'group_renamed'
+    | 'settlement_paid'
+    | 'group_created'
+    | 'guest_flagged';
   groupId: string;
   title: string;
   detail: string;

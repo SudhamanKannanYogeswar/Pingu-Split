@@ -2,25 +2,49 @@ import React, { useState } from 'react';
 import { ADMOB_CONFIG } from '../config/admobConfig';
 import { isFirebaseConfigured } from '../config/firebaseConfig';
 import { AuthUserSummary, PinguSettings, PinguState } from '../types/pingu';
-import { computeGroupSettlement, formatINR } from '../utils/splitMath';
+import {
+  isContactPickerSupported,
+  pickDeviceContacts,
+  triggerHaptic,
+} from '../utils/mobileFeedback';
+import {
+  cleanFriendDisplayName,
+  computeGroupSettlement,
+  findDuplicateFriendByName,
+  formatINR,
+  normalizeFriendName,
+  validateUpiId,
+} from '../utils/splitMath';
 import { AdBanner } from './AdBanner';
 import { Avatar } from './Avatar';
 import { GoogleBackupCard } from './GoogleBackupCard';
+import { PinguMascot } from './PinguMascot';
 import { PWAInstallButton } from './PWAInstallBanner';
+import { ReferFriendBanner } from './ReferFriendBanner';
 
 interface GroupsViewProps {
   state: PinguState;
   onOpenGroupSettlement: (groupId: string) => void;
+  onOpenDashboard: (groupId: string | 'all') => void;
+  dashboardUnlocked: boolean;
   onOpenAddBill: (groupId: string) => void;
   onOpenNewTrip: () => void;
+  onRenameGroup: (groupId: string, newName: string) => boolean;
+  onNotify: (msg: string) => void;
 }
 
 export function GroupsView({
   state,
   onOpenGroupSettlement,
+  onOpenDashboard,
+  dashboardUnlocked,
   onOpenAddBill,
   onOpenNewTrip,
+  onRenameGroup,
+  onNotify,
 }: GroupsViewProps) {
+  const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'settled'>('all');
   const [query, setQuery] = useState('');
 
@@ -46,7 +70,7 @@ export function GroupsView({
 
   return (
     <div className="h-full flex flex-col gap-3 overflow-hidden">
-      <header className="pt-3 flex items-center justify-between gap-2 shrink-0">
+      <header className="pt-safe flex items-center justify-between gap-2 shrink-0">
         <div>
           <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface">
             Groups
@@ -56,14 +80,26 @@ export function GroupsView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenNewTrip}
-          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold shadow-sm hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-base">add</span>
-          New Group
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => onOpenDashboard('all')}
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">
+              analytics
+            </span>
+            <span>{dashboardUnlocked ? 'Dashboard' : 'Ad · Stats'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenNewTrip}
+            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold shadow-sm hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-base">add</span>
+            New Group
+          </button>
+        </div>
       </header>
 
       <div className="flex flex-col sm:flex-row gap-2 shrink-0">
@@ -101,9 +137,14 @@ export function GroupsView({
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
         {items.length === 0 ? (
           <div className="h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-3">
-            <span className="material-symbols-outlined text-3xl text-on-surface-muted">
-              groups
-            </span>
+            <PinguMascot
+              mood="sleepy"
+              sizeClass="w-16 h-16"
+              roundedClass="rounded-2xl"
+              className="bg-frost-lilac border border-outline"
+              bubblePlacement="top"
+              fallbackIcon="groups"
+            />
             <div>
               <p className="font-title text-sm font-bold text-on-surface">
                 {state.groups.length === 0 ? 'No groups yet' : 'No matching groups'}
@@ -128,16 +169,65 @@ export function GroupsView({
                 className="bg-surface-card rounded-[22px] p-3.5 border border-outline shadow-sm flex flex-col gap-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-[14px] clay-blue flex items-center justify-center shrink-0">
                       <span className="material-symbols-outlined text-lg text-on-frost-blue">
                         {group.icon}
                       </span>
                     </div>
-                    <div className="min-w-0">
-                      <h2 className="font-title text-sm font-bold text-on-surface truncate">
-                        {group.name}
-                      </h2>
+                    <div className="min-w-0 flex-1">
+                      {renamingGroupId === group.id ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (onRenameGroup(group.id, renameDraft)) {
+                              triggerHaptic('success');
+                              onNotify(`Renamed group to "${renameDraft.trim()}"`);
+                            }
+                            setRenamingGroupId(null);
+                          }}
+                          className="flex items-center gap-1"
+                        >
+                          <input
+                            type="text"
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            aria-label="New group name"
+                            autoFocus
+                            className="min-w-0 flex-1 rounded-lg border border-outline bg-surface px-2 py-1 text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                          />
+                          <button
+                            type="submit"
+                            className="px-2 py-1 rounded-lg bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold cursor-pointer shrink-0"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRenamingGroupId(null)}
+                            className="px-1.5 py-1 rounded-lg bg-surface-container text-on-surface-muted font-label text-[11px] font-bold cursor-pointer shrink-0"
+                          >
+                            Cancel
+                          </button>
+                        </form>
+                      ) : (
+                        <div className="flex items-center gap-1 min-w-0">
+                          <h2 className="font-title text-sm font-bold text-on-surface truncate">
+                            {group.name}
+                          </h2>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenamingGroupId(group.id);
+                              setRenameDraft(group.name);
+                            }}
+                            aria-label={`Rename ${group.name}`}
+                            className="w-7 h-7 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-container inline-flex items-center justify-center shrink-0 cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-sm">edit</span>
+                          </button>
+                        </div>
+                      )}
                       <p className="font-body text-[11px] text-on-surface-muted truncate">
                         {group.memberIds.length} member
                         {group.memberIds.length === 1 ? '' : 's'} • {group.updatedAtLabel}
@@ -172,20 +262,30 @@ export function GroupsView({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
                     onClick={() => onOpenAddBill(group.id)}
-                    className="py-1.5 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer"
+                    className="py-1.5 px-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    + Add Bill
+                    + Bill
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenDashboard(group.id)}
+                    className="py-1.5 px-2 rounded-full bg-frost-blue text-on-frost-blue font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  >
+                    <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                      analytics
+                    </span>
+                    <span>Stats</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenGroupSettlement(group.id)}
-                    className="py-1.5 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
+                    className="py-1.5 px-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
                   >
-                    Settle &amp; Share
+                    Settle
                   </button>
                 </div>
               </div>
@@ -202,26 +302,50 @@ export function GroupsView({
 interface ActivityViewProps {
   state: PinguState;
   onOpenGroupSettlement: (groupId: string) => void;
+  onOpenDashboard: () => void;
+  dashboardUnlocked: boolean;
 }
 
-export function ActivityView({ state, onOpenGroupSettlement }: ActivityViewProps) {
+export function ActivityView({
+  state,
+  onOpenGroupSettlement,
+  onOpenDashboard,
+  dashboardUnlocked,
+}: ActivityViewProps) {
   return (
     <div className="h-full flex flex-col gap-3 overflow-hidden">
-      <header className="pt-3 shrink-0">
-        <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface">
-          Activity
-        </h1>
-        <p className="font-body text-xs text-on-surface-muted">
-          Recent scans, itemized splits, and UPI settlements
-        </p>
+      <header className="pt-safe flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface">
+            Activity
+          </h1>
+          <p className="font-body text-xs text-on-surface-muted">
+            Recent scans, itemized splits, and UPI settlements
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenDashboard}
+          className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform cursor-pointer shrink-0"
+        >
+          <span className="material-symbols-outlined text-sm" aria-hidden="true">
+            analytics
+          </span>
+          <span>{dashboardUnlocked ? 'My Insights' : 'Ad · My Stats'}</span>
+        </button>
       </header>
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
         {state.activities.length === 0 ? (
           <div className="h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-2">
-            <span className="material-symbols-outlined text-3xl text-on-surface-muted">
-              bolt
-            </span>
+            <PinguMascot
+              mood="sleepy"
+              sizeClass="w-16 h-16"
+              roundedClass="rounded-2xl"
+              className="bg-frost-lilac border border-outline"
+              bubblePlacement="top"
+              fallbackIcon="bolt"
+            />
             <p className="font-title text-sm font-bold text-on-surface">
               No activity yet
             </p>
@@ -238,14 +362,22 @@ export function ActivityView({ state, onOpenGroupSettlement }: ActivityViewProps
                   ? 'verified'
                   : act.type === 'group_created'
                   ? 'group_add'
+                  : act.type === 'group_renamed'
+                  ? 'drive_file_rename_outline'
+                  : act.type === 'bill_updated'
+                  ? 'edit_note'
+                  : act.type === 'bill_deleted'
+                  ? 'delete_outline'
                   : act.type === 'guest_flagged'
                   ? 'notifications_active'
                   : 'receipt_long';
               const clay =
                 act.type === 'settlement_paid'
                   ? 'clay-lime text-on-electric-lime'
-                  : act.type === 'group_created'
+                  : act.type === 'group_created' || act.type === 'group_renamed'
                   ? 'clay-lilac text-on-frost-lilac'
+                  : act.type === 'bill_deleted'
+                  ? 'bg-warning-soft text-on-warning-soft'
                   : 'clay-blue text-on-frost-blue';
 
               return (
@@ -283,6 +415,8 @@ export function ActivityView({ state, onOpenGroupSettlement }: ActivityViewProps
           </div>
         )}
       </div>
+
+      <AdBanner />
     </div>
   );
 }
@@ -292,9 +426,16 @@ interface SettingsViewProps {
   authUser: AuthUserSummary;
   onUpdateSettings: (partial: Partial<PinguSettings>) => void;
   onAddFriend: (name: string, upiId: string) => void;
+  onRemoveFriend: (friendId: string) => { ok: boolean; reason?: string };
   onSyncCloudTrips: (uid: string) => Promise<number>;
+  onDeleteCloudAccount: () => Promise<{
+    status: 'deleted' | 'cancelled' | 'error';
+    deletedTrips: number;
+    message?: string;
+  }>;
   onResetDemoData: () => void;
   onLoadDemoData: () => void;
+  onOpenTutorial: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -303,36 +444,102 @@ export function SettingsView({
   authUser,
   onUpdateSettings,
   onAddFriend,
+  onRemoveFriend,
   onSyncCloudTrips,
+  onDeleteCloudAccount,
   onResetDemoData,
   onLoadDemoData,
+  onOpenTutorial,
   onNotify,
 }: SettingsViewProps) {
   const [section, setSection] = useState<'profile' | 'friends' | 'data'>('profile');
   const [nameDraft, setNameDraft] = useState(state.settings.userName);
   const [upiDraft, setUpiDraft] = useState(state.settings.userUpiId);
-  const [domainDraft, setDomainDraft] = useState(state.settings.customSubdomain);
   const [friendName, setFriendName] = useState('');
   const [friendUpi, setFriendUpi] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [friendError, setFriendError] = useState('');
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanName = cleanFriendDisplayName(nameDraft) || 'You';
+    const selfFriend = state.friends.find((f) => f.isSelf);
+    const duplicate = findDuplicateFriendByName(state.friends, cleanName, selfFriend?.id);
+    if (duplicate) {
+      setProfileError(
+        `"${duplicate.name}" is already a friend in your groups. Add a last initial or nickname so names stay unique.`
+      );
+      triggerHaptic('light');
+      return;
+    }
+    const upiCheck = validateUpiId(upiDraft, false);
+    if (!upiCheck.valid) {
+      setProfileError(upiCheck.error || 'Enter a valid UPI ID.');
+      triggerHaptic('light');
+      return;
+    }
+    setProfileError('');
     onUpdateSettings({
-      userName: nameDraft.trim() || 'You',
-      userUpiId: upiDraft.trim(),
-      customSubdomain: domainDraft.trim() || 'pingusplit.untoldopinion.com',
+      userName: cleanName,
+      userUpiId: upiCheck.cleaned,
     });
+    triggerHaptic('success');
     onNotify('Preferences saved locally.');
   };
 
   const handleQuickAddFriend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!friendName.trim()) return;
-    onAddFriend(friendName.trim(), friendUpi.trim());
-    onNotify(`Added ${friendName.trim()}!`);
+    const clean = cleanFriendDisplayName(friendName);
+    if (!clean) return;
+    const duplicate = findDuplicateFriendByName(state.friends, clean);
+    if (duplicate) {
+      setFriendError(
+        `"${duplicate.name}" already exists. Add a last initial or nickname (e.g. "${clean} S.") so names never collide in a group.`
+      );
+      triggerHaptic('light');
+      return;
+    }
+    const upiCheck = validateUpiId(friendUpi, false);
+    if (!upiCheck.valid) {
+      setFriendError(upiCheck.error || 'Enter a valid UPI ID.');
+      triggerHaptic('light');
+      return;
+    }
+    onAddFriend(clean, upiCheck.cleaned);
+    triggerHaptic('success');
+    onNotify(`Added ${clean}!`);
+    setFriendError('');
     setFriendName('');
     setFriendUpi('');
+  };
+
+  const handleImportContacts = async () => {
+    const res = await pickDeviceContacts();
+    if (!res.supported) {
+      onNotify('Contact picker works on Android Chrome & installed mobile apps.');
+      return;
+    }
+    if (res.contacts.length === 0) return;
+    const seenNormalized = new Set(
+      state.friends.map((f) => normalizeFriendName(f.name))
+    );
+    let added = 0;
+    for (const c of res.contacts) {
+      const clean = cleanFriendDisplayName(c.name);
+      const norm = normalizeFriendName(clean);
+      if (clean && !seenNormalized.has(norm)) {
+        seenNormalized.add(norm);
+        onAddFriend(clean, '');
+        added++;
+      }
+    }
+    if (added > 0) {
+      triggerHaptic('success');
+      onNotify(`Imported ${added} friend${added === 1 ? '' : 's'} from contacts!`);
+    } else {
+      onNotify('Selected contacts already have matching names in your squad.');
+    }
   };
 
   const handleExportJson = () => {
@@ -350,7 +557,7 @@ export function SettingsView({
 
   return (
     <div className="h-full flex flex-col gap-3 overflow-hidden">
-      <header className="pt-3 flex items-center justify-between gap-2 shrink-0">
+      <header className="pt-safe flex items-center justify-between gap-2 shrink-0">
         <div>
           <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface">
             Settings
@@ -392,130 +599,192 @@ export function SettingsView({
         ))}
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start overflow-hidden">
-        {/* Profile, UPI & Cloudflare Subdomain */}
-        <form
-          onSubmit={handleSaveProfile}
-          className={`bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-3 ${
-            section === 'profile' ? 'flex' : 'hidden lg:flex'
-          }`}
-        >
-          <h2 className="font-title text-sm font-bold text-on-surface">
-            Your Profile, UPI &amp; Live Link Domain
-          </h2>
-          <div>
-            <label className="block font-label text-xs font-bold text-on-surface-muted mb-1">
-              Display Name
-            </label>
-            <input
-              type="text"
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              placeholder="e.g. Sudhaman"
-              className="w-full rounded-xl border border-outline bg-surface px-3 py-2 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-            />
-          </div>
-          <div>
-            <label className="block font-label text-xs font-bold text-on-surface-muted mb-1">
-              Default UPI ID
-            </label>
-            <input
-              type="text"
-              value={upiDraft}
-              onChange={(e) => setUpiDraft(e.target.value)}
-              placeholder="yourname@okaxis"
-              className="w-full rounded-xl border border-outline bg-surface px-3 py-2 text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-            />
-          </div>
-          <div>
-            <label className="block font-label text-xs font-bold text-on-surface-muted mb-1">
-              Guest Web Link Domain
-            </label>
-            <input
-              type="text"
-              value={domainDraft}
-              onChange={(e) => setDomainDraft(e.target.value)}
-              className="w-full rounded-xl border border-outline bg-surface px-3 py-2 text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full py-2.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
-          >
-            Save Preferences
-          </button>
-          <PWAInstallButton />
-        </form>
-
-        {/* Right column / Friends + Google Backup & Data Status */}
-        <div className="flex flex-col gap-3 min-h-0 h-full">
-          <form
-            onSubmit={handleQuickAddFriend}
-            className={`bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2.5 ${
-              section === 'friends' ? 'flex' : 'hidden lg:flex'
-            }`}
-          >
-            <h2 className="font-title text-sm font-bold text-on-surface">
-              Friends ({state.friends.length}) — Zero Account Needed
-            </h2>
-            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto no-scrollbar">
-              {state.friends.map((f) => (
-                <span
-                  key={f.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container text-xs font-bold"
-                >
-                  <Avatar friend={f} sizeClass="w-4 h-4" />
-                  <span>{f.name}</span>
-                </span>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                value={friendName}
-                onChange={(e) => setFriendName(e.target.value)}
-                placeholder="Friend name"
-                className="rounded-xl border border-outline bg-surface px-3 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-              />
-              <input
-                type="text"
-                value={friendUpi}
-                onChange={(e) => setFriendUpi(e.target.value)}
-                placeholder="UPI ID (optional)"
-                className="rounded-xl border border-outline bg-surface px-3 py-2 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold cursor-pointer"
-            >
-              + Quick-Add Friend
-            </button>
-          </form>
-
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+          {/* Left column: Profile & UPI + Refer a Friend Banner */}
           <div
-            className={`flex-col gap-2.5 min-h-0 overflow-y-auto no-scrollbar pb-1 ${
-              section === 'data' ? 'flex flex-1' : 'hidden lg:flex'
+            className={`flex-col gap-3 min-h-0 ${
+              section === 'profile' ? 'flex' : 'hidden lg:flex'
             }`}
           >
+            <form
+              onSubmit={handleSaveProfile}
+              className="bg-surface-card rounded-[22px] p-3.5 border border-outline flex flex-col gap-2.5"
+            >
+              <h2 className="font-title text-sm font-bold text-on-surface">
+                Your Profile &amp; UPI
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-label text-xs font-bold text-on-surface-muted mb-1">
+                    Display Name
+                  </label>
+                  <input
+                    type="text"
+                    value={nameDraft}
+                    onChange={(e) => {
+                      setNameDraft(e.target.value);
+                      setProfileError('');
+                    }}
+                    placeholder="e.g. Sudhaman"
+                    className="w-full rounded-xl border border-outline bg-surface px-3 py-1.5 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                  />
+                </div>
+                <div>
+                  <label className="block font-label text-xs font-bold text-on-surface-muted mb-1">
+                    Default UPI ID
+                  </label>
+                  <input
+                    type="text"
+                    value={upiDraft}
+                    onChange={(e) => setUpiDraft(e.target.value)}
+                    placeholder="yourname@okaxis"
+                    className="w-full rounded-xl border border-outline bg-surface px-3 py-1.5 text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                  />
+                </div>
+              </div>
+              {profileError && (
+                <p className="text-[11px] font-medium text-error leading-snug">
+                  {profileError}
+                </p>
+              )}
+              <button
+                type="submit"
+                className="w-full py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
+              >
+                Save Preferences
+              </button>
+            </form>
+
+            <ReferFriendBanner
+              onNotify={onNotify}
+              className={section === 'profile' ? 'flex' : 'hidden lg:flex'}
+            />
+          </div>
+
+          {/* Right column: Friends + Social Sign-In + Cloud Sync & Data */}
+          <div className="flex flex-col gap-3 min-h-0">
+            <form
+              onSubmit={handleQuickAddFriend}
+              className={`bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2.5 ${
+                section === 'friends' ? 'flex' : 'hidden lg:flex'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-title text-sm font-bold text-on-surface">
+                  Friends ({state.friends.length}) — Zero Account Needed
+                </h2>
+                {isContactPickerSupported() && (
+                  <button
+                    type="button"
+                    onClick={() => void handleImportContacts()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-frost-blue text-on-frost-blue font-label text-[11px] font-bold hover:opacity-90 cursor-pointer shrink-0"
+                  >
+                    <span className="material-symbols-outlined text-xs">contacts</span>
+                    <span>Contacts</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto no-scrollbar">
+                {state.friends.map((f) => (
+                  <span
+                    key={f.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container text-xs font-bold"
+                  >
+                    <Avatar friend={f} sizeClass="w-4 h-4" />
+                    <span>{f.name}</span>
+                    {!f.isSelf && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = onRemoveFriend(f.id);
+                          if (res.ok) {
+                            triggerHaptic('light');
+                            onNotify(`Removed ${f.name}`);
+                          } else if (res.reason) {
+                            onNotify(res.reason);
+                          }
+                        }}
+                        aria-label={`Remove ${f.name}`}
+                        className="w-4 h-4 rounded-full text-on-surface-muted hover:text-error inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-xs">close</span>
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={friendName}
+                  onChange={(e) => {
+                    setFriendName(e.target.value);
+                    setFriendError('');
+                  }}
+                  placeholder="Friend name"
+                  className="rounded-xl border border-outline bg-surface px-3 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                />
+                <input
+                  type="text"
+                  value={friendUpi}
+                  onChange={(e) => setFriendUpi(e.target.value)}
+                  placeholder="UPI ID (optional)"
+                  className="rounded-xl border border-outline bg-surface px-3 py-2 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                />
+              </div>
+              {friendError && (
+                <p className="text-[11px] font-medium text-error leading-snug">
+                  {friendError}
+                </p>
+              )}
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold cursor-pointer"
+              >
+                + Quick-Add Friend
+              </button>
+            </form>
+
             <GoogleBackupCard
               authUser={authUser}
               onSyncNow={onSyncCloudTrips}
+              onDeleteCloudAccount={onDeleteCloudAccount}
               onNotify={onNotify}
               variant="settings"
+              className={section === 'profile' || section === 'data' ? 'flex' : 'hidden lg:flex'}
             />
 
-            <div className="bg-surface-card rounded-[22px] p-4 border border-outline flex flex-col gap-2.5 shrink-0">
-              <h2 className="font-title text-sm font-bold text-on-surface">
-                Cloud Sync, AdMob &amp; Data
-              </h2>
+            <div
+              className={`bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2.5 shrink-0 ${
+                section === 'data' ? 'flex' : 'hidden lg:flex'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-title text-sm font-bold text-on-surface">
+                  Help, Backups &amp; Privacy
+                </h2>
+                <span className="font-label text-[11px] font-bold text-success">
+                  {isFirebaseConfigured() ? 'Live Link Ready' : 'Offline Mode'}
+                </span>
+              </div>
               <p className="font-body text-xs text-on-surface-muted leading-relaxed">
-                Firebase: <strong>pingu-split</strong> •{' '}
-                {isFirebaseConfigured() ? 'Live Firestore active' : 'Offline local mode'}.
-                <br />
-                AdMob Banner:{' '}
-                <span className="font-mono text-[11px]">{ADMOB_CONFIG.bannerUnitId}</span>
+                Your splits and receipt scans stay privately on your phone unless you choose to share a live link or enable Google backup.
               </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onOpenTutorial();
+                }}
+                className="w-full min-h-[42px] py-2 px-3 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base" aria-hidden="true">
+                  help
+                </span>
+                <span>Watch 20-Sec App Quick Guide</span>
+              </button>
 
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -555,13 +824,8 @@ export function SettingsView({
                   onClick={() => setShowPrivacyModal(true)}
                   className="py-2 rounded-full bg-surface-container text-on-surface font-label text-xs font-bold hover:bg-electric-lime cursor-pointer"
                 >
-                  Privacy Policy
+                  Privacy &amp; Safety
                 </button>
-              </div>
-
-              <div className="pt-1 border-t border-outline flex items-center justify-between text-[11px] text-on-surface-muted">
-                <span>Android Bundle:</span>
-                <span className="font-mono font-bold text-on-surface">com.pingusplit.app</span>
               </div>
             </div>
           </div>
@@ -575,7 +839,7 @@ export function SettingsView({
           aria-modal="true"
           aria-labelledby="privacy-modal-title"
         >
-          <div className="bg-surface-card w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] p-6 border border-outline shadow-xl max-h-[85vh] overflow-y-auto flex flex-col gap-4">
+          <div className="bg-surface-card w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] border border-outline shadow-xl max-h-[85vh] overflow-y-auto flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2
@@ -592,7 +856,7 @@ export function SettingsView({
                 type="button"
                 onClick={() => setShowPrivacyModal(false)}
                 aria-label="Close privacy policy"
-                className="w-9 h-9 rounded-full bg-surface-container text-on-surface flex items-center justify-center font-bold cursor-pointer"
+                className="touch-target w-11 h-11 rounded-full bg-surface-container text-on-surface flex items-center justify-center font-bold cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[18px]">close</span>
               </button>
@@ -628,7 +892,7 @@ export function SettingsView({
                   4. Play Store &amp; AdMob Configuration
                 </p>
                 <p>
-                  Android bundle ID <span className="font-mono">com.pingusplit.app</span>, AdMob Banner <span className="font-mono">{ADMOB_CONFIG.bannerUnitId}</span>, and public privacy endpoint <span className="font-mono">/privacy.html</span> are active.
+                  Android bundle ID <span className="font-mono">com.pingusplit.app</span>, AdMob App ID <span className="font-mono">{ADMOB_CONFIG.appId}</span> (Banner <span className="font-mono">{ADMOB_CONFIG.bannerUnitId}</span>, Interstitial, Rewarded &amp; Rewarded Interstitial), and <span className="font-mono">/app-ads.txt</span> / <span className="font-mono">/privacy.html</span> are active.
                 </p>
               </div>
             </div>

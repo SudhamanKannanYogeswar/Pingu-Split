@@ -103,6 +103,19 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'disable-hmr-ws-client',
+        apply: 'serve' as const,
+        transform(code: string, id: string) {
+          if (id.includes('vite/dist/client/client.mjs')) {
+            return code.replace(
+              'transport.connect(createHMRHandler(handleMessage));',
+              '/* HMR WebSocket disabled in preview environment */'
+            );
+          }
+          return null;
+        },
+      },
     ],
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
@@ -114,7 +127,8 @@ export default defineConfig(() => {
       },
     },
     server: {
-      hmr: process.env.DISABLE_HMR !== 'true',
+      hmr: false,
+      ws: false as const,
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

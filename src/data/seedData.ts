@@ -1,16 +1,239 @@
 import { PinguState } from '../types/pingu';
 
-export const PINGU_IMAGES = {
-  wave: 'https://lh3.googleusercontent.com/aida/ALJJyrCKL5wrkSImbK3d4f3JHzVgjHpfDnRgDY0TpRpjGzTVIxG_3SrJtbueBEoZLOgRggnG1_mZQLY9w662kT6Q7mm464ah3znVRGzhSsNVavx1RHavz0yOmCcXUjfRrkYPxMz2EzkG_SH6927teU6vpqXQqm1JnYmAa1n3o_OXQltxGVLeIfdYhwaN3l3nDrCP-STC8V7ktRk4H25JUE6TJiMb6ID3S4nXsCnziOdelvzu-5lgB1A7kF8Hl6o',
-  scan: 'https://lh3.googleusercontent.com/aida/ALJJyrCydbsRTPQ6LroE_MGwegGTRqqUJaCVgiUaBpxFgk7Bk1JPtBHhqvi_ywMQ77-Kg6SOCcMcho84lA2j8IkzkG8JR-C3uxvYVupl9XVU5gWPi-VXtbSMCIz6TjdKf4tMwB9tz1NGVlMHG6_JQW24NQrwVPyMWyM_MTL4yCIISzGwuDZFw1s-bJAV-YycRQkXf4Q8n9fljBMde7juQZhe0J3nxUkZm3CT9Fk_Q0--80leObreP190L0Huvaz4Ytw',
-  cheer: 'https://lh3.googleusercontent.com/aida/ALJJyrBhF3tRVK-fdAdxk0841vjBA2Vdi_bIUNKSQjp8iRUqSOaLaSnGtR11QmUS-BnHPtnx_e2WFyZfpG7hvZyoENTrz1UmC8_tya_ISYlxcCWyTSHEIkRm4iw2hVtpd9hicjkKfyJL6md5Is9UmJG8TpMC35LyWBzMkfhjh6rp_nrEYAF30QpJ3RAkWPLkjvabjFAzYMPzowrdTGO5Gae5ZT1np0eWyMmemLM0sX2TWDeB8ydvPKfi0oZ9LsQHuA',
+export type PinguMascotId =
+  | 'icedCoffee'
+  | 'squadMvp'
+  | 'puppyEyes'
+  | 'chillVibes'
+  | 'wave'
+  | 'scan'
+  | 'cheer'
+  | 'nudge'
+  | 'party'
+  | 'sleepy'
+  | 'shock'
+  | 'heart'
+  | 'chai'
+  | 'goa'
+  | 'pizza'
+  | 'instantUpi'
+  | 'splashZoom';
+
+export interface PinguMascotMeta {
+  id: PinguMascotId;
+  label: string;
+  subtitle: string;
+  bubbleText: string;
+  alt: string;
+  animClass: string;
+  tone: 'dark' | 'container' | 'card' | 'lilac' | 'warning' | 'blue';
+  darkGlow?: boolean;
+  url: string;
+}
+
+export const PINGU_MASCOTS: Record<PinguMascotId, PinguMascotMeta> = {
+  icedCoffee: {
+    id: 'icedCoffee',
+    label: 'Iced Coffee',
+    subtitle: 'Cafe & Boba',
+    bubbleText: 'Coffee split? Easy!',
+    alt: 'Pingu hugging iced coffee with lime straw',
+    animClass: 'animate-pingu-bob',
+    tone: 'dark',
+    darkGlow: true,
+    url: '/assets/mascots/iced-coffee.png',
+  },
+  squadMvp: {
+    id: 'squadMvp',
+    label: 'Squad MVP',
+    subtitle: 'Top Payer Badge',
+    bubbleText: 'Squad MVP! All paid!',
+    alt: 'Pingu with glowing lime crown and coin',
+    animClass: 'animate-pingu-cheer',
+    tone: 'dark',
+    darkGlow: true,
+    url: '/assets/mascots/squad-mvp.png',
+  },
+  puppyEyes: {
+    id: 'puppyEyes',
+    label: 'Puppy Eyes',
+    subtitle: 'Sweet Nudge',
+    bubbleText: 'Pretty please? Pay up!',
+    alt: 'Pingu blushing with heart-sparkle puppy eyes',
+    animClass: 'animate-pingu-heart',
+    tone: 'dark',
+    darkGlow: true,
+    url: '/assets/mascots/puppy-eyes.png',
+  },
+  chillVibes: {
+    id: 'chillVibes',
+    label: 'Chill Vibes',
+    subtitle: 'Zero Dues State',
+    bubbleText: 'Chill vibes, zero dues',
+    alt: 'Pingu vibing with electric lime headphones',
+    animClass: 'animate-pingu-party',
+    tone: 'dark',
+    darkGlow: true,
+    url: '/assets/mascots/chill-vibes.png',
+  },
+  wave: {
+    id: 'wave',
+    label: 'Peek & Wave',
+    subtitle: 'Home Greeting',
+    bubbleText: 'Hey! Ready to split?',
+    alt: 'Pingu waving hello',
+    animClass: 'animate-pingu-bob',
+    tone: 'container',
+    url: '/assets/mascots/wave.png',
+  },
+  scan: {
+    id: 'scan',
+    label: 'Receipt Scan',
+    subtitle: 'OCR Bill Split',
+    bubbleText: 'Ooh, Truffles pasta?!',
+    alt: 'Pingu inspecting receipt',
+    animClass: 'animate-pingu-scan',
+    tone: 'card',
+    url: '/assets/mascots/scan.png',
+  },
+  cheer: {
+    id: 'cheer',
+    label: 'Starry Cheer',
+    subtitle: 'Settled Card',
+    bubbleText: 'Cha-ching! Settled!',
+    alt: 'Pingu cheering with stars',
+    animClass: 'animate-pingu-cheer',
+    tone: 'dark',
+    url: '/assets/mascots/cheer.png',
+  },
+  nudge: {
+    id: 'nudge',
+    label: 'Side-Eye Nudge',
+    subtitle: 'Gentle Reminder',
+    bubbleText: 'Psst... Priya paid?',
+    alt: 'Pingu sassy side-eye',
+    animClass: 'animate-pingu-nudge',
+    tone: 'dark',
+    url: '/assets/mascots/nudge.png',
+  },
+  party: {
+    id: 'party',
+    label: 'Party Horn',
+    subtitle: '100% Cleared',
+    bubbleText: 'Zero dues! Party!',
+    alt: 'Pingu blowing party horn',
+    animClass: 'animate-pingu-party',
+    tone: 'card',
+    url: '/assets/mascots/party.png',
+  },
+  sleepy: {
+    id: 'sleepy',
+    label: 'Cozy Nap',
+    subtitle: 'Empty State',
+    bubbleText: 'All quiet... nap time',
+    alt: 'Pingu sleepy waiting',
+    animClass: 'animate-pingu-sleepy',
+    tone: 'lilac',
+    url: '/assets/mascots/sleepy.png',
+  },
+  shock: {
+    id: 'shock',
+    label: 'Whoa! Shocked',
+    subtitle: 'Big Expense Alert',
+    bubbleText: 'Whoa! Big Goa bill!',
+    alt: 'Pingu shocked surprise',
+    animClass: 'animate-pingu-shock',
+    tone: 'warning',
+    url: '/assets/mascots/shock.png',
+  },
+  heart: {
+    id: 'heart',
+    label: 'Lime Heart',
+    subtitle: 'Payment Thanks',
+    bubbleText: "You're the best!",
+    alt: 'Pingu hugging green heart',
+    animClass: 'animate-pingu-heart',
+    tone: 'blue',
+    url: '/assets/mascots/heart.png',
+  },
+  chai: {
+    id: 'chai',
+    label: 'Chai & Samosa',
+    subtitle: 'Quick Snack Split',
+    bubbleText: 'Chai break? Split it!',
+    alt: 'Pingu enjoying chai and samosa',
+    animClass: 'animate-pingu-bob',
+    tone: 'warning',
+    url: '/assets/mascots/chai.png',
+  },
+  goa: {
+    id: 'goa',
+    label: 'Goa Vibes',
+    subtitle: 'New Trip Header',
+    bubbleText: "Goa trip! Who's in?",
+    alt: 'Pingu with sunglasses and camera',
+    animClass: 'animate-pingu-party',
+    tone: 'blue',
+    url: '/assets/mascots/goa.png',
+  },
+  pizza: {
+    id: 'pizza',
+    label: 'Pizza Math',
+    subtitle: 'Itemized Split',
+    bubbleText: 'Who ate 3 slices?!',
+    alt: 'Pingu calculating pizza slices',
+    animClass: 'animate-pingu-scan',
+    tone: 'container',
+    url: '/assets/mascots/pizza.png',
+  },
+  instantUpi: {
+    id: 'instantUpi',
+    label: 'Instant UPI',
+    subtitle: 'Auto-Settle Match',
+    bubbleText: 'Zoom! Paid in 2s!',
+    alt: 'Pingu with electric lime UPI coin',
+    animClass: 'animate-pingu-cheer',
+    tone: 'dark',
+    url: '/assets/mascots/instant-upi.png',
+  },
+  splashZoom: {
+    id: 'splashZoom',
+    label: 'Launch Zoom',
+    subtitle: 'Splash Loader',
+    bubbleText: 'Waking up Pingu!',
+    alt: 'Pingu zooming with glowing electric lime coin',
+    animClass: 'animate-pingu-float',
+    tone: 'dark',
+    darkGlow: true,
+    url: '/assets/mascots/splash-zoom.png',
+  },
+};
+
+export const PINGU_IMAGES: Record<PinguMascotId, string> = {
+  icedCoffee: PINGU_MASCOTS.icedCoffee.url,
+  squadMvp: PINGU_MASCOTS.squadMvp.url,
+  puppyEyes: PINGU_MASCOTS.puppyEyes.url,
+  chillVibes: PINGU_MASCOTS.chillVibes.url,
+  wave: PINGU_MASCOTS.wave.url,
+  scan: PINGU_MASCOTS.scan.url,
+  cheer: PINGU_MASCOTS.cheer.url,
+  nudge: PINGU_MASCOTS.nudge.url,
+  party: PINGU_MASCOTS.party.url,
+  sleepy: PINGU_MASCOTS.sleepy.url,
+  shock: PINGU_MASCOTS.shock.url,
+  heart: PINGU_MASCOTS.heart.url,
+  chai: PINGU_MASCOTS.chai.url,
+  goa: PINGU_MASCOTS.goa.url,
+  pizza: PINGU_MASCOTS.pizza.url,
+  instantUpi: PINGU_MASCOTS.instantUpi.url,
+  splashZoom: PINGU_MASCOTS.splashZoom.url,
 };
 
 export const AVATAR_IMAGES = {
-  rahul: 'https://lh3.googleusercontent.com/aida/ALJJyrDHnuWlWTexzPcZrUAZVLBfnaIT3AcBBWxFoXQ68x760DWlS9Y0WtCAcAGMcZSMWlqW-mB6fh18cDsPsgXFtwduQZy5JvEvKvtaFCiTywk1hqepUBhYshLha1S_7rKu6t1MgnmXLEDRbgXGJ2kgeI0yIfdioHY8LlBArrbUwxkzrm0SlN_W_60cpo8qV5BsLPTLI35r71HkGD3spA2TtAmt2kh5UhhA8mDRw5FfB5cY8icOFVL4',
-  priya: 'https://lh3.googleusercontent.com/aida/ALJJyrC6D0D6yIs3rXV-EJQGmtSK0_rxjAZ-Tg0ppPf26sL6PxMkoG3KMWhu3hyQD5InSM69RwfMnX3de8cZ3NnQa56po-utZc98aHypv1Oqj1SCJmtV_L8hk1-vNvassLG0dqVZIJ0CGctQO18wX9UxkW2konlAhCxgBbDaOg583pYuGvSNyrCN92E947S7MEM8IrquzQqAK000sQ0d-JqXVfozQ3FlGBt20YnIhJPRIsFxt4i3eBh8Lw',
-  arjun: 'https://lh3.googleusercontent.com/aida/ALJJyrAZTt5xeuOFvYwCgBTmhfujAVvlBhR-5ffG7QO2BTFcQLao7oWJbf3irUvz-Q1b5Qd4AK4qqli4ZlmNZ3taqDPPzDMuzKV-d-jGHpxNHnqX0UyltDf3YkZECt_xzlnSldFT3M0eRJJxrcC4vEwuEsYf3Yep17L078hSq1XkUBWEtEqZ78N9Jyp-qQXEMXRoCQp4yGYi_rcsQYXrpWkkM0VOXqA80JYXp7QW5kPQfYkUPSEAnsRlPg',
-  ananya: 'https://lh3.googleusercontent.com/aida/ALJJyrBKIN6jxA_NwrjGqRayRDJZuOUyZ3ige1f5gEtoko_qN6-gvs3l_Likd4nNueS_K3qfrsnLnOnZ8tdSolzvcpU-4MbiLpWklNDRJ2EP_6NF89HwUh9K01I9c-mikxk8qVsIULF-E9M3jJ4Cd2ibquEH9lxQoEjxl2cZDwVzroMMKOSLbx9iP5YnsHn2D2zoPx97HNTE1PoAzhvrmYNEqaGxViNSPdrv8yxO7Us8GgQ87Q4OK2pf8xRk',
+  rahul: '',
+  priya: '',
+  arjun: '',
+  ananya: '',
 };
 
 export const INITIAL_STATE: PinguState = {

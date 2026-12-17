@@ -1,3 +1,5 @@
+import { triggerHaptic } from '../utils/mobileFeedback';
+
 export type AppTab = 'home' | 'groups' | 'activity' | 'settings';
 
 interface BottomNavProps {
@@ -10,14 +12,17 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAddBill }: BottomNavPr
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30"
+      className="fixed bottom-nav-safe left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30 select-none"
     >
-      <div className="bg-charcoal text-on-charcoal rounded-full px-4 py-2 shadow-lg flex items-center justify-between relative">
+      <div className="bg-charcoal text-on-charcoal rounded-full px-4 py-1.5 shadow-lg flex items-center justify-between relative">
         <button
           type="button"
-          onClick={() => onSelectTab('home')}
+          onClick={() => {
+            triggerHaptic('light');
+            onSelectTab('home');
+          }}
           aria-current={activeTab === 'home' ? 'page' : undefined}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 transition-colors cursor-pointer ${
+          className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors cursor-pointer ${
             activeTab === 'home'
               ? 'text-electric-lime'
               : 'text-outline hover:text-on-charcoal'
@@ -36,9 +41,12 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAddBill }: BottomNavPr
 
         <button
           type="button"
-          onClick={() => onSelectTab('groups')}
+          onClick={() => {
+            triggerHaptic('light');
+            onSelectTab('groups');
+          }}
           aria-current={activeTab === 'groups' ? 'page' : undefined}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 transition-colors cursor-pointer ${
+          className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors cursor-pointer ${
             activeTab === 'groups'
               ? 'text-electric-lime'
               : 'text-outline hover:text-on-charcoal'
@@ -57,7 +65,10 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAddBill }: BottomNavPr
 
         <button
           type="button"
-          onClick={onOpenAddBill}
+          onClick={() => {
+            triggerHaptic('medium');
+            onOpenAddBill();
+          }}
           aria-label="Add or scan bill"
           className="-mt-6 w-14 h-14 rounded-full bg-electric-lime text-on-electric-lime shadow-lg border-4 border-surface flex items-center justify-center transition-transform duration-150 active:scale-90 hover:bg-lime-deep cursor-pointer shrink-0"
         >
@@ -68,9 +79,12 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAddBill }: BottomNavPr
 
         <button
           type="button"
-          onClick={() => onSelectTab('activity')}
+          onClick={() => {
+            triggerHaptic('light');
+            onSelectTab('activity');
+          }}
           aria-current={activeTab === 'activity' ? 'page' : undefined}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 transition-colors cursor-pointer ${
+          className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors cursor-pointer ${
             activeTab === 'activity'
               ? 'text-electric-lime'
               : 'text-outline hover:text-on-charcoal'
@@ -89,9 +103,12 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAddBill }: BottomNavPr
 
         <button
           type="button"
-          onClick={() => onSelectTab('settings')}
+          onClick={() => {
+            triggerHaptic('light');
+            onSelectTab('settings');
+          }}
           aria-current={activeTab === 'settings' ? 'page' : undefined}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 transition-colors cursor-pointer ${
+          className={`min-h-[44px] min-w-[48px] flex flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors cursor-pointer ${
             activeTab === 'settings'
               ? 'text-electric-lime'
               : 'text-outline hover:text-on-charcoal'

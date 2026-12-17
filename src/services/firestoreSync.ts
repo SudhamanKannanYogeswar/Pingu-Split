@@ -1,6 +1,7 @@
 import {
   arrayUnion,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -352,5 +353,49 @@ export async function submitGuestFlagPaid(
   } catch (error) {
     console.warn('Could not sync guest payment flag to Firestore:', error);
     return false;
+  }
+}
+
+/**
+ * Deletes all live shared trips owned by the authenticated organizer UID.
+ * Supports App Store & Google Play mandatory in-app cloud data deletion.
+ */
+export async function deleteAllOrganizerCloudTrips(
+  organizerUid: string
+): Promise<number> {
+  const db = getDb();
+  if (!db || !organizerUid) return 0;
+
+  let deletedCount = 0;
+  try {
+    const q = query(
+      collection(db, 'trips'),
+      where('organizerUid', '==', organizerUid),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    for (const docSnap of snap.docs) {
+      await deleteDoc(docSnap.ref);
+      knownServerTripMeta.delete(docSnap.id);
+      deletedCount += 1;
+    }
+    try {
+      const raw = window.localStorage.getItem(LOCAL_LIVE_CACHE_KEY);
+      if (raw) {
+        const map = JSON.parse(raw) as Record<string, FirestoreTripDoc>;
+        for (const docSnap of snap.docs) {
+          delete map[docSnap.id];
+        }
+        window.localStorage.setItem(LOCAL_LIVE_CACHE_KEY, JSON.stringify(map));
+      }
+    } catch {
+      // Ignore cache cleanup errors
+    }
+    return deletedCount;
+  } catch (error) {
+    if (isPermissionError(error)) {
+      handleFirestoreError(error, OperationType.DELETE, 'trips');
+    }
+    throw error;
   }
 }

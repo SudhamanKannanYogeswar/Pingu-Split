@@ -40,12 +40,12 @@ export function AdBanner({ className = '' }: AdBannerProps) {
         <span className="px-1.5 py-0.5 rounded bg-surface-card border border-outline font-label text-[10px] font-bold text-on-surface">
           Ad
         </span>
-        <span className="truncate font-body">
-          AdMob Banner Ready • {ADMOB_CONFIG.bannerUnitId.split('/')[1]}
+        <span className="truncate font-body" title={ADMOB_CONFIG.bannerUnitId}>
+          Sponsored • Keeps Pingu 100% free
         </span>
       </div>
       <span className="font-label font-bold text-on-surface-container shrink-0">
-        100% Free Forever
+        Zero Paywalls
       </span>
     </aside>
   );

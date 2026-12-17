@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEMO_STATE, INITIAL_STATE } from '../data/seedData';
 import {
+  deleteSignedInFirebaseAccount,
   ensureAnonymousAuth,
   getFirebaseAuth,
   subscribeAuthUser,
 } from '../services/firebaseAuth';
 import {
+  deleteAllOrganizerCloudTrips,
   fetchOrganizerTrips,
   fetchTripDocument,
   submitGuestExpense,
@@ -24,7 +26,14 @@ import {
   PinguState,
   ShareCardTheme,
 } from '../types/pingu';
-import { getBillTotal, getTransferKey } from '../utils/splitMath';
+import {
+  cleanFriendDisplayName,
+  findDuplicateFriendByName,
+  getBillTotal,
+  getPaidTransferKey,
+  getTransferKey,
+  normalizeFriendName,
+} from '../utils/splitMath';
 
 const STORAGE_KEY = 'pingusplit_state_v2';
 
@@ -228,11 +237,13 @@ export function usePinguStore() {
   const restoredGoogleUidRef = useRef<string | null>(null);
   const liveSyncIdsRef = useRef<string[]>(state.liveSyncGroupIds);
   const groupsRef = useRef<Group[]>(state.groups);
+  const friendsRef = useRef<Friend[]>(state.friends);
 
   useEffect(() => {
     liveSyncIdsRef.current = state.liveSyncGroupIds;
     groupsRef.current = state.groups;
-  }, [state.liveSyncGroupIds, state.groups]);
+    friendsRef.current = state.friends;
+  }, [state.liveSyncGroupIds, state.groups, state.friends]);
 
   useEffect(() => {
     const unsubscribe = subscribeAuthUser((summary) => {
@@ -381,6 +392,9 @@ export function usePinguStore() {
         ...prev,
         groups: updatedGroups,
         bills: [newBill, ...prev.bills],
+        paidTransferKeys: prev.paidTransferKeys.filter(
+          (k) => !(k.startsWith(`${targetGroupId}:`) && !k.includes('#'))
+        ),
         activities: [activity, ...prev.activities],
       };
     });
@@ -400,20 +414,34 @@ export function usePinguStore() {
     }) => {
       const now = Date.now();
       let extraFriend: Friend | null = null;
-      if (payload.newFriendName && payload.newFriendName.trim().length > 0) {
-        const cleanName = payload.newFriendName.trim();
+      const rawNewName = payload.newFriendName
+        ? cleanFriendDisplayName(payload.newFriendName)
+        : '';
+      if (rawNewName.length > 0 && !findDuplicateFriendByName(friendsRef.current, rawNewName)) {
         extraFriend = {
           id: `friend-${now}`,
-          name: cleanName,
+          name: rawNewName,
           upiId:
             payload.newFriendUpi?.trim() ||
-            `${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '')}@okaxis`,
+            `${rawNewName.toLowerCase().replace(/[^a-z0-9]/g, '')}@okaxis`,
         };
       }
 
-      const memberIds = extraFriend
+      const rawMemberIds = extraFriend
         ? Array.from(new Set([...payload.memberIds, extraFriend.id]))
-        : payload.memberIds;
+        : Array.from(new Set(payload.memberIds));
+      const allKnownFriends = extraFriend
+        ? [...friendsRef.current, extraFriend]
+        : friendsRef.current;
+      const seenNames = new Set<string>();
+      const memberIds = rawMemberIds.filter((id) => {
+        const match = allKnownFriends.find((f) => f.id === id);
+        if (!match) return true;
+        const norm = normalizeFriendName(match.name);
+        if (seenNames.has(norm)) return false;
+        seenNames.add(norm);
+        return true;
+      });
 
       const newGroup: Group = {
         id: `group-${now}`,
@@ -435,29 +463,203 @@ export function usePinguStore() {
         timestamp: now,
       };
 
-      setState((prev) => ({
-        ...prev,
-        friends: extraFriend ? [...prev.friends, extraFriend] : prev.friends,
-        groups: [newGroup, ...prev.groups],
-        activities: [activity, ...prev.activities],
-      }));
+      if (extraFriend) {
+        friendsRef.current = [...friendsRef.current, extraFriend];
+      }
+
+      setState((prev) => {
+        const safeExtra =
+          extraFriend && !findDuplicateFriendByName(prev.friends, extraFriend.name)
+            ? extraFriend
+            : null;
+        return {
+          ...prev,
+          friends: safeExtra ? [...prev.friends, safeExtra] : prev.friends,
+          groups: [newGroup, ...prev.groups],
+          activities: [activity, ...prev.activities],
+        };
+      });
 
       return newGroup;
     },
     []
   );
 
+  const renameGroup = useCallback((groupId: string, newName: string) => {
+    const clean = newName.trim().slice(0, 80);
+    if (!clean) return false;
+    const now = Date.now();
+    lastSyncedSigRef.current.delete(groupId);
+    setState((prev) => {
+      const target = prev.groups.find((g) => g.id === groupId);
+      if (!target || target.name === clean) return prev;
+      const activity: ActivityEntry = {
+        id: `act-${now}`,
+        type: 'group_renamed',
+        groupId,
+        title: `Renamed group to ${clean}`,
+        detail: `Previously "${target.name}"`,
+        timestamp: now,
+      };
+      return {
+        ...prev,
+        groups: prev.groups.map((g) =>
+          g.id === groupId
+            ? { ...g, name: clean, updatedAtLabel: 'Just now', updatedAt: now }
+            : g
+        ),
+        activities: [activity, ...prev.activities],
+      };
+    });
+    return true;
+  }, []);
+
+  const updateBill = useCallback(
+    (billId: string, billInput: Omit<Bill, 'id' | 'createdAt'>): void => {
+      const now = Date.now();
+      setState((prev) => {
+        const existing = prev.bills.find((b) => b.id === billId);
+        if (!existing) return prev;
+        const targetGroupId = billInput.groupId?.trim() || existing.groupId;
+        const merged: Bill = {
+          ...existing,
+          ...billInput,
+          id: existing.id,
+          createdAt: existing.createdAt,
+          groupId: targetGroupId,
+        };
+        const total = getBillTotal(merged);
+        const mergedMembers = Array.from(
+          new Set([...merged.participantIds, merged.paidBy].filter(Boolean))
+        );
+        const activity: ActivityEntry = {
+          id: `act-${now}`,
+          type: 'bill_updated',
+          groupId: targetGroupId,
+          title: `Edited ${merged.title}`,
+          detail: `${merged.merchant} • ${merged.splitMode} split`,
+          amount: total,
+          timestamp: now,
+        };
+        return {
+          ...prev,
+          groups: prev.groups.map((g) =>
+            g.id === targetGroupId
+              ? {
+                  ...g,
+                  memberIds: Array.from(new Set([...g.memberIds, ...mergedMembers])),
+                  updatedAtLabel: 'Updated just now',
+                  updatedAt: now,
+                }
+              : g
+          ),
+          bills: prev.bills.map((b) => (b.id === billId ? merged : b)),
+          paidTransferKeys: prev.paidTransferKeys.filter(
+            (k) => !(k.startsWith(`${targetGroupId}:`) && !k.includes('#'))
+          ),
+          activities: [activity, ...prev.activities],
+        };
+      });
+    },
+    []
+  );
+
+  const deleteBill = useCallback((billId: string) => {
+    const now = Date.now();
+    setState((prev) => {
+      const target = prev.bills.find((b) => b.id === billId);
+      if (!target) return prev;
+      const activity: ActivityEntry = {
+        id: `act-${now}`,
+        type: 'bill_deleted',
+        groupId: target.groupId,
+        title: `Deleted ${target.title}`,
+        detail: `${target.merchant} removed`,
+        amount: getBillTotal(target),
+        timestamp: now,
+      };
+      return {
+        ...prev,
+        bills: prev.bills.filter((b) => b.id !== billId),
+        paidTransferKeys: prev.paidTransferKeys.filter(
+          (k) => !(k.startsWith(`${target.groupId}:`) && !k.includes('#'))
+        ),
+        activities: [activity, ...prev.activities],
+      };
+    });
+  }, []);
+
+  const cloneRecurringBill = useCallback((billId: string): void => {
+    const now = Date.now();
+    const todayLabel = new Date().toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    setState((prev) => {
+      const source = prev.bills.find((b) => b.id === billId);
+      if (!source) return prev;
+      const nextBill: Bill = {
+        ...source,
+        id: `bill-${now}`,
+        date: todayLabel,
+        createdAt: now,
+        addedByGuest: false,
+      };
+      const total = getBillTotal(nextBill);
+      const activity: ActivityEntry = {
+        id: `act-${now}`,
+        type: 'bill_added',
+        groupId: nextBill.groupId,
+        title: `Logged recurring ${nextBill.title}`,
+        detail: `${nextBill.merchant} • ${todayLabel}`,
+        amount: total,
+        timestamp: now,
+      };
+      return {
+        ...prev,
+        bills: [nextBill, ...prev.bills],
+        paidTransferKeys: prev.paidTransferKeys.filter(
+          (k) => !(k.startsWith(`${nextBill.groupId}:`) && !k.includes('#'))
+        ),
+        groups: prev.groups.map((g) =>
+          g.id === nextBill.groupId
+            ? { ...g, updatedAtLabel: 'Just now', updatedAt: now }
+            : g
+        ),
+        activities: [activity, ...prev.activities],
+      };
+    });
+  }, []);
+
   const toggleTransferPaid = useCallback(
-    (groupId: string, fromId: string, toId: string, amount: number) => {
-      const key = getTransferKey(groupId, fromId, toId);
+    (
+      groupId: string,
+      fromId: string,
+      toId: string,
+      amount: number,
+      existingTransferId?: string
+    ) => {
+      const baseKey = getTransferKey(groupId, fromId, toId);
       const now = Date.now();
 
       setState((prev) => {
-        const alreadyPaid = prev.paidTransferKeys.includes(key);
+        const matchedExistingKey =
+          existingTransferId && prev.paidTransferKeys.includes(existingTransferId)
+            ? existingTransferId
+            : prev.paidTransferKeys.includes(baseKey)
+            ? baseKey
+            : null;
+        const alreadyPaid = matchedExistingKey !== null;
         const nextPaid = alreadyPaid
-          ? prev.paidTransferKeys.filter((k) => k !== key)
-          : [...prev.paidTransferKeys, key];
-        const nextFlagged = prev.guestFlaggedTransferKeys.filter((k) => k !== key);
+          ? prev.paidTransferKeys.filter((k) => k !== matchedExistingKey)
+          : [
+              ...prev.paidTransferKeys,
+              getPaidTransferKey(groupId, fromId, toId, amount, String(now)),
+            ];
+        const nextFlagged = prev.guestFlaggedTransferKeys.filter(
+          (k) => k !== baseKey && !k.startsWith(`${baseKey}#`)
+        );
 
         const fromName = prev.friends.find((f) => f.id === fromId)?.name || 'Member';
         const toName = prev.friends.find((f) => f.id === toId)?.name || 'Member';
@@ -521,8 +723,11 @@ export function usePinguStore() {
       const now = Date.now();
       setState((prev) => {
         const merged = Array.from(new Set([...prev.paidTransferKeys, ...transferKeys]));
+        const baseKeysToClear = new Set(
+          transferKeys.map((k) => k.split('#')[0])
+        );
         const remainingFlagged = prev.guestFlaggedTransferKeys.filter(
-          (k) => !transferKeys.includes(k)
+          (k) => !baseKeysToClear.has(k.split('#')[0])
         );
         const groupName = prev.groups.find((g) => g.id === groupId)?.name || 'Group';
         const activity: ActivityEntry = {
@@ -577,26 +782,49 @@ export function usePinguStore() {
   }, []);
 
   const addFriend = useCallback((name: string, upiId: string) => {
-    const cleanName = name.trim();
+    const cleanName = cleanFriendDisplayName(name);
     if (!cleanName) return null;
+    if (findDuplicateFriendByName(friendsRef.current, cleanName)) {
+      return null;
+    }
     const now = Date.now();
     const friend: Friend = {
-      id: `friend-${now}`,
+      id: `friend-${now}-${Math.floor(Math.random() * 1000)}`,
       name: cleanName,
       upiId:
         upiId.trim() ||
         `${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '')}@okaxis`,
     };
-    setState((prev) => ({
-      ...prev,
-      friends: [...prev.friends, friend],
-    }));
+    friendsRef.current = [...friendsRef.current, friend];
+    setState((prev) => {
+      if (findDuplicateFriendByName(prev.friends, cleanName)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        friends: [...prev.friends, friend],
+      };
+    });
     return friend;
   }, []);
 
   const updateSettings = useCallback((partial: Partial<PinguSettings>) => {
     setState((prev) => {
-      const nextSettings = { ...prev.settings, ...partial };
+      const candidateUserName =
+        typeof partial.userName === 'string'
+          ? cleanFriendDisplayName(partial.userName) || 'You'
+          : prev.settings.userName;
+      const selfFriend = prev.friends.find((f) => f.isSelf);
+      const hasNameCollision = Boolean(
+        typeof partial.userName === 'string' &&
+          findDuplicateFriendByName(prev.friends, candidateUserName, selfFriend?.id)
+      );
+      const safeUserName = hasNameCollision ? prev.settings.userName : candidateUserName;
+      const nextSettings: PinguSettings = {
+        ...prev.settings,
+        ...partial,
+        userName: safeUserName,
+      };
       const nextFriends = prev.friends.map((f) =>
         f.isSelf
           ? {
@@ -650,6 +878,69 @@ export function usePinguStore() {
     [flagTransferByGuest]
   );
 
+  const removeFriend = useCallback(
+    (friendId: string): { ok: boolean; reason?: string } => {
+      const target = state.friends.find((f) => f.id === friendId);
+      if (!target || target.isSelf) {
+        return { ok: false, reason: 'Cannot remove your own profile.' };
+      }
+      const inBills = state.bills.some(
+        (b) => b.paidBy === friendId || b.participantIds.includes(friendId)
+      );
+      if (inBills) {
+        return {
+          ok: false,
+          reason: `${target.name} is in active bills. Edit or delete those bills first.`,
+        };
+      }
+      setState((prev) => ({
+        ...prev,
+        friends: prev.friends.filter((f) => f.id !== friendId),
+        groups: prev.groups.map((g) => ({
+          ...g,
+          memberIds: g.memberIds.filter((id) => id !== friendId),
+        })),
+      }));
+      return { ok: true };
+    },
+    [state.friends, state.bills]
+  );
+
+  const deleteCloudAccountAndData = useCallback(async (): Promise<{
+    status: 'deleted' | 'cancelled' | 'error';
+    deletedTrips: number;
+    message?: string;
+  }> => {
+    const uid = getFirebaseAuth()?.currentUser?.uid;
+    let deletedTrips = 0;
+    try {
+      if (uid) {
+        deletedTrips = await deleteAllOrganizerCloudTrips(uid);
+      }
+      const authRes = await deleteSignedInFirebaseAccount();
+      if (authRes.status !== 'deleted') {
+        return {
+          status: authRes.status,
+          deletedTrips,
+          message: authRes.message,
+        };
+      }
+      lastSyncedSigRef.current.clear();
+      setState((prev) => ({
+        ...prev,
+        liveSyncGroupIds: [],
+        groups: prev.groups.map((g) => ({ ...g, organizerUid: undefined })),
+      }));
+      return { status: 'deleted', deletedTrips };
+    } catch (err) {
+      return {
+        status: 'error',
+        deletedTrips,
+        message: err instanceof Error ? err.message : 'Failed to delete cloud data.',
+      };
+    }
+  }, []);
+
   const resetDemoData = useCallback(() => {
     lastSyncedSigRef.current.clear();
     setState(INITIAL_STATE);
@@ -664,7 +955,11 @@ export function usePinguStore() {
     state,
     authUser,
     addBill,
+    updateBill,
+    deleteBill,
+    cloneRecurringBill,
     createGroup,
+    renameGroup,
     toggleTransferPaid,
     flagTransferByGuest,
     guestAddExpense,
@@ -673,9 +968,11 @@ export function usePinguStore() {
     toggleGroupLiveSync,
     pullTripUpdates,
     restoreOrganizerTrips,
+    deleteCloudAccountAndData,
     unlockCardTheme,
     updateFriendUpi,
     addFriend,
+    removeFriend,
     updateSettings,
     resetDemoData,
     loadDemoData,

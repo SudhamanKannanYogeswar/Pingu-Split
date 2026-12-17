@@ -128,7 +128,7 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if false;
+      allow delete: if isSignedIn() && request.auth.uid == existing().organizerUid;
     }
   }
 }

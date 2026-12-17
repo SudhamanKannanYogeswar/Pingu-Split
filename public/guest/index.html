@@ -69,11 +69,20 @@
         overflow: hidden;
         flex-shrink: 0;
       }
+      @keyframes pinguBob {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        50% { transform: translateY(-4px) rotate(2deg); }
+      }
+      @keyframes pinguSleepy {
+        0%, 100% { transform: scale(1) translateY(0); }
+        50% { transform: scale(1.02, 0.98) translateY(2px); }
+      }
       .mascot img {
         width: 100%;
         height: 100%;
         object-fit: cover;
         display: block;
+        animation: pinguBob 2.8s ease-in-out infinite;
       }
       .not-found-card {
         display: none;
@@ -100,6 +109,7 @@
         height: 100%;
         object-fit: cover;
         display: block;
+        animation: pinguSleepy 3.6s ease-in-out infinite;
       }
       .pill {
         background: var(--soft);
@@ -199,7 +209,7 @@
       <header class="header">
         <div class="brand">
           <div class="mascot" aria-hidden="true">
-            <img src="/icon.svg" alt="" />
+            <img id="guest-header-mascot" src="/assets/mascots/wave.png" alt="Pingu waving hello" />
           </div>
           <div>
             <div style="font-size:12px;color:var(--muted);font-weight:600;">Pingu Guest View</div>
@@ -211,25 +221,34 @@
 
       <section id="not-found-card" class="not-found-card" aria-label="Trip not found">
         <div class="not-found-mascot" aria-hidden="true">
-          <img src="/icon.svg" alt="Pingu mascot" />
+          <img src="/assets/mascots/sleepy.png" alt="Sleepy Pingu mascot" />
         </div>
         <h2 style="margin:0;font-size:18px;font-weight:800;color:#ffffff;">
-          Trip not found or live link disabled
+          Trip link unavailable or offline
         </h2>
         <p style="margin:0;font-size:13px;color:#dde6cb;line-height:1.5;max-width:290px;">
-          Ask the trip organizer to turn on &ldquo;Share Live Web Link&rdquo; in Pingu and resend the link.
+          Check your internet connection or ask the trip organizer to turn on &ldquo;Share Live Web Link&rdquo; in Pingu.
         </p>
-        <a
-          href="/"
-          class="btn btn-lime"
-          style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;margin-top:4px;"
-        >
-          Open Pingu App
-        </a>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+          <button
+            id="retry-trip-btn"
+            type="button"
+            class="btn btn-lime"
+          >
+            Retry Sync
+          </button>
+          <a
+            href="/"
+            class="btn"
+            style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;background:#181d12;color:#ffffff;border:1px solid #416900;"
+          >
+            Open Pingu App
+          </a>
+        </div>
       </section>
 
       <section id="hero-card" class="hero" aria-label="Trip summary">
-        <span class="hero-kicker" id="trip-meta">1 Firestore read • Live sync</span>
+        <span class="hero-kicker" id="trip-meta">Live Web Split • No login needed</span>
         <p class="hero-total" id="trip-total">₹0.00</p>
         <div style="font-size:12px;color:var(--outline);" id="trip-sub">
           Waiting for trip data
@@ -254,10 +273,9 @@
         </form>
       </section>
 
-      <!-- Tasteful Web AdSense Placeholder Slot (never blocks primary CTAs) -->
       <aside class="ad-slot" aria-label="Sponsored banner">
-        <span>AdSense Banner Slot (320×50)</span>
-        <span style="font-weight:700;">Keeps Pingu 100% free</span>
+        <span>Sponsored • Keeps Pingu free</span>
+        <span style="font-weight:700;">Zero login</span>
       </aside>
 
       <footer class="footer-cta">
@@ -306,6 +324,30 @@
         render();
       }
 
+      function parsePaidTransfer(rawKey, tripId) {
+        const colonIdx = rawKey.indexOf(':');
+        if (colonIdx === -1) return null;
+        const gId = rawKey.slice(0, colonIdx);
+        if (gId !== tripId) return null;
+        const rest = rawKey.slice(colonIdx + 1);
+        const arrowIdx = rest.indexOf('->');
+        if (arrowIdx === -1) return null;
+        const fromId = rest.slice(0, arrowIdx);
+        const right = rest.slice(arrowIdx + 2);
+        const hashIdx = right.indexOf('#');
+        if (hashIdx === -1) {
+          return { baseKey: `${gId}:${fromId}->${right}`, fromId, toId: right, amount: null };
+        }
+        const toId = right.slice(0, hashIdx);
+        const amt = Math.round(parseFloat(right.slice(hashIdx + 1).split('@')[0]) * 100) / 100;
+        return {
+          baseKey: `${gId}:${fromId}->${toId}`,
+          fromId,
+          toId,
+          amount: Number.isFinite(amt) && amt > 0 ? amt : null
+        };
+      }
+
       function computeTransfers(data) {
         const net = {};
         data.friends.forEach(f => { net[f.id] = 0; });
@@ -318,6 +360,22 @@
           const each = sum / parts.length;
           parts.forEach(id => { net[id] = (net[id] || 0) - each; });
         });
+
+        const recordedPaid = [];
+        (data.paidTransferKeys || []).forEach(rawKey => {
+          const parsed = parsePaidTransfer(rawKey, data.tripId);
+          if (!parsed || !parsed.amount) return;
+          net[parsed.fromId] = (net[parsed.fromId] || 0) + parsed.amount;
+          net[parsed.toId] = (net[parsed.toId] || 0) - parsed.amount;
+          recordedPaid.push({
+            key: parsed.baseKey,
+            from: data.friends.find(f => f.id === parsed.fromId),
+            to: data.friends.find(f => f.id === parsed.toId),
+            amount: parsed.amount,
+            paid: true
+          });
+        });
+
         const debtors = [], creditors = [];
         Object.entries(net).forEach(([id, v]) => {
           if (v < -0.5) debtors.push({ id, amt: Math.abs(v) });
@@ -330,11 +388,13 @@
         while (i < debtors.length && j < creditors.length) {
           const amt = Math.round(Math.min(debtors[i].amt, creditors[j].amt) * 100) / 100;
           if (amt >= 1) {
+            const baseKey = `${data.tripId}:${debtors[i].id}->${creditors[j].id}`;
             res.push({
-              key: `${data.tripId}:${debtors[i].id}->${creditors[j].id}`,
+              key: baseKey,
               from: data.friends.find(f => f.id === debtors[i].id),
               to: data.friends.find(f => f.id === creditors[j].id),
-              amount: amt
+              amount: amt,
+              paid: (data.paidTransferKeys || []).includes(baseKey)
             });
           }
           debtors[i].amt -= amt;
@@ -342,7 +402,7 @@
           if (debtors[i].amt < 0.5) i++;
           if (creditors[j].amt < 0.5) j++;
         }
-        return { total, transfers: res };
+        return { total, transfers: [...res.filter(t => !t.paid), ...res.filter(t => t.paid), ...recordedPaid] };
       }
 
       function render() {
@@ -367,6 +427,7 @@
 
         document.getElementById('trip-name').textContent = tripData.name;
         const { total, transfers } = computeTransfers(tripData);
+        const pendingTransfers = transfers.filter(t => !t.paid);
         document.getElementById('trip-total').textContent = '₹' + total.toLocaleString('en-IN');
         document.getElementById('trip-sub').textContent = `${(tripData.friends || []).length} friends • ${(tripData.expenses || []).length} expenses`;
 
@@ -379,15 +440,26 @@
           select.appendChild(opt);
         });
 
+        const headerMascot = document.getElementById('guest-header-mascot');
+        if (headerMascot) {
+          headerMascot.src = pendingTransfers.length === 0
+            ? '/assets/mascots/chill-vibes.png'
+            : '/assets/mascots/wave.png';
+        }
+
         const list = document.getElementById('transfers-list');
         list.innerHTML = '';
         if (!transfers.length) {
-          list.innerHTML = '<p style="font-size:13px;color:var(--muted);">All settled! Zero pending transfers.</p>';
+          list.innerHTML = `
+            <div style="display:flex;align-items:center;gap:12px;padding:6px 0;">
+              <img src="/assets/mascots/party.png" alt="Pingu celebrating" style="width:48px;height:48px;border-radius:14px;object-fit:cover;" />
+              <p style="margin:0;font-size:13px;color:var(--muted);">All settled! Zero pending transfers.</p>
+            </div>`;
           return;
         }
         transfers.forEach(t => {
-          const isPaid = (tripData.paidTransferKeys || []).includes(t.key);
-          const isFlagged = (tripData.guestFlaggedTransferKeys || []).includes(t.key);
+          const isPaid = Boolean(t.paid);
+          const isFlagged = !isPaid && (tripData.guestFlaggedTransferKeys || []).includes(t.key);
           const row = document.createElement('div');
           row.className = 'row';
           const left = document.createElement('div');
@@ -401,6 +473,26 @@
           amtEl.textContent = `₹${t.amount.toFixed(0)}`;
           left.appendChild(titleEl);
           left.appendChild(amtEl);
+          const actions = document.createElement('div');
+          actions.style.display = 'flex';
+          actions.style.alignItems = 'center';
+          actions.style.gap = '6px';
+          actions.style.flexShrink = '0';
+
+          if (!isPaid && t.to && t.to.upiId) {
+            const cleanPa = String(t.to.upiId).trim().replace(/[^a-zA-Z0-9._@-]/g, '');
+            if (cleanPa) {
+              const payLink = document.createElement('a');
+              payLink.href = `upi://pay?pa=${cleanPa}&pn=${encodeURIComponent(t.to.name || 'Pingu')}&am=${t.amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent((tripData.name || 'Pingu Split').slice(0, 40))}`;
+              payLink.className = 'btn';
+              payLink.style.background = '#111413';
+              payLink.style.color = '#a3e635';
+              payLink.style.textDecoration = 'none';
+              payLink.textContent = 'Pay UPI';
+              actions.appendChild(payLink);
+            }
+          }
+
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'btn ' + (isPaid ? 'btn-lime' : 'btn-warn');
@@ -423,10 +515,22 @@
             }
             render();
           };
+          actions.appendChild(btn);
           row.appendChild(left);
-          row.appendChild(btn);
+          row.appendChild(actions);
           list.appendChild(row);
         });
+      }
+
+      const retryBtn = document.getElementById('retry-trip-btn');
+      if (retryBtn) {
+        retryBtn.onclick = async () => {
+          retryBtn.textContent = 'Checking...';
+          retryBtn.disabled = true;
+          await loadTrip();
+          retryBtn.textContent = 'Retry Sync';
+          retryBtn.disabled = false;
+        };
       }
 
       document.getElementById('toggle-expense-btn').onclick = () => {

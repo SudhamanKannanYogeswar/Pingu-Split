@@ -14,8 +14,12 @@ interface CapacitorAdMobPlugin {
   }) => Promise<void>;
   hideBanner: () => Promise<void>;
   removeBanner: () => Promise<void>;
+  prepareInterstitial?: (options: { adId: string; isTesting?: boolean }) => Promise<void>;
+  showInterstitial?: () => Promise<void>;
   prepareRewardVideoAd: (options: { adId: string; isTesting?: boolean }) => Promise<void>;
   showRewardVideoAd: () => Promise<{ type?: string; amount?: number }>;
+  prepareRewardInterstitialAd?: (options: { adId: string; isTesting?: boolean }) => Promise<void>;
+  showRewardInterstitialAd?: () => Promise<{ type?: string; amount?: number }>;
 }
 
 interface CapacitorWindow extends Window {
@@ -28,6 +32,9 @@ interface CapacitorWindow extends Window {
 }
 
 let initialized = false;
+let lastInterstitialShownAt = 0;
+let completedNaturalTasks = 0;
+let adInFlight = false;
 
 function getAdMobPlugin(): CapacitorAdMobPlugin | null {
   if (typeof window === 'undefined') return null;
@@ -44,7 +51,10 @@ export async function initializeAdMob(): Promise<void> {
   const plugin = getAdMobPlugin();
   if (!plugin || initialized) return;
   try {
-    await plugin.initialize({ initializeForTesting: false });
+    await plugin.initialize({
+      requestTrackingAuthorization: true,
+      initializeForTesting: false,
+    });
     initialized = true;
   } catch {
     // Graceful fallback if AdMob plugin isn't attached yet
@@ -53,14 +63,14 @@ export async function initializeAdMob(): Promise<void> {
 
 export async function showNativeBanner(): Promise<boolean> {
   const plugin = getAdMobPlugin();
-  if (!plugin) return false;
+  if (!plugin || !ADMOB_CONFIG.bannerUnitId) return false;
   try {
     await initializeAdMob();
     await plugin.showBanner({
       adId: ADMOB_CONFIG.bannerUnitId,
       adSize: 'ADAPTIVE_BANNER',
       position: 'BOTTOM_CENTER',
-      margin: 78,
+      margin: ADMOB_CONFIG.policy.bannerBottomMarginPx,
       isTesting: false,
     });
     return true;
@@ -83,11 +93,61 @@ export async function hideNativeBanner(): Promise<void> {
   }
 }
 
+/**
+ * Policy-safe Interstitial Ad trigger (`ca-app-pub-7279678697929131/5083688017`).
+ * Strictly follows Google AdMob Interstitial rules:
+ * - Never triggered on app launch, app exit, or mid-action typing.
+ * - Requires >= 2 completed task transitions in the session before eligibility.
+ * - Enforces a minimum 3-minute cooldown between displays.
+ */
+export async function maybeShowPolicySafeInterstitial(
+  _breakpointReason: 'settlement_exit' | 'auto_settle_done' | 'trip_created'
+): Promise<'shown' | 'skipped'> {
+  completedNaturalTasks += 1;
+
+  if (completedNaturalTasks < ADMOB_CONFIG.policy.minCompletedTasksBeforeInterstitial) {
+    return 'skipped';
+  }
+
+  const now = Date.now();
+  if (now - lastInterstitialShownAt < ADMOB_CONFIG.policy.interstitialCooldownMs) {
+    return 'skipped';
+  }
+
+  const plugin = getAdMobPlugin();
+  if (!plugin || !ADMOB_CONFIG.interstitialUnitId || !plugin.prepareInterstitial || !plugin.showInterstitial) {
+    return 'skipped';
+  }
+
+  if (adInFlight) return 'skipped';
+  adInFlight = true;
+
+  try {
+    await initializeAdMob();
+    await plugin.prepareInterstitial({
+      adId: ADMOB_CONFIG.interstitialUnitId,
+      isTesting: false,
+    });
+    await plugin.showInterstitial();
+    lastInterstitialShownAt = Date.now();
+    return 'shown';
+  } catch {
+    return 'skipped';
+  } finally {
+    adInFlight = false;
+  }
+}
+
+/**
+ * Opt-in Rewarded Ad (`ca-app-pub-7279678697929131/6068311676`).
+ * Used strictly when user explicitly selects to watch for a reward (e.g. OCR scan / custom card themes).
+ */
 export async function showNativeRewardedAd(): Promise<'rewarded' | 'unavailable'> {
   const plugin = getAdMobPlugin();
-  if (!plugin || !ADMOB_CONFIG.rewardedUnitId) {
+  if (!plugin || !ADMOB_CONFIG.rewardedUnitId || adInFlight) {
     return 'unavailable';
   }
+  adInFlight = true;
   try {
     await initializeAdMob();
     await plugin.prepareRewardVideoAd({
@@ -98,5 +158,42 @@ export async function showNativeRewardedAd(): Promise<'rewarded' | 'unavailable'
     return 'rewarded';
   } catch {
     return 'unavailable';
+  } finally {
+    adInFlight = false;
+  }
+}
+
+/**
+ * Policy-compliant Rewarded Interstitial Ad (`ca-app-pub-7279678697929131/9921081726`).
+ * Must ONLY be called after showing the user an explicit introductory opt-out dialog
+ * disclosing the reward and giving a clear skip option.
+ */
+export async function showNativeRewardedInterstitial(): Promise<'rewarded' | 'unavailable'> {
+  const plugin = getAdMobPlugin();
+  if (!plugin || !ADMOB_CONFIG.rewardedInterstitialUnitId || adInFlight) {
+    return 'unavailable';
+  }
+  adInFlight = true;
+  try {
+    await initializeAdMob();
+    if (plugin.prepareRewardInterstitialAd && plugin.showRewardInterstitialAd) {
+      await plugin.prepareRewardInterstitialAd({
+        adId: ADMOB_CONFIG.rewardedInterstitialUnitId,
+        isTesting: false,
+      });
+      await plugin.showRewardInterstitialAd();
+      return 'rewarded';
+    }
+    // Fallback if Capacitor wrapper exposes Rewarded Interstitial via prepareRewardVideoAd
+    await plugin.prepareRewardVideoAd({
+      adId: ADMOB_CONFIG.rewardedInterstitialUnitId,
+      isTesting: false,
+    });
+    await plugin.showRewardVideoAd();
+    return 'rewarded';
+  } catch {
+    return 'unavailable';
+  } finally {
+    adInFlight = false;
   }
 }

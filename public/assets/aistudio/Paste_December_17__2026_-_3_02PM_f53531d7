@@ -1,0 +1,386 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pingu Mascot &amp; Animation Pack</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    /* Continuous subtle idle animations */
+    @keyframes pingu-bob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-4px) rotate(2deg); }
+    }
+    @keyframes pingu-scan {
+      0%, 100% { transform: rotate(-2deg) translateY(0px); }
+      50% { transform: rotate(2.5deg) translateY(-3px); }
+    }
+    @keyframes pingu-cheer {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-6px) scale(1.04); }
+    }
+    @keyframes pingu-nudge {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-3deg); }
+      75% { transform: rotate(3deg); }
+    }
+    @keyframes pingu-party {
+      0%, 100% { transform: translateY(0px) rotate(-1deg); }
+      50% { transform: translateY(-5px) rotate(3deg); }
+    }
+    @keyframes pingu-sleepy {
+      0%, 100% { transform: scale(1) translateY(0px); }
+      50% { transform: scale(1.02, 0.98) translateY(2px); }
+    }
+    @keyframes pingu-shock {
+      0%, 100% { transform: translateX(0px); }
+      20% { transform: translateX(-2px) rotate(-1deg); }
+      40% { transform: translateX(2px) rotate(1deg); }
+      60% { transform: translateX(-1px); }
+      80% { transform: translateX(1px); }
+    }
+    @keyframes pingu-heart {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    @keyframes tap-pop {
+      0% { transform: scale(1) translateY(0px); }
+      35% { transform: scale(1.12) translateY(-10px) rotate(-4deg); }
+      70% { transform: scale(0.96) translateY(2px) rotate(3deg); }
+      100% { transform: scale(1) translateY(0px) rotate(0deg); }
+    }
+    @keyframes bubble-in {
+      0% { opacity: 0; transform: translateY(6px) scale(0.9); }
+      100% { opacity: 1; transform: translateY(0px) scale(1); }
+    }
+
+    .anim-bob { animation: pingu-bob 2.8s ease-in-out infinite; }
+    .anim-scan { animation: pingu-scan 2.4s ease-in-out infinite; }
+    .anim-cheer { animation: pingu-cheer 2.2s ease-in-out infinite; }
+    .anim-nudge { animation: pingu-nudge 3s ease-in-out infinite; }
+    .anim-party { animation: pingu-party 1.9s ease-in-out infinite; }
+    .anim-sleepy { animation: pingu-sleepy 3.6s ease-in-out infinite; }
+    .anim-shock { animation: pingu-shock 2.5s ease-in-out infinite; }
+    .anim-heart { animation: pingu-heart 2s ease-in-out infinite; }
+    .is-popping { animation: tap-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+    .bubble-show { animation: bubble-in 240ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .anim-bob, .anim-scan, .anim-cheer, .anim-nudge, .anim-party, .anim-sleepy, .anim-shock, .anim-heart { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased p-gutter-lg">
+
+  <div class="bg-surface-card border border-outline rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div>
+        <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Pingu Mascot &amp; Animation Pack</h2>
+        <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Tap any Pingu card to preview its cute reaction and personal speech nudge.</p>
+      </div>
+      <button type="button" onclick="playAllReactions()" class="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">play_arrow</span>
+        <span data-design-text-token="label-sm">Animate All</span>
+      </button>
+    </div>
+
+    <!-- Featured Dark & Lime Glow Edition -->
+    <div class="bg-charcoal rounded-xl p-gutter-md flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between">
+        <span class="font-label text-label-sm text-electric-lime" data-design-text-token="label-sm">DARK &amp; LIME GLOW EDITION</span>
+        <span class="font-body text-body-sm text-outline" data-design-text-token="body-sm">4 new ultra-cute moods</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md">
+        <!-- D1. Iced Coffee -->
+        <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-charcoal border border-outline/20 rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-electric-lime active:scale-95">
+          <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm whitespace-nowrap shadow-md">Coffee split? Easy!</span>
+          <div class="w-full aspect-square rounded-lg overflow-hidden bg-charcoal">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCN9TegTe4QXy1k2wkr4-eIEygudWGITER-_A-sUIypiHcbqW19F5nlPMZ5Ez5HqWMFwZA6jT6viAZWUWWFM9obae-gUmZByo9FFIgZ-uEna7mbVN3REv0foN4I_ePO8aAUkCWAF9Iw_9HkCaR2ednhUHj9zuXKsvgTQ17SwHhQnHMbp0m1smLhKYIQ_qR0kCrjzeyYf25EniTZfDsyVmoxgtftwOSX5qGckuCD1OTOysZ8_vmF-Md2KHo" alt="Pingu hugging iced coffee with lime straw" class="pingu-img w-full h-full object-cover anim-bob">
+          </div>
+          <span class="font-title text-title-md text-on-charcoal" data-design-text-token="title-md">Iced Coffee</span>
+          <span class="font-body text-body-sm text-electric-lime" data-design-text-token="body-sm">Cafe &amp; Boba</span>
+        </button>
+
+        <!-- D2. Squad MVP Crown -->
+        <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-charcoal border border-outline/20 rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-electric-lime active:scale-95">
+          <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm whitespace-nowrap shadow-md">Squad MVP! All paid!</span>
+          <div class="w-full aspect-square rounded-lg overflow-hidden bg-charcoal">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBaw2G-DQDQnb-Zwrb1LSc15vQIP_YlYnIlpMhd0ea2Tze8jBKpfm76NxuMgUCrtVHHiIcED1_MX1yHyiTO6jJ2lkWBJ_EnFh3oZ8zLjJuIX_4NJLVeo8tfmPDjbWbY2M4tDZBED89twdJCA6nL7OKJzNWbz1fKycs80S7QHtyXYsFHxNmSZSEiOYdT02nEBuTTnxuTjo4vrVZnaWyOB4dGHI3ZMx68hZtv3h0ctftAi7y93rOaW6MENBBz" alt="Pingu with glowing lime crown and coin" class="pingu-img w-full h-full object-cover anim-cheer">
+          </div>
+          <span class="font-title text-title-md text-on-charcoal" data-design-text-token="title-md">Squad MVP</span>
+          <span class="font-body text-body-sm text-electric-lime" data-design-text-token="body-sm">Top Payer Badge</span>
+        </button>
+
+        <!-- D3. Shy Puppy Eyes -->
+        <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-charcoal border border-outline/20 rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-electric-lime active:scale-95">
+          <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm whitespace-nowrap shadow-md">Pretty please? Pay up!</span>
+          <div class="w-full aspect-square rounded-lg overflow-hidden bg-charcoal">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCAZaJjZ7eHf4H7jhBwP-qrajgjVkSQWxXTTe5CocioF_6cy9rCXRi9HaT0SnLsPhD4qDz9pzpRy5fh1MjopIdDnw9A8GV0BxPeOAQ6eSDeSABsktqmGhOaVJfWMeQr4wsq1TqP9GSAgtVfcsOTSyxDt5hW_iGLKfSsmSWLbtSRrhJWO8gxfxv_53-a7-0J3i6oHY_H_d4_ErIZ9wj5nlIwo5Yd8n2NfXeoWofcOl2vhIIEsVC3Whf8QSUhkuvk" alt="Pingu blushing with heart-sparkle puppy eyes" class="pingu-img w-full h-full object-cover anim-heart">
+          </div>
+          <span class="font-title text-title-md text-on-charcoal" data-design-text-token="title-md">Puppy Eyes</span>
+          <span class="font-body text-body-sm text-electric-lime" data-design-text-token="body-sm">Sweet Nudge</span>
+        </button>
+
+        <!-- D4. Vibe Headphones -->
+        <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-charcoal border border-outline/20 rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-electric-lime active:scale-95">
+          <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm whitespace-nowrap shadow-md">Chill vibes, zero dues</span>
+          <div class="w-full aspect-square rounded-lg overflow-hidden bg-charcoal">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBpG9e38AgijothaWV1J8Zubm_UQ24Z_ravJDL5X1_0OTcB_n9f7Dh1XtZRs5FStNAdehMc2s2qQLYfYVu8LPtpBSZ2YEcd-UHdFy41lGy3e6oMOBx8swjHDuygFIL7k2D45HXkZOsp-ggKZP2bjT7HL_A2woTgz9nD1iaHaavRLoh6grUqiHUdBnTK7VOTgrBdV-rFGiX1YU53d_iJEBzgd3lM928PwCtEYbmu-hLuZ9_gsa2zfI3bI1z80H1RfiU" alt="Pingu vibing with electric lime headphones" class="pingu-img w-full h-full object-cover anim-party">
+          </div>
+          <span class="font-title text-title-md text-on-charcoal" data-design-text-token="title-md">Chill Vibes</span>
+          <span class="font-body text-body-sm text-electric-lime" data-design-text-token="body-sm">Zero Dues State</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 12 Classic & Relatable Pingu Cards Grid -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md">
+
+      <!-- 1. Peek & Wave -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-surface-container border border-outline rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-lime-deep active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm whitespace-nowrap shadow-md">Hey! Ready to split?</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-surface-container">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCE1nuAck9BIq1kdO3X_1TMbSZUjURsEiIZEoJbImX0GKvFIsnU18WCRbpIRDm9iX53MLewuAzQXTrxqbY65y1Tt9Z5kCmREVVUvpZllsBA81Q-JLnhQFw2KNPO3FJklEUhWNdDVEioE4FLvIUU_6jEvs9I7yCC0oovFNAqi6WTuFmPKhDR9hbpU_sUdu_BfqCPD2x53pSUSXiwX8Q-N16Wu2SJ8TIQYgeh0l4vDE0j-cA0xRqda3uDb4g" alt="Pingu waving hello" class="pingu-img w-full h-full object-cover anim-bob">
+        </div>
+        <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Peek &amp; Wave</span>
+        <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Home Greeting</span>
+      </button>
+
+      <!-- 2. Receipt Scanner -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-surface-card border border-outline rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-lime-deep active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm whitespace-nowrap shadow-md">Ooh, Truffles pasta?!</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-surface-card">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB9QykXLlLRFWRnvfWTWdcat-3kGZjnmz0miS13V6udTMjW2dTF_ay-pCQ_sM_gn4KaJgXCprLBD1FH2JrYw1nvBuBe8f3BWMePdGTzSbuhGX5SGVCCALxemxfTGWG9m-qjHCWc4K5XiG9cz-5BLz-3p24EJklS6tAgYyHZ9_QugkQCCE1olNuSHRiiLhewgCJxNQfM8iD0ePiQEp8tMquQYN9O0xMvyzKrqhbX7iN-2H6TmrOecTdjT-l9pQ0" alt="Pingu inspecting receipt" class="pingu-img w-full h-full object-cover anim-scan">
+        </div>
+        <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Receipt Scan</span>
+        <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">OCR Bill Split</span>
+      </button>
+
+      <!-- 3. Starry Cheer -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-charcoal border border-charcoal rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-electric-lime active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm whitespace-nowrap shadow-md">Cha-ching! Settled!</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-charcoal">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBlU-IPk8TRNCtLxyfljJCH5VfTAOdFRF3atzyaAMDFkPL_m_pq2Bm2gylayV8vvHKYwxc3_VhDM33LRtdeIiQCzOD199eOADJBo8VY5IFCrdgYvcPswx32izI3Qcc4FhS89oufY_NZyZBvGkHHJXSgcjOQ9dt4-0EQg4IX0yFHrL8BpXiUdClZpayjfRVpo4aysMyE29C3nFxRShCmhUlVOFkemRaJ4LGrNfEDzFPYKV6O3zHduH_LNUDV9Q" alt="Pingu cheering with stars" class="pingu-img w-full h-full object-cover anim-cheer">
+        </div>
+        <span class="font-title text-title-md text-on-charcoal" data-design-text-token="title-md">Starry Cheer</span>
+        <span class="font-body text-body-sm text-electric-lime" data-design-text-token="body-sm">Settled Card</span>
+      </button>
+
+      <!-- 4. Side-Eye Nudge -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-charcoal border border-charcoal rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-electric-lime active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm whitespace-nowrap shadow-md">Psst... Priya paid?</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-charcoal">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCGkaDbSswW2x5_8F9PimrfdGMXUhV3fhO1vsKhmDRoJ6TsINcr2jFXcqaEj_0WFuowZ60pI5vXHZ-apH-WdGENLefC4OmneJUQF9RAc7T-tB1wW5MzU9fXeK9pozZ74RC4eQy4eO53zSl83Y5txaCeaXfrcqZ5f__pKTfp7FQQdwHWJk3frJ6cc4dnBCr8xrKoCWBZBCJ3Ued5e_b6yPIEUnZaz3mp0qKCxSbYJrGB4AD1q6Q7e4GwJ906eSFkfg" alt="Pingu sassy side-eye" class="pingu-img w-full h-full object-cover anim-nudge">
+        </div>
+        <span class="font-title text-title-md text-on-charcoal" data-design-text-token="title-md">Side-Eye Nudge</span>
+        <span class="font-body text-body-sm text-electric-lime" data-design-text-token="body-sm">Gentle Reminder</span>
+      </button>
+
+      <!-- 5. Confetti Party -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-surface border border-outline rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-lime-deep active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm whitespace-nowrap shadow-md">Zero dues! Party!</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-surface">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrACtgrGogY9dje6_Xp_Ze3vhtZoWvjr4H4RQovEyDCJXKul7pLN4SyznKomdNnPh5THWbrI8u_LOJ943UVxDxKLVHwHLOx0_Fk5AZLmtQqnXgME2B0DzQlKRl7ckKrA6MULzXu6JcMu7SGOeyCONywrSRupPU4lnfcd-BDdJHtQndzJGCt_XAyqANhi4DbD6M4DuicC7iBChYOCevQAIWriERemJAz4cO_hWOxsig_OvWBwK3cAFRPaiOa8eB2Y" alt="Pingu blowing party horn" class="pingu-img w-full h-full object-cover anim-party">
+        </div>
+        <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Party Horn</span>
+        <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">100% Cleared</span>
+      </button>
+
+      <!-- 6. Sleepy Waiting -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-frost-lilac border border-outline rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-lime-deep active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm whitespace-nowrap shadow-md">All quiet... nap time</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-frost-lilac">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB-D3UByqCJ31fgZnvEen23jygo21xFLv8Cu5BKFPN4yWmZGha2LxeBP5P9qrdNYy1UxQGwTxF1TKM466w2H6ExHJFgo6xbIYtbbsIz8vLt2-PK0S-NJCUKn3x8YeOFSyCkrFTn3_LsUzgICTkYyQJmrk6ojPU8-JgEMkcWD7nZTrlmi8Y1LYmTr9uU9T0MAuMfCRXg8YEhM_wBSpp7CRcUUJiCV9jbIGIT4kr_fHLJg9jGkty_NcIZXLNko18L9w" alt="Pingu sleepy waiting" class="pingu-img w-full h-full object-cover anim-sleepy">
+        </div>
+        <span class="font-title text-title-md text-on-frost-lilac" data-design-text-token="title-md">Cozy Nap</span>
+        <span class="font-body text-body-sm text-on-frost-lilac" data-design-text-token="body-sm">Empty State</span>
+      </button>
+
+      <!-- 7. Shocked Whoa -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-warning-soft border border-outline rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-lime-deep active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm whitespace-nowrap shadow-md">Whoa! Big Goa bill!</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-warning-soft">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAsVhsi6uWFQjgFeO8ZVzH9H1pagz9LMPTPoEy0WXNPgxsR-2Jg8wPoS2b_pbySJfH3orPkitdhjwqYmUaLKkbDi743bgR2oKE4iI8fmDzxRYIBFQMhCpSSaNfyUaHyHy9-M12Si95LYFAqn9jRoM6sRu1ZkswP1nzhHuGN-30m9-BgnACRN6iTKU6nY34XGDozK2Y_9kYqHMYLG2d6h6xwWKzb7KT2xyXlkXid_TNrpMKaK3Sjxc0KjCvLlOE" alt="Pingu shocked surprise" class="pingu-img w-full h-full object-cover anim-shock">
+        </div>
+        <span class="font-title text-title-md text-on-warning-soft" data-design-text-token="title-md">Whoa! Shocked</span>
+        <span class="font-body text-body-sm text-on-warning-soft" data-design-text-token="body-sm">Big Expense Alert</span>
+      </button>
+
+      <!-- 8. Heart Thanks -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-frost-blue border border-outline rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-lime-deep active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm whitespace-nowrap shadow-md">You&#39;re the best!</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-frost-blue">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCMP1gfNA1N0sp0umyJyDAm3LFC5jdUxOQtQavmCuwifUrH8dEvhn7UxrwkZxZWOH1eiy-V1O5DDADCkT1gccDbeTOKyk6z_94TUtBjD3wUpBYzTeBGQVj9tfft_L_RpWrK6Ka0_z42Ruz-lJPmhfCAhVzalnzw0H0qmaEo1ArNZKn2ce4mHWPQqxMSilEnPoc5yzVCr4whh0Wuc06f927GUMOfhLY0mp3JHh_9xoWOSC-gdSinwP45SouGIxY" alt="Pingu hugging green heart" class="pingu-img w-full h-full object-cover anim-heart">
+        </div>
+        <span class="font-title text-title-md text-on-frost-blue" data-design-text-token="title-md">Lime Heart</span>
+        <span class="font-body text-body-sm text-on-frost-blue" data-design-text-token="body-sm">Payment Thanks</span>
+      </button>
+
+      <!-- 9. Chai & Samosa -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-warning-soft border border-outline rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-lime-deep active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm whitespace-nowrap shadow-md">Chai break? Split it!</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-warning-soft">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBQRM-ycRjsgGlwJp-ZrtSH635lcCEoNCySEA6JD5HCEcIIIXgc2Maife_BYWgWZXj4T6rqRFrBVi4pcvKcpEYlDDKdBUchgDzFVvmzBANcBKBjrlZ1HWj1imexlRRtnJT6RpEvA-K6yT4mmOn9rhTAsUUnvQ2qEEkb1p-7SpDOSqLa4h46QDviBqibDMCqJE07hBDMML7FFdR1UbaT01RP3nnsmfHE6FRM9FfPDs2GG4yqlG-CFFO6z_zb" alt="Pingu enjoying chai and samosa" class="pingu-img w-full h-full object-cover anim-bob">
+        </div>
+        <span class="font-title text-title-md text-on-warning-soft" data-design-text-token="title-md">Chai &amp; Samosa</span>
+        <span class="font-body text-body-sm text-on-warning-soft" data-design-text-token="body-sm">Quick Snack Split</span>
+      </button>
+
+      <!-- 10. Goa Trip Vibes -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-frost-blue border border-outline rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-lime-deep active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm whitespace-nowrap shadow-md">Goa trip! Who&#39;s in?</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-frost-blue">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBg9xHxNjldojv_mCgRjs8Vm0BvbanVat3v-F21I2ejFWFXOyFyYEEaEfyR92_-lL5cSXpu52ch_sIaOuy8eEfawJm-_3z8HSXeWDUZrs6-qdmFY1uCWWYNgj50yd9F4Q-BcZfWQn0NsJ1HqY_YKDxZ4xT0qyKUKhIM56qwcfqUOPIs-HyiyQM7POuWnj8yn3TeWvdJUOaNdKu5AOqf3NdANRO1u_SqMZhhWplc3q-O86EmSS5e1GOd" alt="Pingu with sunglasses and camera" class="pingu-img w-full h-full object-cover anim-party">
+        </div>
+        <span class="font-title text-title-md text-on-frost-blue" data-design-text-token="title-md">Goa Vibes</span>
+        <span class="font-body text-body-sm text-on-frost-blue" data-design-text-token="body-sm">New Trip Header</span>
+      </button>
+
+      <!-- 11. Pizza Math -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-surface-container border border-outline rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-lime-deep active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm whitespace-nowrap shadow-md">Who ate 3 slices?!</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-surface-container">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrA-dF3dftIPRmpM1tuIfSCCQQ0EAzAzBQM6P_cZ0ZVIyciB--D6xe5cvEiP3a0S_vAdrquRpFz-jnR_Aon_7lxe8nrznTPxWqxv3c2HgrJW6Hr0v2tR5EswgoVE5vNOeyaABsc9DiyfqH1Kofm9ZP20zs51BbXZ5pggWtq9WSEMpshYdyLXmOAVz5Zqg44g7UGmbTngjhFj6SkjV1qPYotTrCLkzwAj25XDmkRtB024zQjjtE4xQOLRtsA" alt="Pingu calculating pizza slices" class="pingu-img w-full h-full object-cover anim-scan">
+        </div>
+        <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Pizza Math</span>
+        <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Itemized Split</span>
+      </button>
+
+      <!-- 12. Instant UPI -->
+      <button type="button" onclick="triggerPingu(this)" class="pingu-card group relative bg-charcoal border border-charcoal rounded-xl p-gutter-sm flex flex-col items-center gap-gutter-xs text-center transition-transform duration-tap-press hover:border-electric-lime active:scale-95">
+        <span class="speech-bubble hidden absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm whitespace-nowrap shadow-md">Zoom! Paid in 2s!</span>
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-charcoal">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAJM1V6gDOK9KmrW-yX7KfTTLr6Pk-wN4uM9lmkiqS6gG_Gyuv6hIsoS8Be-8KhfJ8LFOYffyUgEJNX_Z0hN5QaNJV-zu7TWBK6GVYRDCIUCxT0oOEUfeF8WQQ9R0Ip2acFza55Wxw2maGMdOrJd_X2hTTWByepXxe4yQdeLBOtq_xJFP8HqpXo2sU_pXcW_8XRJ8CDur7IOSRP1-oKNGADoPpkr_zWpju0KZzZS6YjrW0nbV34Zs57PiMe" alt="Pingu with electric lime UPI coin" class="pingu-img w-full h-full object-cover anim-cheer">
+        </div>
+        <span class="font-title text-title-md text-on-charcoal" data-design-text-token="title-md">Instant UPI</span>
+        <span class="font-body text-body-sm text-electric-lime" data-design-text-token="body-sm">Auto-Settle Match</span>
+      </button>
+
+    </div>
+  </div>
+
+  <script>
+    function triggerPingu(card) {
+      var img = card.querySelector('.pingu-img');
+      var bubble = card.querySelector('.speech-bubble');
+      img.classList.remove('is-popping');
+      void img.offsetWidth;
+      img.classList.add('is-popping');
+      bubble.classList.remove('hidden', 'bubble-show');
+      void bubble.offsetWidth;
+      bubble.classList.add('bubble-show');
+      clearTimeout(card._hideTimer);
+      card._hideTimer = setTimeout(function() {
+        img.classList.remove('is-popping');
+        bubble.classList.add('hidden');
+      }, 2200);
+    }
+
+    function playAllReactions() {
+      var cards = document.querySelectorAll('.pingu-card');
+      cards.forEach(function(card, idx) {
+        setTimeout(function() {
+          triggerPingu(card);
+        }, idx * 120);
+      });
+    }
+  </script>
+
+
+</body></html>

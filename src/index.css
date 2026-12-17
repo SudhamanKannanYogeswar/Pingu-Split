@@ -57,42 +57,188 @@
 }
 
 @keyframes pingu-bob {
-  0%, 100% { transform: translateY(0px) rotate(0deg); }
-  50% { transform: translateY(-3px) rotate(2deg); }
+  0%, 100% { transform: scale(1.04); }
+  50% { transform: scale(1.075); }
 }
 
 @keyframes pingu-scan {
-  0%, 100% { transform: translateY(0px) rotate(-2deg); }
-  50% { transform: translateY(-3px) rotate(2deg); }
+  0%, 100% { transform: scale(1.04) translateY(0px); }
+  50% { transform: scale(1.07) translateY(-1px); }
 }
 
-@keyframes pingu-double-hop {
-  0%, 100% { transform: translateY(0px) rotate(0deg) scale(1, 1); }
-  10% { transform: translateY(2px) rotate(-4deg) scale(1.06, 0.92); }
-  22% { transform: translateY(-10px) rotate(-7deg) scale(0.97, 1.05); }
-  34% { transform: translateY(1px) rotate(-3deg) scale(1.05, 0.93); }
-  46% { transform: translateY(-13px) rotate(6deg) scale(0.98, 1.06); }
-  58% { transform: translateY(2px) rotate(2deg) scale(1.04, 0.94); }
-  68%, 100% { transform: translateY(0px) rotate(0deg) scale(1, 1); }
+@keyframes pingu-cheer {
+  0%, 100% { transform: scale(1.04); }
+  50% { transform: scale(1.09); }
+}
+
+@keyframes pingu-nudge {
+  0%, 100% { transform: scale(1.05) translateX(0px); }
+  35% { transform: scale(1.065) translateX(-1px); }
+  70% { transform: scale(1.065) translateX(1px); }
+}
+
+@keyframes pingu-party {
+  0%, 100% { transform: scale(1.04); }
+  50% { transform: scale(1.085); }
+}
+
+@keyframes pingu-sleepy {
+  0%, 100% { transform: scale(1.03); }
+  50% { transform: scale(1.055, 1.025); }
+}
+
+@keyframes pingu-shock {
+  0%, 100% { transform: scale(1.05); }
+  25% { transform: scale(1.08); }
+  50% { transform: scale(1.05); }
+  75% { transform: scale(1.075); }
+}
+
+@keyframes pingu-heart {
+  0%, 100% { transform: scale(1.04); }
+  50% { transform: scale(1.085); }
+}
+
+@keyframes pingu-tap-pop {
+  0% { transform: scale(1.04); }
+  40% { transform: scale(1.13); }
+  75% { transform: scale(1.02); }
+  100% { transform: scale(1.04); }
+}
+
+@keyframes pingu-bubble-in {
+  0% { opacity: 0; transform: translateY(4px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0px) scale(1); }
+}
+
+@keyframes pingu-float-zoom {
+  0%, 100% { transform: scale(1.03); }
+  50% { transform: scale(1.07); }
+}
+
+@keyframes ring-pulse {
+  0%, 100% { transform: scale(0.96); opacity: 0.45; }
+  50% { transform: scale(1.05); opacity: 0.85; }
+}
+
+@keyframes progress-loop {
+  0% { transform: scaleX(0.08); }
+  50% { transform: scaleX(0.68); }
+  90%, 100% { transform: scaleX(1); }
+}
+
+@keyframes laser-sweep {
+  0%, 100% { transform: translateY(8px); }
+  50% { transform: translateY(156px); }
+}
+
+@keyframes radar-ping {
+  0% { transform: scale(0.8); opacity: 0.75; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes pingu-sway {
+  0%, 100% { transform: scale(1.03); }
+  50% { transform: scale(1.065); }
 }
 
 .animate-pingu-bob {
-  animation: pingu-bob 3s ease-in-out infinite;
+  animation: pingu-bob 3.2s ease-in-out infinite;
+  transform-origin: center center;
 }
 
 .animate-pingu-scan {
-  animation: pingu-scan 2.6s ease-in-out infinite;
+  animation: pingu-scan 2.8s ease-in-out infinite;
+  transform-origin: center center;
 }
 
 .animate-pingu-cheer {
-  animation: pingu-double-hop 2.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
-  transform-origin: bottom center;
+  animation: pingu-cheer 2.6s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.animate-pingu-nudge {
+  animation: pingu-nudge 3.2s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.animate-pingu-party {
+  animation: pingu-party 2.4s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.animate-pingu-sleepy {
+  animation: pingu-sleepy 3.8s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.animate-pingu-shock {
+  animation: pingu-shock 2.8s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.animate-pingu-heart {
+  animation: pingu-heart 2.4s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.animate-pingu-pop {
+  animation: pingu-tap-pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  transform-origin: center center;
+}
+
+.animate-pingu-bubble {
+  animation: pingu-bubble-in 240ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-pingu-float {
+  animation: pingu-float-zoom 2.8s ease-in-out infinite;
+  transform-origin: center center;
+}
+
+.animate-ring-pulse {
+  animation: ring-pulse 2.2s ease-in-out infinite;
+}
+
+.animate-progress-loop {
+  animation: progress-loop 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-origin: left center;
+}
+
+.animate-pingu-laser {
+  animation: laser-sweep 2.2s ease-in-out infinite;
+}
+
+.animate-pingu-radar {
+  animation: radar-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.animate-pingu-radar-delay {
+  animation: radar-ping 2.2s cubic-bezier(0, 0, 0.2, 1) 1.1s infinite;
+}
+
+.animate-pingu-sway {
+  animation: pingu-sway 3s ease-in-out infinite;
+  transform-origin: center center;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pingu-bob,
   .animate-pingu-scan,
-  .animate-pingu-cheer {
+  .animate-pingu-cheer,
+  .animate-pingu-nudge,
+  .animate-pingu-party,
+  .animate-pingu-sleepy,
+  .animate-pingu-shock,
+  .animate-pingu-heart,
+  .animate-pingu-pop,
+  .animate-pingu-float,
+  .animate-ring-pulse,
+  .animate-progress-loop,
+  .animate-pingu-laser,
+  .animate-pingu-radar,
+  .animate-pingu-radar-delay,
+  .animate-pingu-sway {
     animation: none;
   }
 }
@@ -123,6 +269,31 @@ body,
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+[role="button"],
+a {
+  touch-action: manipulation;
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.bottom-nav-safe {
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .no-scrollbar {

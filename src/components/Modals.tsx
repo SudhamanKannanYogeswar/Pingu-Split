@@ -1,7 +1,17 @@
 import React, { useRef, useState } from 'react';
 import { ClayVariant, Friend, PinguSettings, PinguState } from '../types/pingu';
-import { computeGroupSettlement, formatINR } from '../utils/splitMath';
+import { triggerHaptic } from '../utils/mobileFeedback';
+import {
+  cleanFriendDisplayName,
+  computeGroupSettlement,
+  findDuplicateFriendByName,
+  formatINR,
+  getPaidTransferKey,
+  normalizeFriendName,
+  validateUpiId,
+} from '../utils/splitMath';
 import { Avatar } from './Avatar';
+import { PinguMascot } from './PinguMascot';
 
 interface NewTripModalProps {
   friends: Friend[];
@@ -39,34 +49,84 @@ export function NewTripModal({
   );
   const [newFriendName, setNewFriendName] = useState('');
   const [newFriendUpi, setNewFriendUpi] = useState('');
+  const [friendError, setFriendError] = useState('');
   const [error, setError] = useState('');
 
   const handleQuickAddFriend = () => {
-    if (!newFriendName.trim()) return;
-    const created = onAddFriend(newFriendName.trim(), newFriendUpi.trim());
+    const clean = cleanFriendDisplayName(newFriendName);
+    if (!clean) return;
+    const duplicate = findDuplicateFriendByName(friends, clean);
+    if (duplicate) {
+      const alreadySelected = selectedMembers.includes(duplicate.id);
+      setFriendError(
+        alreadySelected
+          ? `"${duplicate.name}" is already in this group. Add a last initial (e.g. "${clean} S.") to keep names distinct.`
+          : `"${duplicate.name}" is already saved above — tap their chip to include them, or add an initial (e.g. "${clean} S.").`
+      );
+      triggerHaptic('light');
+      return;
+    }
+    const upiCheck = validateUpiId(newFriendUpi, false);
+    if (!upiCheck.valid) {
+      setFriendError(upiCheck.error || 'Enter a valid UPI ID (e.g. name@okaxis).');
+      triggerHaptic('light');
+      return;
+    }
+    const created = onAddFriend(clean, upiCheck.cleaned);
     if (created) {
       setSelectedMembers((prev) =>
         prev.includes(created.id) ? prev : [...prev, created.id]
       );
+      triggerHaptic('success');
+      setFriendError('');
+      setNewFriendName('');
+      setNewFriendUpi('');
     }
-    setNewFriendName('');
-    setNewFriendUpi('');
   };
 
   const toggleMember = (id: string) => {
-    setSelectedMembers((prev) =>
-      prev.includes(id)
-        ? prev.length > 1
-          ? prev.filter((m) => m !== id)
-          : prev
-        : [...prev, id]
-    );
+    setFriendError('');
+    setSelectedMembers((prev) => {
+      if (prev.includes(id)) {
+        return prev.length > 1 ? prev.filter((m) => m !== id) : prev;
+      }
+      const target = friends.find((f) => f.id === id);
+      if (target) {
+        const dupSelected = prev.some((mId) => {
+          const existing = friends.find((f) => f.id === mId);
+          return existing && normalizeFriendName(existing.name) === normalizeFriendName(target.name);
+        });
+        if (dupSelected) {
+          setFriendError(`Another member named "${target.name}" is already in this group.`);
+          triggerHaptic('light');
+          return prev;
+        }
+      }
+      return [...prev, id];
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setError('Enter a trip or group name.');
+      return;
+    }
+    const cleanPendingFriend = cleanFriendDisplayName(newFriendName);
+    if (cleanPendingFriend) {
+      const duplicate = findDuplicateFriendByName(friends, cleanPendingFriend);
+      if (duplicate) {
+        setFriendError(
+          `"${duplicate.name}" already exists. Clear the friend box or add a last initial (e.g. "${cleanPendingFriend} S.").`
+        );
+        triggerHaptic('light');
+        return;
+      }
+    }
+    const upiCheck = validateUpiId(newFriendUpi, false);
+    if (!upiCheck.valid) {
+      setFriendError(upiCheck.error || 'Enter a valid UPI ID (e.g. name@okaxis).');
+      triggerHaptic('light');
       return;
     }
     const preset = GROUP_ICONS[selectedPreset];
@@ -76,9 +136,10 @@ export function NewTripModal({
       icon: preset.icon,
       clay: preset.clay,
       memberIds: selectedMembers,
-      newFriendName,
-      newFriendUpi,
+      newFriendName: cleanPendingFriend,
+      newFriendUpi: upiCheck.cleaned,
     });
+    triggerHaptic('success');
     onClose();
   };
 
@@ -89,16 +150,26 @@ export function NewTripModal({
       aria-modal="true"
       aria-labelledby="new-trip-title"
     >
-      <div className="w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-6 shadow-xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <h2 id="new-trip-title" className="font-headline text-xl font-bold text-on-surface">
-            New Trip / Group
-          </h2>
+      <div className="w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <PinguMascot
+              mood="goa"
+              sizeClass="w-11 h-11"
+              roundedClass="rounded-2xl"
+              className="bg-frost-blue border border-outline"
+              bubblePlacement="bottom-start"
+              fallbackIcon="beach_access"
+            />
+            <h2 id="new-trip-title" className="font-headline text-xl font-bold text-on-surface truncate">
+              New Trip / Group
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="w-9 h-9 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
+            className="touch-target w-11 h-11 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
           >
             <span className="material-symbols-outlined text-xl">close</span>
           </button>
@@ -192,7 +263,10 @@ export function NewTripModal({
               <input
                 type="text"
                 value={newFriendName}
-                onChange={(e) => setNewFriendName(e.target.value)}
+                onChange={(e) => {
+                  setNewFriendName(e.target.value);
+                  setFriendError('');
+                }}
                 placeholder="Friend name"
                 className="flex-1 min-w-0 rounded-lg border border-outline bg-surface-card px-2.5 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
               />
@@ -211,6 +285,11 @@ export function NewTripModal({
                 + Add
               </button>
             </div>
+            {friendError && (
+              <p className="text-[11px] font-medium text-error leading-snug">
+                {friendError}
+              </p>
+            )}
           </div>
 
           <button
@@ -275,6 +354,7 @@ export function AutoSettleModal({
       firstPendingTransfer.toId,
       firstPendingTransfer.amount
     );
+    triggerHaptic('success');
     setMatchedMessage(
       `Matched UPI alert: ${sender?.name || 'Sender'} paid ${formatINR(
         firstPendingTransfer.amount,
@@ -297,6 +377,7 @@ export function AutoSettleModal({
         firstPendingTransfer.toId,
         firstPendingTransfer.amount
       );
+      triggerHaptic('success');
       setMatchedMessage(
         `Verified local screenshot (${file.name}): ${sender?.name || 'Sender'} • ${formatINR(
           firstPendingTransfer.amount,
@@ -317,21 +398,35 @@ export function AutoSettleModal({
       aria-modal="true"
       aria-labelledby="auto-settle-title"
     >
-      <div className="w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-6 shadow-xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 id="auto-settle-title" className="font-headline text-xl font-bold text-on-surface">
-              Magic Auto-Settle
-            </h2>
-            <p className="font-body text-xs text-on-surface-muted">
-              On-device UPI notification &amp; payment screenshot matching
-            </p>
+      <div className="w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <PinguMascot
+              mood={pendingGroups.length === 0 ? 'party' : 'instantUpi'}
+              sizeClass="w-12 h-12"
+              roundedClass="rounded-2xl"
+              className={
+                pendingGroups.length === 0
+                  ? 'bg-white border border-outline'
+                  : 'bg-[#0C0F0A] border border-outline/20'
+              }
+              bubblePlacement="bottom-start"
+              fallbackIcon="verified_user"
+            />
+            <div className="min-w-0">
+              <h2 id="auto-settle-title" className="font-headline text-xl font-bold text-on-surface truncate">
+                Magic Auto-Settle
+              </h2>
+              <p className="font-body text-xs text-on-surface-muted truncate">
+                On-device UPI alert &amp; screenshot matching
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="w-9 h-9 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
+            className="touch-target w-11 h-11 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
           >
             <span className="material-symbols-outlined text-xl">close</span>
           </button>
@@ -411,9 +506,14 @@ export function AutoSettleModal({
 
         {pendingGroups.length === 0 ? (
           <div className="p-5 rounded-2xl bg-surface-container text-center flex flex-col items-center gap-2">
-            <span className="material-symbols-outlined text-3xl text-success">
-              verified_user
-            </span>
+            <PinguMascot
+              mood="chillVibes"
+              sizeClass="w-16 h-16"
+              roundedClass="rounded-2xl"
+              className="bg-[#0C0F0A] border border-outline/20"
+              bubblePlacement="top"
+              fallbackIcon="verified_user"
+            />
             <p className="font-title text-base font-bold text-on-surface">
               Every group is settled!
             </p>
@@ -454,13 +554,22 @@ export function AutoSettleModal({
 
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const stamp = Date.now();
                       onMarkAllPaid(
                         group.id,
-                        unpaid.map((u) => u.id),
+                        unpaid.map((u, idx) =>
+                          getPaidTransferKey(
+                            group.id,
+                            u.fromId,
+                            u.toId,
+                            u.amount,
+                            `${stamp}-${idx}`
+                          )
+                        ),
                         settlement.pendingAmount
-                      )
-                    }
+                      );
+                    }}
                     className="w-full py-2.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
                   >
                     Mark All {unpaid.length} Transfers Paid
@@ -489,7 +598,7 @@ export function TuneModal({ settings, onUpdateSettings, onClose }: TuneModalProp
       aria-modal="true"
       aria-labelledby="tune-title"
     >
-      <div className="w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-6 shadow-xl flex flex-col gap-4">
+      <div className="w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 id="tune-title" className="font-headline text-xl font-bold text-on-surface">
             Auto-Match Settings
@@ -498,7 +607,7 @@ export function TuneModal({ settings, onUpdateSettings, onClose }: TuneModalProp
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="w-9 h-9 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
+            className="touch-target w-11 h-11 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
           >
             <span className="material-symbols-outlined text-xl">close</span>
           </button>
