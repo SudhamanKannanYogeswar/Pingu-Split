@@ -1,0 +1,1025 @@
+<!-- Add Split — Quick Manual -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PinguSplit — Quick Manual Split</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes pingu-bob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-3px) rotate(2deg); }
+    }
+    .animate-pingu-bob { animation: pingu-bob 2.8s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-pingu-bob { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative pb-28" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Simple Task Header -->
+    <header class="px-page-margin pt-gutter-md pb-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Go back" class="w-10 h-10 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Quick Manual Split</h1>
+
+      <div class="w-10 h-10 rounded-full bg-surface-container border border-outline overflow-hidden shrink-0">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrDnf9qj8HPD6b-Nkp-66p3af5HQnnh55KQkRYY3N9NU8dsDkL_gFMhokLuqD4Hx0c-aTvUOZJ1YfTjDFKs2y-cuRb4upx73rRTeFISJwX7ElgQm-Np5SFptDEb2sK3w4DfeC8sEvwSFihSSc1FEdnriVNe5hafdeU0WIsAxBc6Ns1bklG-PSR35hIdeeenPqEmljNOVz5YToJ8aVGMrviXADvdtF9AnjCQkMsF3oiCxcKfjoIUG_bZ80eME" alt="Pingu with chai" class="w-full h-full object-cover animate-pingu-bob">
+      </div>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-gutter-md mt-gutter-xs">
+
+      <!-- Top Toggle Pill: Manual Entry vs Scan Receipt (OCR) -->
+      <div role="tablist" aria-label="Entry mode" class="grid grid-cols-2 p-1 rounded-full bg-surface-container border border-outline">
+        <button type="button" role="tab" aria-selected="true" class="py-2 px-3 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm text-center">
+          <span data-design-text-token="label-sm">Manual Entry</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="py-2 px-3 rounded-full text-on-surface-muted font-label text-label-sm text-center">
+          <span data-design-text-token="label-sm">Scan Receipt (OCR)</span>
+        </button>
+      </div>
+
+      <!-- Step 1: Big Friendly Amount Input -->
+      <section aria-label="Bill amount" class="bg-charcoal text-on-charcoal rounded-xl p-gutter-lg shadow-md flex flex-col items-center text-center gap-gutter-sm">
+        <div class="w-full flex items-center justify-between">
+          <span class="px-2.5 py-1 rounded-full bg-surface-card/10 text-electric-lime font-label text-label-sm" data-design-text-token="label-sm">Group: Goa</span>
+          <span class="font-body text-body-sm text-outline tabular-nums" data-design-text-token="body-sm">17 Dec 2026</span>
+        </div>
+        <div class="flex items-baseline justify-center gap-1">
+          <span class="font-display text-display-lg-mobile text-electric-lime" data-design-text-token="display-lg-mobile">₹</span>
+          <input id="amount-input" type="number" value="1200" min="1" aria-label="Bill amount in Rupees" class="w-36 bg-transparent border-0 text-center font-display text-display-lg text-on-charcoal tabular-nums focus:ring-0 p-0">
+        </div>
+
+        <!-- Quick-add preset chips -->
+        <div class="flex items-center justify-center gap-gutter-xs">
+          <button type="button" data-add="100" class="preset-btn px-3 py-1 rounded-full bg-surface-card/10 text-on-charcoal font-label text-label-sm tabular-nums transition-transform duration-tap-press active:scale-95">+₹100</button>
+          <button type="button" data-add="250" class="preset-btn px-3 py-1 rounded-full bg-surface-card/10 text-on-charcoal font-label text-label-sm tabular-nums transition-transform duration-tap-press active:scale-95">+₹250</button>
+          <button type="button" data-add="500" class="preset-btn px-3 py-1 rounded-full bg-surface-card/10 text-on-charcoal font-label text-label-sm tabular-nums transition-transform duration-tap-press active:scale-95">+₹500</button>
+        </div>
+      </section>
+
+      <!-- Step 2: Merchant / Bill Name + Quick Chips -->
+      <section aria-label="Expense description" class="bg-surface-card rounded-xl p-gutter-md border border-outline shadow-sm flex flex-col gap-gutter-sm">
+        <label for="title-input" class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Merchant or bill name</label>
+        <input id="title-input" type="text" value="Chai &amp; Samosas" placeholder="e.g. Zomato, Swiggy, Uber" class="w-full rounded-lg bg-surface-container border border-outline px-3.5 py-2.5 font-body text-body-md text-on-surface focus:border-charcoal focus:ring-0">
+        <div class="flex items-center gap-gutter-xs overflow-x-auto pb-0.5">
+          <button type="button" data-cat="Zomato Order" class="cat-chip px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm shrink-0">+ Zomato</button>
+          <button type="button" data-cat="Swiggy Instamart" class="cat-chip px-3 py-1 rounded-full bg-surface-container text-on-surface-muted font-label text-label-sm shrink-0">+ Swiggy</button>
+          <button type="button" data-cat="Chai &amp; Snacks" class="cat-chip px-3 py-1 rounded-full bg-surface-container text-on-surface-muted font-label text-label-sm shrink-0">+ Chai</button>
+          <button type="button" data-cat="Uber Ride" class="cat-chip px-3 py-1 rounded-full bg-surface-container text-on-surface-muted font-label text-label-sm shrink-0">+ Uber</button>
+        </div>
+      </section>
+
+      <!-- Step 3: Who Paid? -->
+      <section aria-label="Who paid" class="bg-surface-card rounded-xl p-gutter-md border border-outline shadow-sm flex flex-col gap-gutter-sm">
+        <h2 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Who paid?</h2>
+        <div class="grid grid-cols-4 gap-gutter-xs">
+          <button type="button" class="payer-btn flex flex-col items-center gap-1 p-2 rounded-lg bg-charcoal text-electric-lime transition-transform duration-tap-press active:scale-95">
+            <span class="w-9 h-9 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm flex items-center justify-center">You</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">You</span>
+          </button>
+          <button type="button" class="payer-btn flex flex-col items-center gap-1 p-2 rounded-lg bg-surface-container text-on-surface transition-transform duration-tap-press active:scale-95">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBzWuQEsaMDyHaiXLOsQqcHcUEvdwNx4T-64kIIkf-DapSiKyiYN7irdICYjF_VBuiHMqCmICOWA4DFXP_4C_SWQu6xekdBRpSngu_6v8270IzZRZDWxhj9Rln2up8K9F1hxOnMHlf6RT2ahK1-8hz1K4eIIVIMxtT4qtrtzAFaBDyzvizjqErY8OwWafZbYMxchdwC1LrtSvkC66BxKbYb4_2LRtOwuNZaSJfuDe64As17Ljfa" alt="Rahul" class="w-9 h-9 rounded-full object-cover">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Rahul</span>
+          </button>
+          <button type="button" class="payer-btn flex flex-col items-center gap-1 p-2 rounded-lg bg-surface-container text-on-surface transition-transform duration-tap-press active:scale-95">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAjaSUr8J37ZlpXRufp81Te6dyaSBVFnMFf30iKamX7V0ti2PESOkN8-bpOYlzXLJRlVv1TCF1yC5pOBBmRxMe7VdUhDMIxq-tveEI6a-baS4jG1-IgdOQznCUOkmM5UVXKsYijgONvxWw7moaopdbklBNxdnFwJoVgWYp1c8bVDfeaczf4kHFai8KNHPkblBqiEm_Dd_G4eVEBUVQFeuWKaYxnOsGJuUzXo07MnNvRs0ixRen57A" alt="Priya" class="w-9 h-9 rounded-full object-cover">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Priya</span>
+          </button>
+          <button type="button" class="payer-btn flex flex-col items-center gap-1 p-2 rounded-lg bg-surface-container text-on-surface transition-transform duration-tap-press active:scale-95">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDhg0TzlCfbgQmHcAbrUKavR4QtF-BsVD8WqX_ZWRJZSmWIFpZLjqDydsgMwzN7AkMf2KfztR4HvK0Yx14br8HCoxRAXdXHeFrpDfn89EFSAGln42ASuAt2ef-LUsOYi8QKQk4-g9huS-bjCV_INVaR6qlhjF3ZnOTQSvnWc45OJBsbFJb-6QPrgobe6c3vDpwXTSwTiQQHSa_VWPkXkTHjQuB0sCCBWhYAjKSI2mCU4tR2vGzrH-fl" alt="Ananya" class="w-9 h-9 rounded-full object-cover">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Ananya</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Step 4: Split Method (Equal | Amount ₹ | Percent % | Item) -->
+      <section aria-label="Split method" class="bg-surface-card rounded-xl p-gutter-md border border-outline shadow-sm flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Split by</h2>
+          <span id="per-person-badge" class="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm tabular-nums" data-design-text-token="label-sm">₹300 / person</span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1 bg-surface-container p-1 rounded-full" role="tablist" aria-label="Split calculation method">
+          <button type="button" data-split="equal" class="split-method-tab py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-label-sm text-center">Equal</button>
+          <button type="button" data-split="amount" class="split-method-tab py-1.5 rounded-full text-on-surface-muted font-label text-label-sm text-center">Amount ₹</button>
+          <button type="button" data-split="percent" class="split-method-tab py-1.5 rounded-full text-on-surface-muted font-label text-label-sm text-center">Percent %</button>
+          <button type="button" data-split="item" class="split-method-tab py-1.5 rounded-full text-on-surface-muted font-label text-label-sm text-center">Item</button>
+        </div>
+
+        <!-- Panel: Equal -->
+        <div id="split-panel-equal" class="flex flex-wrap gap-gutter-xs pt-1">
+          <button type="button" data-selected="true" class="split-friend-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-label-sm">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span><span>You</span>
+          </button>
+          <button type="button" data-selected="true" class="split-friend-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-label-sm">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span><span>Rahul</span>
+          </button>
+          <button type="button" data-selected="true" class="split-friend-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-label-sm">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span><span>Priya</span>
+          </button>
+          <button type="button" data-selected="true" class="split-friend-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-label-sm">
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span><span>Ananya</span>
+          </button>
+        </div>
+
+        <!-- Panel: Exact Amount ₹ -->
+        <div id="split-panel-amount" hidden class="flex flex-col gap-2 pt-1">
+          <div class="flex items-center justify-between bg-surface-container rounded-lg px-3 py-2">
+            <span class="font-label text-label-sm text-on-surface">You</span>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums">₹400</span>
+          </div>
+          <div class="flex items-center justify-between bg-surface-container rounded-lg px-3 py-2">
+            <span class="font-label text-label-sm text-on-surface">Rahul</span>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums">₹350</span>
+          </div>
+          <div class="flex items-center justify-between bg-surface-container rounded-lg px-3 py-2">
+            <span class="font-label text-label-sm text-on-surface">Priya</span>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums">₹250</span>
+          </div>
+          <div class="flex items-center justify-between bg-surface-container rounded-lg px-3 py-2">
+            <span class="font-label text-label-sm text-on-surface">Ananya</span>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums">₹200</span>
+          </div>
+        </div>
+
+        <!-- Panel: Percent % -->
+        <div id="split-panel-percent" hidden class="flex flex-col gap-2 pt-1">
+          <div class="flex items-center justify-between bg-surface-container rounded-lg px-3 py-2">
+            <span class="font-label text-label-sm text-on-surface">You</span>
+            <span class="font-mono text-mono-sm text-success tabular-nums">40% (₹480)</span>
+          </div>
+          <div class="flex items-center justify-between bg-surface-container rounded-lg px-3 py-2">
+            <span class="font-label text-label-sm text-on-surface">Rahul</span>
+            <span class="font-mono text-mono-sm text-success tabular-nums">25% (₹300)</span>
+          </div>
+          <div class="flex items-center justify-between bg-surface-container rounded-lg px-3 py-2">
+            <span class="font-label text-label-sm text-on-surface">Priya</span>
+            <span class="font-mono text-mono-sm text-success tabular-nums">20% (₹240)</span>
+          </div>
+          <div class="flex items-center justify-between bg-surface-container rounded-lg px-3 py-2">
+            <span class="font-label text-label-sm text-on-surface">Ananya</span>
+            <span class="font-mono text-mono-sm text-success tabular-nums">15% (₹180)</span>
+          </div>
+        </div>
+
+        <!-- Panel: Item -->
+        <div id="split-panel-item" hidden class="flex flex-col gap-2 pt-1">
+          <div class="bg-surface-container rounded-lg p-2.5 flex items-center justify-between">
+            <div>
+              <p class="font-label text-label-sm text-on-surface">Masala Chai x4</p>
+              <p class="font-body text-body-sm text-on-surface-muted">All 4 friends</p>
+            </div>
+            <span class="font-title text-title-md text-on-surface tabular-nums">₹480</span>
+          </div>
+          <div class="bg-surface-container rounded-lg p-2.5 flex items-center justify-between">
+            <div>
+              <p class="font-label text-label-sm text-on-surface">Samosa &amp; Chutney</p>
+              <p class="font-body text-body-sm text-on-surface-muted">You, Rahul</p>
+            </div>
+            <span class="font-title text-title-md text-on-surface tabular-nums">₹720</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30">
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-2 px-gutter-lg py-4 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-lg shadow-lg transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">check</span>
+        <span id="save-cta-text" data-design-text-token="label-lg">Generate Settlement Card</span>
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const amountInput = document.getElementById('amount-input');
+      const perPersonBadge = document.getElementById('per-person-badge');
+      const titleInput = document.getElementById('title-input');
+
+      function recalc() {
+        const total = Math.max(0, Number(amountInput.value) || 0);
+        const selected = document.querySelectorAll('.split-friend-chip[data-selected="true"]').length || 1;
+        const each = Math.round(total / selected);
+        perPersonBadge.textContent = '₹' + each + ' / person';
+      }
+
+      amountInput.addEventListener('input', recalc);
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const add = Number(btn.getAttribute('data-add')) || 0;
+          amountInput.value = (Number(amountInput.value) || 0) + add;
+          recalc();
+        });
+      });
+
+      document.querySelectorAll('.cat-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('.cat-chip').forEach((c) => {
+            c.classList.remove('bg-electric-lime', 'text-on-electric-lime');
+            c.classList.add('bg-surface-container', 'text-on-surface-muted');
+          });
+          chip.classList.add('bg-electric-lime', 'text-on-electric-lime');
+          chip.classList.remove('bg-surface-container', 'text-on-surface-muted');
+          titleInput.value = chip.getAttribute('data-cat');
+        });
+      });
+
+      document.querySelectorAll('.payer-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.payer-btn').forEach((b) => {
+            b.classList.remove('bg-charcoal', 'text-electric-lime');
+            b.classList.add('bg-surface-container', 'text-on-surface');
+          });
+          btn.classList.add('bg-charcoal', 'text-electric-lime');
+          btn.classList.remove('bg-surface-container', 'text-on-surface');
+        });
+      });
+
+      document.querySelectorAll('.split-friend-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const isSelected = chip.getAttribute('data-selected') === 'true';
+          chip.setAttribute('data-selected', isSelected ? 'false' : 'true');
+          if (isSelected) {
+            chip.classList.remove('bg-charcoal', 'text-electric-lime');
+            chip.classList.add('bg-surface-container', 'text-on-surface-muted');
+          } else {
+            chip.classList.add('bg-charcoal', 'text-electric-lime');
+            chip.classList.remove('bg-surface-container', 'text-on-surface-muted');
+          }
+          recalc();
+        });
+      });
+
+      const splitTabs = document.querySelectorAll('.split-method-tab');
+      const panels = {
+        equal: document.getElementById('split-panel-equal'),
+        amount: document.getElementById('split-panel-amount'),
+        percent: document.getElementById('split-panel-percent'),
+        item: document.getElementById('split-panel-item')
+      };
+      splitTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const key = tab.getAttribute('data-split');
+          splitTabs.forEach((t) => {
+            t.classList.remove('bg-charcoal', 'text-electric-lime');
+            t.classList.add('text-on-surface-muted');
+          });
+          tab.classList.add('bg-charcoal', 'text-electric-lime');
+          tab.classList.remove('text-on-surface-muted');
+          Object.keys(panels).forEach((k) => {
+            panels[k].hidden = k !== key;
+          });
+          if (key === 'amount') perPersonBadge.textContent = 'Exact ₹1,200';
+          else if (key === 'percent') perPersonBadge.textContent = '100% matched';
+          else if (key === 'item') perPersonBadge.textContent = '2 items';
+          else recalc();
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
+
+<!-- Add Split — Scan Receipt OCR -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PinguSplit — Scan Receipt OCR</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes pingu-bob {
+      0%, 100% { transform: translateY(0px) rotate(-1deg); }
+      50% { transform: translateY(-3px) rotate(2deg); }
+    }
+    .animate-pingu-bob { animation: pingu-bob 2.8s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-pingu-bob { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative pb-28" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="px-page-margin pt-gutter-md pb-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Go back" class="w-10 h-10 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Scan Receipt (OCR)</h1>
+
+      <button type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface-card border border-outline text-on-surface font-label text-label-sm shrink-0 transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-sm" aria-hidden="true">photo_camera</span>
+        <span data-design-text-token="label-sm">Retake</span>
+      </button>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-gutter-md mt-gutter-xs">
+
+      <!-- Top Toggle Pill: Manual Entry vs Scan Receipt (OCR) -->
+      <div role="tablist" aria-label="Entry mode" class="grid grid-cols-2 p-1 rounded-full bg-surface-container border border-outline">
+        <button type="button" role="tab" aria-selected="false" class="py-2 px-3 rounded-full text-on-surface-muted font-label text-label-sm text-center">
+          <span data-design-text-token="label-sm">Manual Entry</span>
+        </button>
+        <button type="button" role="tab" aria-selected="true" class="py-2 px-3 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm text-center">
+          <span data-design-text-token="label-sm">Scan Receipt (OCR)</span>
+        </button>
+      </div>
+
+      <!-- Scanned Receipt Confirmation Banner + On-Device Capture Actions -->
+      <section aria-label="Scanned receipt summary" class="bg-charcoal text-on-charcoal rounded-xl p-gutter-md shadow-md flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <div class="w-14 h-14 rounded-lg overflow-hidden border border-electric-lime/40 shrink-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAH12wmdcf4lxjtsu7agdtYIivxfNL2hSlFCDWN_0-2rKfIHRCFUAHg28EusQarcHw5jaay5y0vj5O3D7aqVwR71QR6ZSuvFQPBj_HL4KL8VheX2gGrfWnulN2jkMG1hwPFRyarU0QF1zuD4LO5TKkpwB4-Kz9QjnBQcz_Stm4CCkd4zSYBTU3b8aI8Mp1_UAafLTbL85kXnxd2ulvgwa6BeujgVPhOmJcvbT3Cb4aSODn_bIkwAMwbXztVXlg" alt="Pingu scanned receipt" class="w-full h-full object-cover animate-pingu-bob">
+            </div>
+            <div class="min-w-0">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-sm" aria-hidden="true">auto_awesome</span>
+                OCR 98% Match
+              </span>
+              <h2 class="font-title text-title-md text-on-charcoal mt-1" data-design-text-token="title-md">Swiggy Instamart</h2>
+              <p class="font-body text-body-sm text-outline tabular-nums" data-design-text-token="body-sm">Total ₹1,140 • 3 items found</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Camera / Gallery / Paste Text Pills -->
+        <div class="grid grid-cols-3 gap-gutter-xs pt-1">
+          <button type="button" class="py-2 px-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm flex items-center justify-center gap-1">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">photo_camera</span>
+            <span>Camera</span>
+          </button>
+          <button type="button" class="py-2 px-2 rounded-full bg-surface-card/10 text-on-charcoal font-label text-label-sm flex items-center justify-center gap-1">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">image</span>
+            <span>Gallery</span>
+          </button>
+          <button type="button" class="py-2 px-2 rounded-full bg-surface-card/10 text-on-charcoal font-label text-label-sm flex items-center justify-center gap-1">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">content_paste</span>
+            <span>Paste Text</span>
+          </button>
+        </div>
+        <p class="font-body text-body-sm text-outline text-center" data-design-text-token="body-sm">100% on-device OCR • Photos never leave your phone</p>
+      </section>
+
+      <!-- 4 Split Method Tabs (Equal | Amount ₹ | Percent % | Item) -->
+      <div class="grid grid-cols-4 gap-1 bg-surface-container p-1 rounded-full border border-outline" role="tablist" aria-label="Split method">
+        <button type="button" data-ocr-split="equal" class="ocr-split-tab py-1.5 rounded-full text-on-surface-muted font-label text-label-sm text-center">Equal</button>
+        <button type="button" data-ocr-split="amount" class="ocr-split-tab py-1.5 rounded-full text-on-surface-muted font-label text-label-sm text-center">Amount ₹</button>
+        <button type="button" data-ocr-split="percent" class="ocr-split-tab py-1.5 rounded-full text-on-surface-muted font-label text-label-sm text-center">Percent %</button>
+        <button type="button" data-ocr-split="item" class="ocr-split-tab py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-label-sm text-center">Item</button>
+      </div>
+
+      <!-- One-Tap Shortcut: Split All Equally vs Assign by Item -->
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Tap friends on each item</h2>
+        <button id="split-all-btn" type="button" class="px-3 py-1.5 rounded-full bg-surface-container text-on-surface-container font-label text-label-sm shrink-0 transition-transform duration-tap-press active:scale-95">
+          <span data-design-text-token="label-sm">Split All Equally</span>
+        </button>
+      </div>
+
+      <!-- Simplified Item Rows with Clear Name Pill Toggles -->
+      <section aria-label="Scanned items" class="flex flex-col gap-gutter-sm">
+
+        <!-- Item 1 -->
+        <article class="bg-surface-card rounded-xl p-gutter-md border border-outline shadow-sm flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div>
+              <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Cold Brew &amp; Oat Milk</h3>
+              <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">Qty 2</p>
+            </div>
+            <span class="font-headline text-headline-md text-on-surface-card tabular-nums" data-design-text-token="headline-md">₹480</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">You</button>
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">Rahul</button>
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-surface-container text-on-surface-muted font-label text-label-sm">Priya</button>
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-surface-container text-on-surface-muted font-label text-label-sm">Ananya</button>
+          </div>
+        </article>
+
+        <!-- Item 2 -->
+        <article class="bg-surface-card rounded-xl p-gutter-md border border-outline shadow-sm flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div>
+              <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Lays &amp; Nacho Dip</h3>
+              <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">Qty 3 • Party pack</p>
+            </div>
+            <span class="font-headline text-headline-md text-on-surface-card tabular-nums" data-design-text-token="headline-md">₹360</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">You</button>
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">Rahul</button>
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">Priya</button>
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">Ananya</button>
+          </div>
+        </article>
+
+        <!-- Item 3 -->
+        <article class="bg-surface-card rounded-xl p-gutter-md border border-outline shadow-sm flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div>
+              <h3 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Ben &amp; Jerry&#39;s Tub</h3>
+              <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">Qty 1 • + ₹60 delivery auto-split</p>
+            </div>
+            <span class="font-headline text-headline-md text-on-surface-card tabular-nums" data-design-text-token="headline-md">₹300</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-surface-container text-on-surface-muted font-label text-label-sm">You</button>
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-surface-container text-on-surface-muted font-label text-label-sm">Rahul</button>
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">Priya</button>
+            <button type="button" class="item-person-btn px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">Ananya</button>
+          </div>
+        </article>
+
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30">
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-2 px-gutter-lg py-4 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-lg shadow-lg transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">bolt</span>
+        <span data-design-text-token="label-lg">Generate Settlement Card</span>
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const personBtns = document.querySelectorAll('.item-person-btn');
+      personBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const active = btn.classList.contains('bg-electric-lime');
+          if (active) {
+            btn.classList.remove('bg-electric-lime', 'text-on-electric-lime');
+            btn.classList.add('bg-surface-container', 'text-on-surface-muted');
+          } else {
+            btn.classList.add('bg-electric-lime', 'text-on-electric-lime');
+            btn.classList.remove('bg-surface-container', 'text-on-surface-muted');
+          }
+        });
+      });
+
+      const splitAllBtn = document.getElementById('split-all-btn');
+      if (splitAllBtn) {
+        splitAllBtn.addEventListener('click', () => {
+          personBtns.forEach((btn) => {
+            btn.classList.add('bg-electric-lime', 'text-on-electric-lime');
+            btn.classList.remove('bg-surface-container', 'text-on-surface-muted');
+          });
+        });
+      }
+
+      const ocrTabs = document.querySelectorAll('.ocr-split-tab');
+      ocrTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          ocrTabs.forEach((t) => {
+            t.classList.remove('bg-charcoal', 'text-electric-lime');
+            t.classList.add('text-on-surface-muted');
+          });
+          tab.classList.add('bg-charcoal', 'text-electric-lime');
+          tab.classList.remove('text-on-surface-muted');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
+
+<!-- Create & Edit Group -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PinguSplit — Create &amp; Edit Group</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#A3E635',
+        'on-primary': '#111413',
+        'electric-lime': '#A3E635',
+        'on-electric-lime': '#111413',
+        'lime-deep': '#84CC16',
+        'charcoal': '#111413',
+        'on-charcoal': '#FFFFFF',
+        'surface': '#F8F9FA',
+        'on-surface': '#111413',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#111413',
+        'on-surface-muted': '#5B6052',
+        'surface-container': '#EEF3E0',
+        'on-surface-container': '#181D12',
+        'frost-blue': '#E0F2FE',
+        'on-frost-blue': '#0C4A6E',
+        'frost-lilac': '#F3E8FF',
+        'on-frost-lilac': '#4C1D95',
+        'warning-soft': '#FFF7ED',
+        'on-warning-soft': '#C2410C',
+        'outline': '#DDE6CB',
+        'success': '#416900',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'tap-press': '120ms',
+        'mascot-bounce': '420ms',
+        'sheet-enter': '280ms',
+      },
+      transitionDelay: {
+        'tap-press': '0ms',
+        'mascot-bounce': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tap-press': 'cubic-bezier(0.2, 0, 0, 1)',
+        'mascot-bounce': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes pingu-bob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-3px) rotate(2deg); }
+    }
+    .animate-pingu-bob { animation: pingu-bob 3s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-pingu-bob { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col relative pb-28" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="px-page-margin pt-gutter-md pb-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Close" class="w-10 h-10 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
+      </button>
+
+      <h1 id="page-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Create Group</h1>
+
+      <div class="w-10 h-10 rounded-full bg-surface-container border border-outline overflow-hidden shrink-0">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrDzNSN8yx4LN-r1oSLr7muTRtfWkojeW-lLo4zjzZI6eAjCs8YB3MKA6hW7cOalLKCoiQsTi9xEiGCwe7Q8qijfmZ0BS0jNR9K0ey164jADycQgCmHNRBqV3EY1zBwjCJxjGf7o_Oz93A1HSO06URJhySs4tfyAJqHvIVy5DLwNRYTLB0_xXQLBrCmiKXFw3VHNpS9ZC_6o6BOfqP7re_x1uy3PFZl1ZZBuvKSblBlM1Zd_Ygg3VFwq7ik" alt="Pingu waving" class="w-full h-full object-cover animate-pingu-bob">
+      </div>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-gutter-md mt-gutter-xs">
+
+      <!-- Mode Switcher: Create New vs Edit Existing -->
+      <div class="bg-surface-container rounded-full p-1 grid grid-cols-2 gap-1" role="tablist" aria-label="Group form mode">
+        <button type="button" data-mode="create" class="group-mode-tab py-2 px-3 rounded-full bg-charcoal text-on-charcoal font-label text-label-sm text-center">Create New</button>
+        <button type="button" data-mode="edit" class="group-mode-tab py-2 px-3 rounded-full text-on-surface-muted font-label text-label-sm text-center">Edit &#34;Goa&#34;</button>
+      </div>
+
+      <!-- Group Name & Vibe Picker -->
+      <section aria-label="Group details" class="bg-surface-card rounded-xl p-gutter-md border border-outline shadow-sm flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="group-name-input" class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Group Name</label>
+          <input id="group-name-input" type="text" value="Manali Winter Trip" placeholder="e.g. Goa Trip, Flatmates" class="w-full rounded-lg bg-surface-container border border-outline px-3.5 py-2.5 font-body text-body-md text-on-surface focus:border-charcoal focus:ring-0">
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Pick a group vibe</span>
+          <div class="grid grid-cols-4 gap-gutter-xs">
+            <button type="button" class="vibe-btn py-2 px-2 rounded-lg bg-electric-lime text-on-electric-lime font-label text-label-sm flex flex-col items-center gap-1">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">flight_takeoff</span>
+              <span>Trip</span>
+            </button>
+            <button type="button" class="vibe-btn py-2 px-2 rounded-lg bg-surface-container text-on-surface-muted font-label text-label-sm flex flex-col items-center gap-1">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">lunch_dining</span>
+              <span>Food</span>
+            </button>
+            <button type="button" class="vibe-btn py-2 px-2 rounded-lg bg-surface-container text-on-surface-muted font-label text-label-sm flex flex-col items-center gap-1">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">home</span>
+              <span>Flat</span>
+            </button>
+            <button type="button" class="vibe-btn py-2 px-2 rounded-lg bg-surface-container text-on-surface-muted font-label text-label-sm flex flex-col items-center gap-1">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">celebration</span>
+              <span>Party</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Squad Members (Zero-Login: Just Names!) -->
+      <section aria-label="Squad members" class="bg-surface-card rounded-xl p-gutter-md border border-outline shadow-sm flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Squad Members</h2>
+            <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">No phone number or sign-up needed</p>
+          </div>
+          <span id="member-count-pill" class="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">4 added</span>
+        </div>
+
+        <!-- Quick Add Input -->
+        <div class="flex items-center gap-gutter-xs">
+          <input id="new-member-input" type="text" placeholder="Type a friend&#39;s name..." class="flex-1 rounded-full bg-surface-container border border-outline px-4 py-2 font-body text-body-md text-on-surface focus:border-charcoal focus:ring-0">
+          <button id="add-member-btn" type="button" class="px-4 py-2 rounded-full bg-charcoal text-electric-lime font-label text-label-sm shrink-0 transition-transform duration-tap-press active:scale-95">
+            Add
+          </button>
+        </div>
+
+        <!-- Active Member Chips -->
+        <div id="member-chips" class="flex flex-wrap gap-1.5 pt-1">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-label-sm">
+            <span>You</span>
+          </span>
+          <button type="button" class="removable-member inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">
+            <span>Rahul</span>
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">close</span>
+          </button>
+          <button type="button" class="removable-member inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">
+            <span>Priya</span>
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">close</span>
+          </button>
+          <button type="button" class="removable-member inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm">
+            <span>Ananya</span>
+            <span class="material-symbols-outlined text-sm" aria-hidden="true">close</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Simple Default Toggle -->
+      <div class="bg-surface-card rounded-xl p-gutter-md border border-outline flex items-center justify-between gap-gutter-sm">
+        <div>
+          <p class="font-title text-title-md text-on-surface-card" data-design-text-token="title-md">Auto-simplify debts</p>
+          <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Minimize UPI transfers automatically</p>
+        </div>
+        <button type="button" role="switch" aria-checked="true" id="simplify-toggle" class="w-12 h-7 rounded-full bg-electric-lime p-0.5 flex items-center justify-end shrink-0">
+          <span class="w-6 h-6 rounded-full bg-charcoal shadow-sm"></span>
+        </button>
+      </div>
+
+      <!-- Delete Group (Only visible in Edit mode) -->
+      <button id="delete-group-btn" type="button" hidden class="w-full py-3 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-lg flex items-center justify-center gap-1.5">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">delete</span>
+        <span data-design-text-token="label-lg">Delete &#34;Goa&#34; Group</span>
+      </button>
+
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30">
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-2 px-gutter-lg py-4 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-lg shadow-lg transition-transform duration-tap-press active:scale-95">
+        <span class="material-symbols-outlined text-xl" aria-hidden="true">check_circle</span>
+        <span id="save-group-cta" data-design-text-token="label-lg">Create Group</span>
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const modeTabs = document.querySelectorAll('.group-mode-tab');
+      const pageTitle = document.getElementById('page-title');
+      const nameInput = document.getElementById('group-name-input');
+      const deleteBtn = document.getElementById('delete-group-btn');
+      const saveCta = document.getElementById('save-group-cta');
+
+      modeTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const mode = tab.getAttribute('data-mode');
+          modeTabs.forEach((t) => {
+            t.classList.remove('bg-charcoal', 'text-on-charcoal');
+            t.classList.add('text-on-surface-muted');
+          });
+          tab.classList.add('bg-charcoal', 'text-on-charcoal');
+          tab.classList.remove('text-on-surface-muted');
+
+          if (mode === 'edit') {
+            pageTitle.textContent = 'Edit Group';
+            nameInput.value = 'Goa';
+            deleteBtn.hidden = false;
+            saveCta.textContent = 'Save Changes';
+          } else {
+            pageTitle.textContent = 'Create Group';
+            nameInput.value = 'Manali Winter Trip';
+            deleteBtn.hidden = true;
+            saveCta.textContent = 'Create Group';
+          }
+        });
+      });
+
+      document.querySelectorAll('.vibe-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.vibe-btn').forEach((b) => {
+            b.classList.remove('bg-electric-lime', 'text-on-electric-lime');
+            b.classList.add('bg-surface-container', 'text-on-surface-muted');
+          });
+          btn.classList.add('bg-electric-lime', 'text-on-electric-lime');
+          btn.classList.remove('bg-surface-container', 'text-on-surface-muted');
+        });
+      });
+
+      const addBtn = document.getElementById('add-member-btn');
+      const newInput = document.getElementById('new-member-input');
+      const chipsWrap = document.getElementById('member-chips');
+      const countPill = document.getElementById('member-count-pill');
+
+      function updateCount() {
+        const count = chipsWrap.children.length;
+        countPill.textContent = count + ' added';
+      }
+
+      chipsWrap.addEventListener('click', (e) => {
+        const target = e.target.closest('.removable-member');
+        if (target) {
+          target.remove();
+          updateCount();
+        }
+      });
+
+      if (addBtn) {
+        addBtn.addEventListener('click', () => {
+          const val = (newInput.value || '').trim();
+          if (!val) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'removable-member inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm';
+          btn.innerHTML = '<span>' + val + '</span><span class="material-symbols-outlined text-sm" aria-hidden="true">close</span>';
+          chipsWrap.appendChild(btn);
+          newInput.value = '';
+          updateCount();
+        });
+      }
+
+      const simpToggle = document.getElementById('simplify-toggle');
+      let simpOn = true;
+      if (simpToggle) {
+        simpToggle.addEventListener('click', () => {
+          simpOn = !simpOn;
+          simpToggle.setAttribute('aria-checked', String(simpOn));
+          if (simpOn) {
+            simpToggle.classList.remove('bg-surface-container', 'justify-start');
+            simpToggle.classList.add('bg-electric-lime', 'justify-end');
+          } else {
+            simpToggle.classList.add('bg-surface-container', 'justify-start');
+            simpToggle.classList.remove('bg-electric-lime', 'justify-end');
+          }
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

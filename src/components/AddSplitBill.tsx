@@ -18,7 +18,15 @@ import { PinguMascot } from './PinguMascot';
 import { RewardedAdModal } from './RewardedAdModal';
 
 const BILL_DRAFT_STORAGE_KEY = 'pingu_bill_draft_v1';
-const QUICK_MERCHANT_CHIPS = ['Zomato', 'Swiggy', 'Chai', 'Uber', 'Rent', 'Groceries'];
+
+const QUICK_MERCHANTS: { label: string; value: string }[] = [
+  { label: 'Zomato', value: 'Zomato Order' },
+  { label: 'Swiggy', value: 'Swiggy Instamart' },
+  { label: 'Chai', value: 'Chai & Snacks' },
+  { label: 'Uber', value: 'Uber Ride' },
+  { label: 'Rent', value: 'Monthly Rent' },
+  { label: 'Groceries', value: 'Groceries' },
+];
 
 interface SavedBillDraft {
   savedAt: number;
@@ -192,6 +200,7 @@ export function AddSplitBill({
   const [showAddItem, setShowAddItem] = useState(false);
   const [newItemName, setNewItemName] = useState('');
   const [newItemPrice, setNewItemPrice] = useState('');
+  const [showAddFriendBar, setShowAddFriendBar] = useState(false);
   const [inlineFriendName, setInlineFriendName] = useState('');
   const [inlineFriendError, setInlineFriendError] = useState('');
   const [existingMatchToInclude, setExistingMatchToInclude] = useState<Friend | null>(null);
@@ -384,6 +393,17 @@ export function AddSplitBill({
     );
   };
 
+  const handleSplitAllItemsEqually = () => {
+    if (items.length === 0) return;
+    setItems((prev) =>
+      prev.map((item) => ({
+        ...item,
+        assignedTo: activeMemberIds,
+      }))
+    );
+    triggerHaptic('light');
+  };
+
   const toggleParticipant = (friendId: string) => {
     setParticipantIds((prev) => {
       if (prev.includes(friendId)) {
@@ -402,13 +422,14 @@ export function AddSplitBill({
       id: `item-${Date.now()}`,
       name: newItemName.trim(),
       price: round2(price),
-      assignedTo: participantIds.slice(0, 2),
+      assignedTo: participantIds.length > 0 ? participantIds.slice(0, 2) : activeMemberIds.slice(0, 2),
     };
     setItems((prev) => [...prev, newItem]);
     setManualSubtotal((prev) => round2(prev + price));
     setNewItemName('');
     setNewItemPrice('');
     setShowAddItem(false);
+    triggerHaptic('light');
   };
 
   const handleRemoveItem = (itemId: string) => {
@@ -449,7 +470,6 @@ export function AddSplitBill({
   const handleLocalReceiptPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    // Keep image strictly local on-device via ObjectURL — zero cloud upload
     const previewUrl = URL.createObjectURL(file);
     setLocalReceiptPreview(previewUrl);
     setLocalReceiptName(file.name);
@@ -773,6 +793,20 @@ export function AddSplitBill({
     });
   };
 
+  const splitBadgeText =
+    splitMode === 'equal'
+      ? `${formatINR(
+          totalBillAmount / Math.max(1, participantIds.length),
+          !Number.isInteger(totalBillAmount / Math.max(1, participantIds.length))
+        )} / person`
+      : splitMode === 'exact'
+      ? `Exact ${formatINR(exactSum, true)}`
+      : splitMode === 'percent'
+      ? Math.abs(percentSum - 100) <= 0.5
+        ? '100% matched'
+        : `${percentSum}% / 100%`
+      : `${items.length} item${items.length === 1 ? '' : 's'}`;
+
   return (
     <div className="h-full flex flex-col gap-2.5 overflow-hidden">
       {/* Contextual Header */}
@@ -788,26 +822,60 @@ export function AddSplitBill({
           </span>
         </button>
 
-        <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface">
-          {editingBill ? 'Edit Bill' : 'Add & Split Bill'}
+        <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface truncate">
+          {editingBill
+            ? 'Edit Bill'
+            : entryMode === 'ocr'
+            ? 'Scan Receipt (OCR)'
+            : 'Quick Manual Split'}
         </h1>
 
-        <PinguMascot
-          mood={mascotMood}
-          sizeClass="w-11 h-11"
-          roundedClass="rounded-full"
-          className="bg-surface-card border border-outline"
-          bubblePlacement="bottom-end"
-          fallbackIcon="receipt_long"
-        />
+        {entryMode === 'ocr' ? (
+          <button
+            type="button"
+            disabled={ocrBusy}
+            onClick={() => triggerScanFlow('camera')}
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-surface-card border border-outline text-on-surface font-label text-xs font-bold shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer disabled:opacity-60"
+          >
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">
+              photo_camera
+            </span>
+            <span>Retake</span>
+          </button>
+        ) : (
+          <PinguMascot
+            mood={mascotMood}
+            sizeClass="w-11 h-11"
+            roundedClass="rounded-full"
+            className="bg-surface-container border border-outline"
+            bubblePlacement="bottom-end"
+            fallbackIcon="receipt_long"
+          />
+        )}
       </header>
 
+      {/* Hidden File Pickers for Local On-Device OCR */}
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => void handleLocalReceiptPick(e)}
+        className="hidden"
+      />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={(e) => void handleLocalReceiptPick(e)}
+        className="hidden"
+      />
+
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left column on desktop: Mode Toggle, Group/Payer bar, Bill Summary Card */}
-        <div className="lg:col-span-5 flex flex-col gap-4">
-          {/* Top Toggle Pill: Manual Entry vs Scan Receipt (OCR) */}
-          <div className="w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+          {/* Left Column on Desktop / Top Stack on Mobile */}
+          <div className="lg:col-span-5 flex flex-col gap-3.5">
+            {/* Top Toggle Pill: Manual Entry vs Scan Receipt (OCR) */}
             <div
               role="tablist"
               aria-label="Entry mode"
@@ -818,7 +886,7 @@ export function AddSplitBill({
                 role="tab"
                 aria-selected={entryMode === 'manual'}
                 onClick={() => setEntryMode('manual')}
-                className={`py-2 px-2 rounded-full font-label text-sm font-bold transition-colors duration-150 cursor-pointer ${
+                className={`py-2 px-3 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   entryMode === 'manual'
                     ? 'bg-charcoal text-on-charcoal'
                     : 'text-on-surface-muted hover:text-on-surface'
@@ -831,7 +899,7 @@ export function AddSplitBill({
                 role="tab"
                 aria-selected={entryMode === 'ocr'}
                 onClick={() => setEntryMode('ocr')}
-                className={`py-2 px-2 rounded-full font-label text-sm font-bold transition-colors duration-150 cursor-pointer ${
+                className={`py-2 px-3 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   entryMode === 'ocr'
                     ? 'bg-charcoal text-on-charcoal'
                     : 'text-on-surface-muted hover:text-on-surface'
@@ -840,169 +908,105 @@ export function AddSplitBill({
                 Scan Receipt (OCR)
               </button>
             </div>
-          </div>
 
-          {/* Draft Auto-Save Notice */}
-          {restoredDraftBanner && !editingBill && (
-            <div className="flex items-center justify-between gap-2 rounded-2xl bg-frost-blue px-3.5 py-2 border border-outline">
-              <span className="font-body text-xs font-medium text-on-frost-blue">
-                Restored unsaved draft from earlier
-              </span>
-              <button
-                type="button"
-                onClick={handleDiscardDraft}
-                className="px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-[11px] font-bold cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                Clear Draft
-              </button>
-            </div>
-          )}
-
-          {/* Bill Summary Card */}
-          <article className="bg-surface-card text-on-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold min-w-0">
-                <span className="material-symbols-outlined text-sm shrink-0" aria-hidden="true">
-                  restaurant
+            {/* Draft Auto-Save Notice */}
+            {restoredDraftBanner && !editingBill && (
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-frost-blue px-3.5 py-2 border border-outline">
+                <span className="font-body text-xs font-medium text-on-frost-blue">
+                  Restored unsaved draft from earlier
                 </span>
-                <input
-                  type="text"
-                  value={merchant}
-                  onChange={(e) => {
-                    setMerchant(e.target.value);
-                    setTitle(e.target.value);
-                  }}
-                  placeholder="Merchant or bill name..."
-                  aria-label="Merchant name"
-                  className="bg-transparent font-label text-xs font-bold text-on-electric-lime placeholder:text-on-electric-lime/60 focus:outline-none w-40 truncate"
-                />
-              </div>
-              <input
-                type="text"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                aria-label="Bill date"
-                className="font-body text-xs text-on-surface-muted tabular-nums bg-transparent text-right w-24 focus:outline-none focus:text-on-surface"
-              />
-            </div>
-
-            {!editingBill && !merchant.trim() && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {QUICK_MERCHANT_CHIPS.map((label) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => {
-                      setMerchant(label);
-                      setTitle(label);
-                      triggerHaptic('light');
-                    }}
-                    className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold whitespace-nowrap hover:bg-electric-lime transition-colors cursor-pointer shrink-0"
-                  >
-                    + {label}
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={handleDiscardDraft}
+                  className="px-2.5 py-1 rounded-full bg-charcoal text-on-charcoal font-label text-[11px] font-bold cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  Clear Draft
+                </button>
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <div>
-                <span className="font-body text-xs text-on-surface-muted block">
-                  Total Bill Amount
-                </span>
-                <p className="font-display text-[28px] leading-[34px] font-extrabold tracking-tight text-on-surface-card tabular-nums">
-                  {formatINR(totalBillAmount, true)}
-                </p>
-                {entryMode === 'ocr' ? (
-                  <span className="inline-block mt-1 font-label text-xs font-bold text-success bg-surface-container px-2.5 py-0.5 rounded-full">
-                    OCR {ocrConfidence}% Match
-                  </span>
-                ) : (
-                  <span className="inline-block mt-1 font-label text-xs font-bold text-on-frost-blue bg-frost-blue px-2.5 py-0.5 rounded-full">
-                    Manual Entry
-                  </span>
-                )}
-              </div>
-
-              {localReceiptPreview ? (
-                <img
-                  src={localReceiptPreview}
-                  alt={localReceiptName || 'Local receipt'}
-                  className="w-20 h-20 rounded-[16px] object-cover border border-outline shrink-0"
-                />
-              ) : (
-                <PinguMascot
-                  mood={mascotMood}
-                  sizeClass="w-20 h-20"
-                  roundedClass="rounded-[16px]"
-                  className="border border-outline bg-surface"
-                  bubblePlacement="left"
-                  fallbackIcon="receipt_long"
-                />
-              )}
-            </div>
-
-            {/* Manual Bill Amounts first for fast mobile input */}
-            {entryMode !== 'ocr' && (
-              <div className="flex flex-col gap-2 pt-2 border-t border-outline">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label
-                      htmlFor="bill-subtotal-input"
-                      className="block font-label text-[11px] font-bold text-on-surface-muted mb-1"
+            {/* Mode Hero Card */}
+            {entryMode === 'manual' ? (
+              <section
+                aria-label="Bill amount"
+                className="bg-charcoal text-on-charcoal rounded-[24px] p-5 shadow-md flex flex-col items-center text-center gap-3"
+              >
+                <div className="w-full flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-electric-lime font-label text-xs font-bold max-w-[60%]">
+                    <span className="shrink-0">Group:</span>
+                    <select
+                      value={groupId}
+                      onChange={(e) => handleGroupChange(e.target.value)}
+                      aria-label="Select group"
+                      className="bg-transparent font-label text-xs font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-1"
                     >
-                      Subtotal (₹)
-                    </label>
-                    <input
-                      id="bill-subtotal-input"
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      placeholder="0"
-                      value={
-                        splitMode === 'itemized'
-                          ? itemsSubtotal === 0
-                            ? ''
-                            : itemsSubtotal
-                          : manualSubtotal === 0
-                          ? ''
-                          : manualSubtotal
-                      }
-                      disabled={splitMode === 'itemized'}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setManualSubtotal(raw === '' ? 0 : Math.max(0, Number(raw) || 0));
-                      }}
-                      className="w-full min-h-[42px] rounded-xl border border-outline bg-surface px-3 py-1.5 text-sm font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="bill-tax-input"
-                      className="block font-label text-[11px] font-bold text-on-surface-muted mb-1"
-                    >
-                      Tax &amp; Delivery (₹)
-                    </label>
-                    <input
-                      id="bill-tax-input"
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      placeholder="0"
-                      value={taxAndFee === 0 ? '' : taxAndFee}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setTaxAndFee(raw === '' ? 0 : Math.max(0, Number(raw) || 0));
-                      }}
-                      className="w-full min-h-[42px] rounded-xl border border-outline bg-surface px-3 py-1.5 text-sm font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
-                    />
-                  </div>
+                      {state.groups.length === 0 ? (
+                        <option value="" className="text-on-surface bg-surface-card">
+                          Quick Split
+                        </option>
+                      ) : (
+                        state.groups.map((g) => (
+                          <option
+                            key={g.id}
+                            value={g.id}
+                            className="text-on-surface bg-surface-card"
+                          >
+                            {g.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </label>
+
+                  <input
+                    type="text"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    aria-label="Bill date"
+                    className="font-body text-xs text-outline tabular-nums bg-transparent text-right w-28 focus:outline-none focus:text-white"
+                  />
                 </div>
-                {splitMode !== 'itemized' && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    {[100, 500, 1000].map((inc) => (
+
+                <div className="flex items-baseline justify-center gap-1 py-1">
+                  <span className="font-display text-[28px] leading-[34px] font-extrabold text-electric-lime">
+                    ₹
+                  </span>
+                  <input
+                    id="bill-subtotal-input"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
+                    placeholder="0"
+                    aria-label="Bill amount in Rupees"
+                    value={
+                      splitMode === 'itemized' && items.length > 0
+                        ? itemsSubtotal === 0
+                          ? ''
+                          : itemsSubtotal
+                        : manualSubtotal === 0
+                        ? ''
+                        : manualSubtotal
+                    }
+                    disabled={splitMode === 'itemized' && items.length > 0}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setManualSubtotal(
+                        raw === '' ? 0 : Math.max(0, Number(raw) || 0)
+                      );
+                    }}
+                    className="w-44 bg-transparent border-0 text-center font-display text-[36px] leading-[40px] tracking-tight font-extrabold text-on-charcoal placeholder:text-white/30 tabular-nums focus:outline-none p-0 disabled:opacity-80"
+                  />
+                </div>
+
+                {splitMode === 'itemized' && items.length > 0 ? (
+                  <p className="font-body text-[11px] text-outline tabular-nums">
+                    Auto-summed from {items.length} line item
+                    {items.length === 1 ? '' : 's'}
+                  </p>
+                ) : (
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                    {[100, 250, 500, 1000].map((inc) => (
                       <button
                         key={inc}
                         type="button"
@@ -1010,7 +1014,7 @@ export function AddSplitBill({
                           setManualSubtotal((prev) => round2(prev + inc));
                           triggerHaptic('light');
                         }}
-                        className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer shrink-0 tabular-nums"
+                        className="px-3 py-1 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold tabular-nums hover:bg-electric-lime hover:text-on-electric-lime transition-all duration-150 active:scale-95 cursor-pointer"
                       >
                         +₹{inc === 1000 ? '1k' : inc}
                       </button>
@@ -1023,208 +1027,207 @@ export function AddSplitBill({
                           setTaxAndFee(0);
                           triggerHaptic('light');
                         }}
-                        className="px-2.5 py-1 rounded-full bg-surface text-on-surface-muted border border-outline font-label text-[11px] font-bold hover:text-on-surface transition-colors cursor-pointer shrink-0"
+                        className="px-2.5 py-1 rounded-full bg-white/10 text-outline font-label text-xs font-bold hover:text-white transition-colors cursor-pointer"
                       >
                         Clear
                       </button>
                     )}
                   </div>
                 )}
-              </div>
-            )}
 
-            {/* Group & Paid-by quick selectors */}
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-outline">
-              <div>
-                <label className="block font-label text-[11px] font-bold text-on-surface-muted mb-1">
-                  Group
-                </label>
-                <select
-                  value={groupId}
-                  onChange={(e) => handleGroupChange(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-outline bg-surface px-2.5 py-1.5 text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-                >
-                  {state.groups.length === 0 ? (
-                    <option value="">New Quick Group</option>
-                  ) : (
-                    state.groups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-              <div>
-                <label className="block font-label text-[11px] font-bold text-on-surface-muted mb-1">
-                  Paid By
-                </label>
-                <select
-                  value={paidBy}
-                  onChange={(e) => setPaidBy(e.target.value)}
-                  className="w-full min-h-[40px] rounded-xl border border-outline bg-surface px-2.5 py-1.5 text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-                >
-                  {groupMembers.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.isSelf ? `${m.name} (You)` : m.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Inline Quick-Add Friend */}
-            <div className="flex flex-col gap-1.5 pt-1">
-              <label
-                htmlFor="inline-friend-input"
-                className="block font-label text-[11px] font-bold text-on-surface-muted"
-              >
-                Add Friend to Split
-              </label>
-              <div className="flex items-center gap-1.5">
-                <input
-                  id="inline-friend-input"
-                  type="text"
-                  enterKeyHint="done"
-                  value={inlineFriendName}
-                  onChange={(e) => {
-                    setInlineFriendName(e.target.value);
-                    setInlineFriendError('');
-                    setExistingMatchToInclude(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleInlineAddFriend();
-                    }
-                  }}
-                  placeholder="Type friend's name..."
-                  className="flex-1 min-w-0 min-h-[40px] rounded-xl border border-outline bg-surface px-3 py-1.5 text-xs text-on-surface placeholder:text-on-surface-muted/70 focus:outline-none focus:ring-2 focus:ring-electric-lime"
-                />
-                <button
-                  type="button"
-                  onClick={handleInlineAddFriend}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-charcoal text-on-charcoal font-label text-xs font-bold shrink-0 cursor-pointer whitespace-nowrap"
-                >
-                  + Friend
-                </button>
-              </div>
-              {numericFriendEntry !== null && numericFriendEntry > 0 && entryMode !== 'ocr' && (
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-frost-blue px-3 py-2 border border-outline">
-                  <span className="text-[11px] font-medium text-on-frost-blue">
-                    Entered an amount? Move it to Subtotal:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setManualSubtotal(numericFriendEntry);
-                      setInlineFriendName('');
-                      setInlineFriendError('');
-                      if (splitMode === 'itemized') setSplitMode('equal');
-                      triggerHaptic('success');
-                    }}
-                    className="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold cursor-pointer shrink-0 whitespace-nowrap"
+                {/* Compact Tax & Delivery + Total Preview */}
+                <div className="w-full pt-2.5 mt-0.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+                  <label
+                    htmlFor="bill-tax-input"
+                    className="inline-flex items-center gap-1.5 text-outline font-medium"
                   >
-                    Use {formatINR(numericFriendEntry)}
-                  </button>
-                </div>
-              )}
-              {inlineFriendError && (
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <p className="text-[11px] font-medium text-error leading-snug">
-                    {inlineFriendError}
-                  </p>
-                  {existingMatchToInclude && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        includeFriendInSplit(existingMatchToInclude.id);
-                        triggerHaptic('success');
-                        setInlineFriendError('');
-                        setExistingMatchToInclude(null);
-                        setInlineFriendName('');
-                      }}
-                      className="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold cursor-pointer shrink-0"
-                    >
-                      Include {existingMatchToInclude.name}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+                    <span>Tax &amp; Delivery:</span>
+                    <span className="inline-flex items-center bg-white/10 rounded-full px-2.5 py-1 text-on-charcoal">
+                      <span className="text-electric-lime font-bold mr-0.5">₹</span>
+                      <input
+                        id="bill-tax-input"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        placeholder="0"
+                        value={taxAndFee === 0 ? '' : taxAndFee}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setTaxAndFee(
+                            raw === '' ? 0 : Math.max(0, Number(raw) || 0)
+                          );
+                        }}
+                        className="w-16 bg-transparent text-on-charcoal font-bold tabular-nums placeholder:text-white/40 focus:outline-none text-right"
+                      />
+                    </span>
+                  </label>
 
-            {/* On-Device Tesseract OCR Camera / Upload & Sample Presets */}
-            {entryMode === 'ocr' && (
-              <div className="pt-2 border-t border-outline flex flex-col gap-2">
-                <div className="grid grid-cols-3 gap-1.5">
-                  <input
-                    ref={cameraInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={(e) => void handleLocalReceiptPick(e)}
-                    className="hidden"
-                  />
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => void handleLocalReceiptPick(e)}
-                    className="hidden"
-                  />
+                  <span className="font-label text-xs font-bold text-electric-lime tabular-nums">
+                    Total {formatINR(totalBillAmount, true)}
+                  </span>
+                </div>
+              </section>
+            ) : (
+              <section
+                aria-label="Scanned receipt summary"
+                className="bg-charcoal text-on-charcoal rounded-[24px] p-4 shadow-md flex flex-col gap-3"
+              >
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {localReceiptPreview ? (
+                      <img
+                        src={localReceiptPreview}
+                        alt={localReceiptName || 'Local receipt'}
+                        className="w-14 h-14 rounded-2xl object-cover border border-electric-lime/40 shrink-0"
+                      />
+                    ) : (
+                      <PinguMascot
+                        mood="scan"
+                        sizeClass="w-14 h-14"
+                        roundedClass="rounded-2xl"
+                        className="border border-electric-lime/40 bg-[#1B1F1B]"
+                        bubblePlacement="bottom-start"
+                        fallbackIcon="receipt_long"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold">
+                        <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                          auto_awesome
+                        </span>
+                        OCR {ocrConfidence}% Match
+                      </span>
+                      <input
+                        type="text"
+                        value={merchant}
+                        onChange={(e) => {
+                          setMerchant(e.target.value);
+                          setTitle(e.target.value);
+                        }}
+                        placeholder="Swiggy, Zomato, or Cafe..."
+                        aria-label="Scanned merchant name"
+                        className="block w-full bg-transparent font-title text-base font-bold text-on-charcoal placeholder:text-white/45 mt-1 focus:outline-none truncate"
+                      />
+                      <p className="font-body text-xs text-outline tabular-nums">
+                        Total {formatINR(totalBillAmount, true)} • {items.length}{' '}
+                        item{items.length === 1 ? '' : 's'} found
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Group & Tax compact strip for OCR */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
+                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-electric-lime font-label text-xs font-bold max-w-[55%]">
+                    <span className="shrink-0">Group:</span>
+                    <select
+                      value={groupId}
+                      onChange={(e) => handleGroupChange(e.target.value)}
+                      aria-label="Select group"
+                      className="bg-transparent font-label text-xs font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-1"
+                    >
+                      {state.groups.length === 0 ? (
+                        <option value="" className="text-on-surface bg-surface-card">
+                          Quick Split
+                        </option>
+                      ) : (
+                        state.groups.map((g) => (
+                          <option
+                            key={g.id}
+                            value={g.id}
+                            className="text-on-surface bg-surface-card"
+                          >
+                            {g.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </label>
+
+                  <label className="inline-flex items-center gap-1 text-outline font-medium">
+                    <span>Tax/Fee:</span>
+                    <span className="inline-flex items-center bg-white/10 rounded-full px-2 py-0.5 text-on-charcoal">
+                      <span className="text-electric-lime font-bold mr-0.5">₹</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        placeholder="0"
+                        value={taxAndFee === 0 ? '' : taxAndFee}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setTaxAndFee(
+                            raw === '' ? 0 : Math.max(0, Number(raw) || 0)
+                          );
+                        }}
+                        className="w-14 bg-transparent text-on-charcoal font-bold tabular-nums placeholder:text-white/40 focus:outline-none text-right"
+                      />
+                    </span>
+                  </label>
+                </div>
+
+                {/* Camera / Gallery / Paste Text Pills */}
+                <div className="grid grid-cols-3 gap-1.5 pt-0.5">
                   <button
                     type="button"
                     disabled={ocrBusy}
                     onClick={() => triggerScanFlow('camera')}
-                    className="inline-flex items-center justify-center gap-1 py-2 px-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 cursor-pointer disabled:opacity-60"
+                    className="py-2.5 px-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-lime-deep transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    <span className="material-symbols-outlined text-base text-electric-lime">
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">
                       photo_camera
                     </span>
-                    <span>{ocrBusy ? 'Reading...' : 'Camera'}</span>
+                    <span>{ocrBusy ? 'Reading' : 'Camera'}</span>
                   </button>
                   <button
                     type="button"
                     disabled={ocrBusy}
                     onClick={() => triggerScanFlow('gallery')}
-                    className="inline-flex items-center justify-center gap-1 py-2 px-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer disabled:opacity-60"
+                    className="py-2.5 px-2 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-white/20 transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    <span className="material-symbols-outlined text-base">image</span>
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">
+                      image
+                    </span>
                     <span>Gallery</span>
                   </button>
                   <button
                     type="button"
                     disabled={ocrBusy}
                     onClick={() => setShowTextParser((v) => !v)}
-                    className="px-2 py-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer"
+                    className="py-2.5 px-2 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-white/20 transition-colors cursor-pointer"
                   >
-                    Paste Text
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">
+                      content_paste
+                    </span>
+                    <span>Paste Text</span>
                   </button>
                 </div>
 
                 {ocrBusy ? (
-                  <div className="p-2.5 rounded-xl bg-charcoal text-electric-lime flex items-center gap-2">
+                  <div className="p-2.5 rounded-xl bg-white/10 text-electric-lime flex items-center justify-center gap-2">
                     <span className="material-symbols-outlined text-base animate-spin">
                       progress_activity
                     </span>
-                    <span className="font-label text-[11px] font-bold">
+                    <span className="font-label text-xs font-bold">
                       Running on-device OCR on receipt image...
                     </span>
                   </div>
                 ) : (
-                  <p className="font-body text-[11px] text-on-surface-muted">
-                    100% on-device OCR • Camera photos never leave your phone.
+                  <p className="font-body text-xs text-outline text-center">
+                    100% on-device OCR • Photos never leave your phone
                   </p>
                 )}
 
                 {showTextParser && (
-                  <div className="p-3 rounded-2xl bg-surface border border-outline flex flex-col gap-2">
+                  <div className="p-3 rounded-2xl bg-white/10 border border-white/15 flex flex-col gap-2">
                     <textarea
                       rows={3}
                       value={receiptTextInput}
                       onChange={(e) => setReceiptTextInput(e.target.value)}
                       placeholder={'Truffle Pasta 840\nPaneer Tikka Pizza 680\nGST & Delivery 240'}
-                      className="w-full rounded-xl border border-outline bg-surface-card p-2.5 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                      className="w-full rounded-xl border border-white/20 bg-charcoal p-2.5 text-xs font-mono text-on-charcoal placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-electric-lime"
                     />
                     <button
                       type="button"
@@ -1236,8 +1239,9 @@ export function AddSplitBill({
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                  <span className="text-[11px] font-bold text-on-surface-muted shrink-0">
+                {/* Quick Sample Receipts */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                  <span className="text-[11px] font-bold text-outline shrink-0">
                     Samples:
                   </span>
                   {SAMPLE_RECEIPTS.map((sample) => (
@@ -1245,584 +1249,791 @@ export function AddSplitBill({
                       key={sample.id}
                       type="button"
                       onClick={() => applySampleReceipt(sample.id)}
-                      className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold whitespace-nowrap hover:bg-electric-lime transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-full bg-white/10 text-on-charcoal font-label text-[11px] font-bold whitespace-nowrap hover:bg-electric-lime hover:text-on-electric-lime transition-colors cursor-pointer shrink-0"
                     >
                       {sample.label}
                     </button>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
-          </article>
-        </div>
 
-        {/* Right column on desktop: Split Mode Selector, Line Items / Shares, Tax Toggle */}
-        <div className="lg:col-span-7 flex flex-col gap-4">
-          {/* Split Mode Selector */}
-          <section aria-label="Split mode">
-            <div role="tablist" aria-label="Split mode" className="grid grid-cols-4 gap-1.5">
-              {(
-                [
-                  { id: 'equal', label: 'Equal' },
-                  { id: 'exact', label: 'Exact ₹' },
-                  { id: 'percent', label: 'Percent %' },
-                  { id: 'itemized', label: 'Itemized' },
-                ] as const
-              ).map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={splitMode === mode.id}
-                  onClick={() => setSplitMode(mode.id)}
-                  className={`py-2 px-2 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-                    splitMode === mode.id
-                      ? 'bg-electric-lime text-on-electric-lime'
-                      : 'bg-surface-card border border-outline text-on-surface-muted hover:text-on-surface'
-                  }`}
+            {/* Step 2: Merchant / Bill Name + Quick Chips */}
+            {entryMode === 'manual' && (
+              <section
+                aria-label="Expense description"
+                className="bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-2.5"
+              >
+                <label
+                  htmlFor="merchant-title-input"
+                  className="font-title text-base font-bold text-on-surface-card"
                 >
-                  {mode.label}
+                  Merchant or bill name
+                </label>
+                <input
+                  id="merchant-title-input"
+                  type="text"
+                  value={merchant}
+                  onChange={(e) => {
+                    setMerchant(e.target.value);
+                    setTitle(e.target.value);
+                  }}
+                  placeholder="e.g. Zomato, Swiggy, Uber, Chai"
+                  className="w-full min-h-[42px] rounded-xl bg-surface-container border border-outline px-3.5 py-2 font-body text-sm font-semibold text-on-surface placeholder:text-on-surface-muted/70 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                />
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {QUICK_MERCHANTS.map((chip) => {
+                    const isSelected =
+                      merchant.trim().toLowerCase() === chip.value.toLowerCase() ||
+                      merchant.trim().toLowerCase() === chip.label.toLowerCase();
+                    return (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        onClick={() => {
+                          setMerchant(chip.value);
+                          setTitle(chip.value);
+                          triggerHaptic('light');
+                        }}
+                        className={`px-3 py-1 rounded-full font-label text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-electric-lime text-on-electric-lime'
+                            : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
+                        }`}
+                      >
+                        + {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Step 3: Who Paid? 4-Column Avatar Grid + Inline + Friend */}
+            <section
+              aria-label="Who paid"
+              className="bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-title text-base font-bold text-on-surface-card">
+                  Who paid?
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowAddFriendBar((v) => !v)}
+                  className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer"
+                >
+                  {showAddFriendBar ? 'Done' : '+ Add Friend'}
                 </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Split Mode Body */}
-          {splitMode === 'itemized' && (
-            <section aria-label="Itemized food list" className="flex flex-col gap-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-title text-base font-bold text-on-surface">
-                  Tap who ate what
-                </h2>
-                <div className="flex items-center gap-2">
-                  <span className="font-body text-xs text-on-surface-muted tabular-nums">
-                    {items.length} item{items.length === 1 ? '' : 's'} •{' '}
-                    {formatINR(itemsSubtotal)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddItem((v) => !v)}
-                    className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer"
-                  >
-                    + Add Item
-                  </button>
-                </div>
               </div>
 
-              {showAddItem && (
-                <div className="bg-surface-card rounded-[20px] p-3.5 border border-outline flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={newItemName}
-                    onChange={(e) => setNewItemName(e.target.value)}
-                    placeholder="Dish or item name"
-                    className="flex-1 rounded-xl border border-outline bg-surface px-3 py-2 text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-                  />
-                  <input
-                    type="number"
-                    min="1"
-                    value={newItemPrice}
-                    onChange={(e) => setNewItemPrice(e.target.value)}
-                    placeholder="₹"
-                    className="w-20 rounded-xl border border-outline bg-surface px-3 py-2 text-xs font-bold tabular-nums text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddLineItem}
-                    className="px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
-                  >
-                    Add
-                  </button>
-                </div>
-              )}
-
-              {items.length === 0 && !showAddItem && (
-                <div className="bg-surface-card rounded-[20px] p-4 border border-dashed border-outline text-center flex flex-col items-center gap-2">
-                  <PinguMascot
-                    mood="pizza"
-                    sizeClass="w-12 h-12"
-                    roundedClass="rounded-2xl"
-                    className="bg-surface-container border border-outline"
-                    bubblePlacement="top"
-                    fallbackIcon="local_pizza"
-                  />
-                  <p className="font-body text-xs text-on-surface-muted">
-                    No dishes or line items yet. Add items manually, paste receipt text, or tap a sample receipt above.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddItem(true)}
-                    className="px-4 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
-                  >
-                    + Add First Item
-                  </button>
-                </div>
-              )}
-
-              {items.map((item) => {
-                const activeCount = item.assignedTo.length;
-                const perPerson = activeCount > 0 ? item.price / activeCount : item.price;
-
-                return (
-                  <div
-                    key={item.id}
-                    className="bg-surface-card rounded-[20px] p-4 border border-outline flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="font-title text-base font-bold text-on-surface truncate">
-                          {item.name}
-                        </p>
-                        {items.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(item.id)}
-                            aria-label={`Remove ${item.name}`}
-                            className="text-on-surface-muted hover:text-error transition-colors cursor-pointer"
-                          >
-                            <span className="material-symbols-outlined text-sm">
-                              close
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                      <p className="font-body text-xs text-on-surface-muted tabular-nums">
-                        {formatINR(item.price, true)} •{' '}
-                        {activeCount > 0
-                          ? `${formatINR(perPerson, !Number.isInteger(perPerson))} each`
-                          : 'Tap a friend'}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {groupMembers.map((friend) => {
-                        const pressed = item.assignedTo.includes(friend.id);
-                        return (
-                          <button
-                            key={friend.id}
-                            type="button"
-                            aria-pressed={pressed}
-                            aria-label={`Toggle ${friend.name} for ${item.name}`}
-                            onClick={() => toggleItemAssignee(item.id, friend.id)}
-                            className={`relative w-8 h-8 rounded-full transition-all duration-150 active:scale-90 cursor-pointer ${
-                              pressed
-                                ? 'ring-2 ring-electric-lime opacity-100'
-                                : 'opacity-40 hover:opacity-75'
-                            }`}
-                          >
-                            <Avatar friend={friend} sizeClass="w-full h-full" />
-                            {pressed && (
-                              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-electric-lime text-on-electric-lime flex items-center justify-center">
-                                <span
-                                  className="material-symbols-outlined text-[10px]"
-                                  aria-hidden="true"
-                                >
-                                  check
-                                </span>
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </section>
-          )}
-
-          {splitMode === 'equal' && (
-            <section className="flex flex-col gap-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-title text-base font-bold text-on-surface">
-                  Split Equally ({participantIds.length} people)
-                </h2>
-                <span className="font-body text-xs text-on-surface-muted tabular-nums">
-                  {formatINR(totalBillAmount / Math.max(1, participantIds.length), true)} each
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {groupMembers.map((friend) => {
-                  const active = participantIds.includes(friend.id);
-                  const share = active ? calculatedShares[friend.id] || 0 : 0;
+              <div className="grid grid-cols-4 gap-1.5">
+                {groupMembers.map((member) => {
+                  const selected = paidBy === member.id;
                   return (
                     <button
-                      key={friend.id}
+                      key={member.id}
                       type="button"
-                      onClick={() => toggleParticipant(friend.id)}
-                      className={`p-3.5 rounded-[20px] border flex items-center justify-between cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-surface-card border-lime-deep'
-                          : 'bg-surface border-outline opacity-55'
+                      onClick={() => {
+                        setPaidBy(member.id);
+                        triggerHaptic('light');
+                      }}
+                      className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-all duration-150 active:scale-95 cursor-pointer min-w-0 ${
+                        selected
+                          ? 'bg-charcoal text-electric-lime shadow-xs'
+                          : 'bg-surface-container text-on-surface hover:bg-outline/50'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <Avatar friend={friend} sizeClass="w-9 h-9" />
-                        <span className="font-title text-sm font-bold text-on-surface">
-                          {friend.isSelf ? `${friend.name} (You)` : friend.name}
+                      {member.isSelf ? (
+                        <span
+                          className={`w-9 h-9 rounded-full font-label text-xs font-bold flex items-center justify-center shrink-0 ${
+                            selected
+                              ? 'bg-electric-lime text-on-electric-lime'
+                              : 'bg-charcoal text-electric-lime'
+                          }`}
+                        >
+                          You
                         </span>
-                      </div>
-                      <span className="font-title text-sm font-bold tabular-nums text-on-surface">
-                        {formatINR(share, true)}
+                      ) : (
+                        <Avatar friend={member} sizeClass="w-9 h-9" />
+                      )}
+                      <span className="font-label text-xs font-bold truncate w-full text-center">
+                        {member.isSelf ? 'You' : member.name}
                       </span>
                     </button>
                   );
                 })}
               </div>
-            </section>
-          )}
 
-          {splitMode === 'exact' && (
-            <section className="flex flex-col gap-2.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h2 className="font-title text-base font-bold text-on-surface">
-                  Exact Amounts (₹)
-                </h2>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {groupMembers.length > 1 && Math.abs(exactSum - totalBillAmount) > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleDistributeRemainingExact}
-                        className="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold hover:bg-lime-deep transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        Fill Remaining
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleResetEqualExact}
-                        className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        Split Equally
-                      </button>
-                    </>
-                  )}
-                  <span
-                    className={`font-label text-xs font-bold tabular-nums ${
-                      Math.abs(exactSum - totalBillAmount) <= 1
-                        ? 'text-success'
-                        : 'text-on-warning-soft'
-                    }`}
-                  >
-                    {formatINR(exactSum, true)} / {formatINR(totalBillAmount, true)}
-                  </span>
-                </div>
-              </div>
-              {groupMembers.map((friend) => {
-                const defaultShare = round2(
-                  totalBillAmount / Math.max(1, groupMembers.length)
-                );
-                const val = exactAmounts[friend.id] ?? defaultShare;
-                return (
-                  <div
-                    key={friend.id}
-                    className="bg-surface-card rounded-[20px] p-3.5 border border-outline flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Avatar friend={friend} sizeClass="w-9 h-9" />
-                      <span className="font-title text-sm font-bold text-on-surface truncate">
-                        {friend.isSelf ? `${friend.name} (You)` : friend.name}
-                      </span>
-                    </div>
+              {/* Inline Add Friend Bar */}
+              {(showAddFriendBar || numericFriendEntry !== null || Boolean(inlineFriendError)) && (
+                <div className="flex flex-col gap-2 pt-2 border-t border-outline">
+                  <div className="flex items-center gap-1.5">
                     <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      placeholder="0"
-                      value={val === 0 ? '' : val}
+                      id="inline-friend-input"
+                      type="text"
+                      enterKeyHint="done"
+                      value={inlineFriendName}
                       onChange={(e) => {
-                        const raw = e.target.value;
-                        setEditedExactIds((prev) =>
-                          prev.includes(friend.id) ? prev : [...prev, friend.id]
-                        );
-                        setExactAmounts((prev) => ({
-                          ...prev,
-                          [friend.id]:
-                            raw === '' ? 0 : Math.max(0, Number(raw) || 0),
-                        }));
+                        setInlineFriendName(e.target.value);
+                        setInlineFriendError('');
+                        setExistingMatchToInclude(null);
                       }}
-                      aria-label={`Exact share for ${friend.name}`}
-                      className="w-28 min-h-[42px] rounded-xl border border-outline bg-surface px-3 py-1.5 text-right text-sm font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleInlineAddFriend();
+                        }
+                      }}
+                      placeholder="Type friend's name..."
+                      className="flex-1 min-w-0 min-h-[40px] rounded-full border border-outline bg-surface-container px-3.5 py-1.5 text-xs text-on-surface placeholder:text-on-surface-muted/70 focus:outline-none focus:ring-2 focus:ring-electric-lime"
                     />
-                  </div>
-                );
-              })}
-            </section>
-          )}
-
-          {splitMode === 'percent' && (
-            <section className="flex flex-col gap-2.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div>
-                  <h2 className="font-title text-base font-bold text-on-surface">
-                    Split by Percentage (%)
-                  </h2>
-                  <p className="font-body text-[11px] text-on-surface-muted">
-                    Others adjust equally so total stays 100%
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {groupMembers.length > 1 && (
                     <button
                       type="button"
-                      onClick={handleResetEqualPercentages}
-                      className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
+                      onClick={handleInlineAddFriend}
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shrink-0 cursor-pointer whitespace-nowrap"
                     >
-                      Reset Equal
+                      + Friend
                     </button>
+                  </div>
+
+                  {numericFriendEntry !== null &&
+                    numericFriendEntry > 0 &&
+                    entryMode !== 'ocr' && (
+                      <div className="flex items-center justify-between gap-2 rounded-xl bg-frost-blue px-3 py-2 border border-outline">
+                        <span className="text-[11px] font-medium text-on-frost-blue">
+                          Entered an amount? Move it to Subtotal:
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualSubtotal(numericFriendEntry);
+                            setInlineFriendName('');
+                            setInlineFriendError('');
+                            if (splitMode === 'itemized') setSplitMode('equal');
+                            triggerHaptic('success');
+                          }}
+                          className="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold cursor-pointer shrink-0 whitespace-nowrap"
+                        >
+                          Use {formatINR(numericFriendEntry)}
+                        </button>
+                      </div>
+                    )}
+
+                  {inlineFriendError && (
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <p className="text-[11px] font-medium text-error leading-snug">
+                        {inlineFriendError}
+                      </p>
+                      {existingMatchToInclude && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            includeFriendInSplit(existingMatchToInclude.id);
+                            triggerHaptic('success');
+                            setInlineFriendError('');
+                            setExistingMatchToInclude(null);
+                            setInlineFriendName('');
+                          }}
+                          className="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold cursor-pointer shrink-0"
+                        >
+                          Include {existingMatchToInclude.name}
+                        </button>
+                      )}
+                    </div>
                   )}
-                  <span
-                    className={`font-label text-xs font-bold tabular-nums ${
-                      Math.abs(percentSum - 100) <= 0.5
-                        ? 'text-success'
-                        : 'text-on-warning-soft'
-                    }`}
-                  >
-                    {percentSum}% / 100%
-                  </span>
                 </div>
+              )}
+            </section>
+          </div>
+
+          {/* Right Column on Desktop / Lower Stack on Mobile */}
+          <div className="lg:col-span-7 flex flex-col gap-3.5">
+            {/* Step 4: Unified Split by Card */}
+            <section
+              aria-label="Split method"
+              className="bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-title text-base font-bold text-on-surface-card">
+                  Split by
+                </h2>
+                <span className="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold tabular-nums shrink-0">
+                  {splitBadgeText}
+                </span>
               </div>
 
-              {groupMembers.length === 2 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                  <span className="font-label text-[11px] font-bold text-on-surface-muted shrink-0">
-                    Presets:
-                  </span>
-                  {(
-                    [
-                      [50, 50],
-                      [60, 40],
-                      [70, 30],
-                      [80, 20],
-                    ] as const
-                  ).map(([a, b]) => (
-                    <button
-                      key={`${a}-${b}`}
-                      type="button"
-                      onClick={() => handleApplyTwoWayPreset(a, b)}
-                      className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer shrink-0 tabular-nums"
-                    >
-                      {a}/{b}
-                    </button>
-                  ))}
+              {/* 4-Tab Pill Bar: Equal | Amount ₹ | Percent % | Item */}
+              <div
+                className="grid grid-cols-4 gap-1 bg-surface-container p-1 rounded-full border border-outline"
+                role="tablist"
+                aria-label="Split calculation method"
+              >
+                {(
+                  [
+                    { id: 'equal', label: 'Equal' },
+                    { id: 'exact', label: 'Amount ₹' },
+                    { id: 'percent', label: 'Percent %' },
+                    { id: 'itemized', label: 'Item' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={splitMode === mode.id}
+                    onClick={() => setSplitMode(mode.id)}
+                    className={`py-2 px-1 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                      splitMode === mode.id
+                        ? 'bg-charcoal text-electric-lime'
+                        : 'text-on-surface-muted hover:text-on-surface'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Panel: Equal */}
+              {splitMode === 'equal' && (
+                <div className="flex flex-col gap-2.5 pt-1">
+                  <div className="flex flex-wrap gap-1.5">
+                    {groupMembers.map((friend) => {
+                      const active = participantIds.includes(friend.id);
+                      return (
+                        <button
+                          key={friend.id}
+                          type="button"
+                          onClick={() => toggleParticipant(friend.id)}
+                          aria-pressed={active}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-charcoal text-electric-lime'
+                              : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
+                          }`}
+                        >
+                          <span
+                            className="material-symbols-outlined text-sm"
+                            aria-hidden="true"
+                          >
+                            {active ? 'check_circle' : 'radio_button_unchecked'}
+                          </span>
+                          <span>{friend.isSelf ? 'You' : friend.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
-              {groupMembers.map((friend) => {
-                const pct = effectivePercentShares[friend.id] ?? 0;
-                const isPinned = pinnedPercentIds.includes(friend.id);
-                return (
-                  <div
-                    key={friend.id}
-                    className="bg-surface-card rounded-[20px] p-3.5 border border-outline flex flex-col gap-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar friend={friend} sizeClass="w-9 h-9" />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <p className="font-title text-sm font-bold text-on-surface truncate">
-                              {friend.isSelf ? `${friend.name} (You)` : friend.name}
-                            </p>
-                            {groupMembers.length > 2 && pinnedPercentIds.length > 0 && (
-                              <span
-                                className={`text-[10px] font-label font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
-                                  isPinned
-                                    ? 'bg-charcoal text-electric-lime'
-                                    : 'bg-surface-container text-on-surface-muted'
-                                }`}
-                              >
-                                {isPinned ? 'Custom' : 'Auto'}
-                              </span>
-                            )}
-                          </div>
-                          <p className="font-body text-xs text-on-surface-muted tabular-nums">
-                            {formatINR((totalBillAmount * pct) / 100, true)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {groupMembers.length > 1 && pct > 0 && (
+              {/* Panel: Exact Amount ₹ */}
+              {splitMode === 'exact' && (
+                <div className="flex flex-col gap-2 pt-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span
+                      className={`font-label text-xs font-bold tabular-nums ${
+                        Math.abs(exactSum - totalBillAmount) <= 1
+                          ? 'text-success'
+                          : 'text-on-warning-soft'
+                      }`}
+                    >
+                      {formatINR(exactSum, true)} / {formatINR(totalBillAmount, true)}
+                    </span>
+                    {groupMembers.length > 1 &&
+                      Math.abs(exactSum - totalBillAmount) > 1 && (
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => {
-                              const { nextMap, nextPinned } = rebalanceSplitPercentages(
+                            onClick={handleDistributeRemainingExact}
+                            className="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold hover:bg-lime-deep transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            Fill Remaining
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleResetEqualExact}
+                            className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            Split Equally
+                          </button>
+                        </div>
+                      )}
+                  </div>
+
+                  {groupMembers.map((friend) => {
+                    const defaultShare = round2(
+                      totalBillAmount / Math.max(1, groupMembers.length)
+                    );
+                    const val = exactAmounts[friend.id] ?? defaultShare;
+                    return (
+                      <div
+                        key={friend.id}
+                        className="flex items-center justify-between gap-2 bg-surface-container rounded-xl px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Avatar friend={friend} sizeClass="w-7 h-7" />
+                          <span className="font-label text-xs font-bold text-on-surface truncate">
+                            {friend.isSelf ? `${friend.name} (You)` : friend.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="font-mono text-xs font-bold text-on-surface-muted">
+                            ₹
+                          </span>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="any"
+                            placeholder="0"
+                            value={val === 0 ? '' : val}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setEditedExactIds((prev) =>
+                                prev.includes(friend.id)
+                                  ? prev
+                                  : [...prev, friend.id]
+                              );
+                              setExactAmounts((prev) => ({
+                                ...prev,
+                                [friend.id]:
+                                  raw === '' ? 0 : Math.max(0, Number(raw) || 0),
+                              }));
+                            }}
+                            aria-label={`Exact share for ${friend.name}`}
+                            className="w-24 min-h-[38px] rounded-xl border border-outline bg-surface-card px-2.5 py-1 text-right font-mono text-xs font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Panel: Percent % */}
+              {splitMode === 'percent' && (
+                <div className="flex flex-col gap-2.5 pt-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="font-body text-xs text-on-surface-muted">
+                      Others adjust equally so total stays 100%
+                    </p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {groupMembers.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={handleResetEqualPercentages}
+                          className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          Reset Equal
+                        </button>
+                      )}
+                      <span
+                        className={`font-label text-xs font-bold tabular-nums ${
+                          Math.abs(percentSum - 100) <= 0.5
+                            ? 'text-success'
+                            : 'text-on-warning-soft'
+                        }`}
+                      >
+                        {percentSum}% / 100%
+                      </span>
+                    </div>
+                  </div>
+
+                  {groupMembers.length === 2 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                      <span className="font-label text-[11px] font-bold text-on-surface-muted shrink-0">
+                        Presets:
+                      </span>
+                      {(
+                        [
+                          [50, 50],
+                          [60, 40],
+                          [70, 30],
+                          [80, 20],
+                        ] as const
+                      ).map(([a, b]) => (
+                        <button
+                          key={`${a}-${b}`}
+                          type="button"
+                          onClick={() => handleApplyTwoWayPreset(a, b)}
+                          className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer shrink-0 tabular-nums"
+                        >
+                          {a}/{b}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {groupMembers.map((friend) => {
+                    const pct = effectivePercentShares[friend.id] ?? 0;
+                    const isPinned = pinnedPercentIds.includes(friend.id);
+                    return (
+                      <div
+                        key={friend.id}
+                        className="bg-surface-container rounded-xl p-3 flex flex-col gap-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Avatar friend={friend} sizeClass="w-8 h-8" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="font-label text-xs font-bold text-on-surface truncate">
+                                  {friend.isSelf
+                                    ? `${friend.name} (You)`
+                                    : friend.name}
+                                </p>
+                                {groupMembers.length > 2 &&
+                                  pinnedPercentIds.length > 0 && (
+                                    <span
+                                      className={`text-[10px] font-label font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
+                                        isPinned
+                                          ? 'bg-charcoal text-electric-lime'
+                                          : 'bg-surface-card text-on-surface-muted'
+                                      }`}
+                                    >
+                                      {isPinned ? 'Custom' : 'Auto'}
+                                    </span>
+                                  )}
+                              </div>
+                              <p className="font-mono text-[11px] text-success font-semibold tabular-nums">
+                                {formatINR((totalBillAmount * pct) / 100, true)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {groupMembers.length > 1 && pct > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const { nextMap, nextPinned } =
+                                    rebalanceSplitPercentages(
+                                      activeMemberIds,
+                                      effectivePercentShares,
+                                      pinnedPercentIds,
+                                      friend.id,
+                                      0
+                                    );
+                                  setPercentShares(nextMap);
+                                  setPinnedPercentIds(nextPinned);
+                                  triggerHaptic('light');
+                                }}
+                                aria-label={`Exclude ${friend.name} (set 0%)`}
+                                className="px-2 py-1 rounded-full bg-surface-card text-on-surface-muted border border-outline font-label text-[10px] font-bold hover:text-on-surface cursor-pointer"
+                              >
+                                0%
+                              </button>
+                            )}
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              max="100"
+                              step="any"
+                              placeholder="0"
+                              value={pct === 0 ? '' : pct}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const parsed =
+                                  raw === ''
+                                    ? 0
+                                    : Math.max(0, Math.min(100, Number(raw) || 0));
+                                const { nextMap, nextPinned } =
+                                  rebalanceSplitPercentages(
+                                    activeMemberIds,
+                                    effectivePercentShares,
+                                    pinnedPercentIds,
+                                    friend.id,
+                                    parsed
+                                  );
+                                setPercentShares(nextMap);
+                                setPinnedPercentIds(nextPinned);
+                              }}
+                              aria-label={`Percentage share for ${friend.name}`}
+                              className="w-18 min-h-[38px] rounded-xl border border-outline bg-surface-card px-2.5 py-1 text-right font-mono text-xs font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                            />
+                            <span className="font-label text-xs font-bold text-on-surface-muted">
+                              %
+                            </span>
+                          </div>
+                        </div>
+
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          step="1"
+                          value={Math.round(pct)}
+                          aria-label={`Adjust percentage slider for ${friend.name}`}
+                          onChange={(e) => {
+                            const parsed = Math.max(
+                              0,
+                              Math.min(100, Number(e.target.value) || 0)
+                            );
+                            const { nextMap, nextPinned } =
+                              rebalanceSplitPercentages(
                                 activeMemberIds,
                                 effectivePercentShares,
                                 pinnedPercentIds,
                                 friend.id,
-                                0
+                                parsed
                               );
-                              setPercentShares(nextMap);
-                              setPinnedPercentIds(nextPinned);
-                              triggerHaptic('light');
-                            }}
-                            aria-label={`Exclude ${friend.name} (set 0%)`}
-                            className="px-2 py-1 rounded-full bg-surface text-on-surface-muted border border-outline font-label text-[10px] font-bold hover:text-on-surface cursor-pointer"
-                          >
-                            0%
-                          </button>
-                        )}
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          max="100"
-                          step="any"
-                          placeholder="0"
-                          value={pct === 0 ? '' : pct}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            const parsed =
-                              raw === ''
-                                ? 0
-                                : Math.max(0, Math.min(100, Number(raw) || 0));
-                            const { nextMap, nextPinned } = rebalanceSplitPercentages(
-                              activeMemberIds,
-                              effectivePercentShares,
-                              pinnedPercentIds,
-                              friend.id,
-                              parsed
-                            );
                             setPercentShares(nextMap);
                             setPinnedPercentIds(nextPinned);
                           }}
-                          aria-label={`Percentage share for ${friend.name}`}
-                          className="w-20 min-h-[42px] rounded-xl border border-outline bg-surface px-3 py-1.5 text-right text-sm font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                          className="w-full h-2 rounded-full accent-[#A3E635] cursor-pointer"
                         />
-                        <span className="font-label text-xs font-bold text-on-surface-muted">
-                          %
-                        </span>
                       </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Panel: Itemized */}
+              {splitMode === 'itemized' && (
+                <div className="flex flex-col gap-2.5 pt-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="font-title text-sm font-bold text-on-surface">
+                      Tap friends on each item
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {items.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleSplitAllItemsEqually}
+                          className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          Split All Equally
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowAddItem((v) => !v)}
+                        className="px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                      >
+                        + Add Item
+                      </button>
                     </div>
-
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      step="1"
-                      value={Math.round(pct)}
-                      aria-label={`Adjust percentage slider for ${friend.name}`}
-                      onChange={(e) => {
-                        const parsed = Math.max(0, Math.min(100, Number(e.target.value) || 0));
-                        const { nextMap, nextPinned } = rebalanceSplitPercentages(
-                          activeMemberIds,
-                          effectivePercentShares,
-                          pinnedPercentIds,
-                          friend.id,
-                          parsed
-                        );
-                        setPercentShares(nextMap);
-                        setPinnedPercentIds(nextPinned);
-                      }}
-                      className="w-full h-2 rounded-full accent-[#D2FF3F] cursor-pointer"
-                    />
                   </div>
-                );
-              })}
+
+                  {showAddItem && (
+                    <div className="bg-surface-container rounded-2xl p-3 border border-outline flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newItemName}
+                        onChange={(e) => setNewItemName(e.target.value)}
+                        placeholder="Dish or item name"
+                        className="flex-1 min-w-0 rounded-xl border border-outline bg-surface-card px-3 py-2 text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        inputMode="decimal"
+                        value={newItemPrice}
+                        onChange={(e) => setNewItemPrice(e.target.value)}
+                        placeholder="₹"
+                        className="w-20 rounded-xl border border-outline bg-surface-card px-3 py-2 text-xs font-bold tabular-nums text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddLineItem}
+                        className="px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer shrink-0"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
+
+                  {items.length === 0 && !showAddItem && (
+                    <div className="bg-surface rounded-2xl p-4 border border-dashed border-outline text-center flex flex-col items-center gap-2">
+                      <PinguMascot
+                        mood="pizza"
+                        sizeClass="w-12 h-12"
+                        roundedClass="rounded-2xl"
+                        className="bg-surface-container border border-outline"
+                        bubblePlacement="top"
+                        fallbackIcon="local_pizza"
+                      />
+                      <p className="font-body text-xs text-on-surface-muted">
+                        No dishes or line items yet. Add items manually or scan/paste a receipt.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddItem(true)}
+                        className="px-4 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
+                      >
+                        + Add First Item
+                      </button>
+                    </div>
+                  )}
+
+                  {items.map((item) => {
+                    const activeCount = item.assignedTo.length;
+                    const perPerson =
+                      activeCount > 0 ? item.price / activeCount : item.price;
+
+                    return (
+                      <article
+                        key={item.id}
+                        className="bg-surface rounded-2xl p-3.5 border border-outline flex flex-col gap-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <h3 className="font-title text-sm font-bold text-on-surface-card truncate">
+                                {item.name}
+                              </h3>
+                              {items.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveItem(item.id)}
+                                  aria-label={`Remove ${item.name}`}
+                                  className="text-on-surface-muted hover:text-error transition-colors cursor-pointer shrink-0"
+                                >
+                                  <span className="material-symbols-outlined text-sm">
+                                    close
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                            <p className="font-body text-xs text-on-surface-muted tabular-nums">
+                              {activeCount > 0
+                                ? `${formatINR(perPerson, !Number.isInteger(perPerson))} each (${activeCount})`
+                                : 'Tap friends below'}
+                            </p>
+                          </div>
+                          <span className="font-headline text-base font-bold text-on-surface-card tabular-nums shrink-0">
+                            {formatINR(item.price, true)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                          {groupMembers.map((friend) => {
+                            const pressed = item.assignedTo.includes(friend.id);
+                            return (
+                              <button
+                                key={friend.id}
+                                type="button"
+                                aria-pressed={pressed}
+                                onClick={() => toggleItemAssignee(item.id, friend.id)}
+                                className={`px-3 py-1 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${
+                                  pressed
+                                    ? 'bg-electric-lime text-on-electric-lime'
+                                    : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
+                                }`}
+                              >
+                                {friend.isSelf ? 'You' : friend.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </section>
-          )}
 
-          {/* Smart Proportional GST & Delivery Toggle */}
-          <div className="flex items-center justify-between gap-2 bg-surface-card border border-outline rounded-[24px] p-4">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-[16px] clay-lilac flex items-center justify-center shrink-0">
-                <span
-                  className="material-symbols-outlined text-xl text-on-frost-lilac"
-                  aria-hidden="true"
-                >
-                  percent
-                </span>
+            {/* Smart Proportional GST & Delivery Toggle */}
+            <div className="flex items-center justify-between gap-2 bg-surface-card border border-outline rounded-[24px] p-4 shadow-sm">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-[16px] clay-lilac flex items-center justify-center shrink-0">
+                  <span
+                    className="material-symbols-outlined text-xl text-on-frost-lilac"
+                    aria-hidden="true"
+                  >
+                    percent
+                  </span>
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-title text-sm font-bold text-on-surface truncate">
+                    Split GST &amp; Delivery Proportionally
+                  </span>
+                  <span className="font-body text-xs text-on-surface-muted tabular-nums">
+                    {formatINR(taxAndFee, true)} tax + fee{' '}
+                    {proportionalTax ? 'weighted by order' : 'split equally'}
+                  </span>
+                </div>
               </div>
-              <div className="flex flex-col min-w-0">
-                <span className="font-title text-base font-bold text-on-surface truncate">
-                  Split GST &amp; Delivery Proportionally
-                </span>
-                <span className="font-body text-xs text-on-surface-muted tabular-nums">
-                  {formatINR(taxAndFee, true)} tax + fee{' '}
-                  {proportionalTax ? 'weighted by order' : 'split equally'}
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={proportionalTax}
-              onClick={() => setProportionalTax((v) => !v)}
-              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 cursor-pointer ${
-                proportionalTax ? 'bg-electric-lime' : 'bg-outline'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform duration-150 ${
-                  proportionalTax ? 'translate-x-5' : 'translate-x-0'
+              <button
+                type="button"
+                role="switch"
+                aria-checked={proportionalTax}
+                onClick={() => setProportionalTax((v) => !v)}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 cursor-pointer ${
+                  proportionalTax ? 'bg-electric-lime' : 'bg-outline'
                 }`}
-              />
-            </button>
-          </div>
-
-          {/* Repeat Monthly Toggle (Rent / Wi-Fi / Maid / Subscriptions) */}
-          <div className="flex items-center justify-between gap-2 bg-surface-card border border-outline rounded-[24px] p-4">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-[16px] clay-blue flex items-center justify-center shrink-0">
+              >
                 <span
-                  className="material-symbols-outlined text-xl text-on-frost-blue"
-                  aria-hidden="true"
-                >
-                  autorenew
-                </span>
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="font-title text-base font-bold text-on-surface truncate">
-                  Repeat Monthly
-                </span>
-                <span className="font-body text-xs text-on-surface-muted truncate">
-                  1-tap monthly clone for Rent, Wi-Fi &amp; Cook bills
-                </span>
-              </div>
+                  className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform duration-150 ${
+                    proportionalTax ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={recurringMonthly}
-              onClick={() => setRecurringMonthly((v) => !v)}
-              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 cursor-pointer ${
-                recurringMonthly ? 'bg-electric-lime' : 'bg-outline'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform duration-150 ${
-                  recurringMonthly ? 'translate-x-5' : 'translate-x-0'
+
+            {/* Repeat Monthly Toggle */}
+            <div className="flex items-center justify-between gap-2 bg-surface-card border border-outline rounded-[24px] p-4 shadow-sm">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-[16px] clay-blue flex items-center justify-center shrink-0">
+                  <span
+                    className="material-symbols-outlined text-xl text-on-frost-blue"
+                    aria-hidden="true"
+                  >
+                    autorenew
+                  </span>
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-title text-sm font-bold text-on-surface truncate">
+                    Repeat Monthly
+                  </span>
+                  <span className="font-body text-xs text-on-surface-muted truncate">
+                    1-tap monthly clone for Rent, Wi-Fi &amp; Cook bills
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={recurringMonthly}
+                onClick={() => setRecurringMonthly((v) => !v)}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 cursor-pointer ${
+                  recurringMonthly ? 'bg-electric-lime' : 'bg-outline'
                 }`}
-              />
-            </button>
-          </div>
-
-          {/* Live Per-Person Preview Strip */}
-          <div className="bg-surface-container rounded-[20px] p-3.5 border border-outline flex flex-wrap items-center justify-between gap-2">
-            <span className="font-label text-xs font-bold text-on-surface-container">
-              Live Split:
-            </span>
-            <div className="flex flex-wrap items-center gap-3">
-              {groupMembers.map((m) => (
+              >
                 <span
-                  key={m.id}
-                  className="font-body text-xs text-on-surface-container tabular-nums"
-                >
-                  <strong>{m.name}:</strong> {formatINR(calculatedShares[m.id] || 0, true)}
-                </span>
-              ))}
+                  className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform duration-150 ${
+                    recurringMonthly ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
             </div>
-          </div>
 
-          {validationError && (
-            <p className="text-xs font-bold text-error bg-warning-soft px-4 py-2.5 rounded-2xl border border-outline">
-              {validationError}
-            </p>
-          )}
+            {/* Live Per-Person Preview Strip */}
+            <div className="bg-surface-container rounded-[20px] p-3.5 border border-outline flex flex-wrap items-center justify-between gap-2">
+              <span className="font-label text-xs font-bold text-on-surface-container">
+                Live Split:
+              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                {groupMembers.map((m) => (
+                  <span
+                    key={m.id}
+                    className="font-body text-xs text-on-surface-container tabular-nums"
+                  >
+                    <strong>{m.isSelf ? 'You' : m.name}:</strong>{' '}
+                    {formatINR(calculatedShares[m.id] || 0, true)}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {validationError && (
+              <p className="text-xs font-bold text-error bg-warning-soft px-4 py-2.5 rounded-2xl border border-outline">
+                {validationError}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
       </div>
 
       {/* Non-overlapping Bottom CTA Footer */}
@@ -1832,9 +2043,11 @@ export function AddSplitBill({
           onClick={handleGenerateSettlement}
           className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-lg transition-transform duration-150 hover:bg-lime-deep active:scale-95 cursor-pointer"
         >
-          <span>{editingBill ? 'Save Bill Changes' : 'Generate Settlement Card'}</span>
           <span className="material-symbols-outlined text-xl" aria-hidden="true">
-            arrow_forward
+            {entryMode === 'ocr' ? 'bolt' : 'check'}
+          </span>
+          <span>
+            {editingBill ? 'Save Bill Changes' : 'Generate Settlement Card'}
           </span>
         </button>
       </div>

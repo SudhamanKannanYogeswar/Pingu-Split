@@ -42,6 +42,7 @@ interface SmartSettlementProps {
   onEditBill: (bill: Bill) => void;
   onDeleteBill: (billId: string) => void;
   onCloneRecurringBill: (billId: string) => void;
+  onEditGroup: (groupId: string) => void;
   onRenameGroup: (groupId: string, newName: string) => boolean;
   onTogglePaid: (
     groupId: string,
@@ -108,6 +109,7 @@ export function SmartSettlement({
   onEditBill,
   onDeleteBill,
   onCloneRecurringBill,
+  onEditGroup,
   onRenameGroup,
   onTogglePaid,
   onToggleLiveSync,
@@ -533,11 +535,8 @@ export function SmartSettlement({
 
               <button
                 type="button"
-                onClick={() => {
-                  setGroupNameDraft(group.name);
-                  setRenamingGroup(true);
-                }}
-                aria-label={`Rename group ${group.name}`}
+                onClick={() => onEditGroup(group.id)}
+                aria-label={`Edit group ${group.name}`}
                 className="flex items-center gap-1.5 min-w-0 group text-left cursor-pointer"
               >
                 <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface truncate">

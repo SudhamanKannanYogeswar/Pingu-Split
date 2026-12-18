@@ -514,6 +514,149 @@ export function usePinguStore() {
     return true;
   }, []);
 
+  const updateGroup = useCallback(
+    (
+      groupId: string,
+      payload: {
+        name: string;
+        description?: string;
+        icon: string;
+        clay: ClayVariant;
+        memberIds: string[];
+        newFriendName?: string;
+        newFriendUpi?: string;
+      }
+    ): boolean => {
+      const cleanName = payload.name.trim().slice(0, 80);
+      if (!cleanName) return false;
+      const now = Date.now();
+      lastSyncedSigRef.current.delete(groupId);
+
+      let extraFriend: Friend | null = null;
+      const rawNewName = payload.newFriendName
+        ? cleanFriendDisplayName(payload.newFriendName)
+        : '';
+      if (
+        rawNewName.length > 0 &&
+        !findDuplicateFriendByName(friendsRef.current, rawNewName)
+      ) {
+        extraFriend = {
+          id: `friend-${now}`,
+          name: rawNewName,
+          upiId:
+            payload.newFriendUpi?.trim() ||
+            `${rawNewName.toLowerCase().replace(/[^a-z0-9]/g, '')}@okaxis`,
+        };
+      }
+
+      if (extraFriend) {
+        friendsRef.current = [...friendsRef.current, extraFriend];
+      }
+
+      setState((prev) => {
+        const target = prev.groups.find((g) => g.id === groupId);
+        if (!target) return prev;
+
+        const safeExtra =
+          extraFriend && !findDuplicateFriendByName(prev.friends, extraFriend.name)
+            ? extraFriend
+            : null;
+        const nextFriends = safeExtra ? [...prev.friends, safeExtra] : prev.friends;
+
+        // Protect any member already involved in existing bills for this group
+        const billParticipantIds = new Set<string>();
+        prev.bills
+          .filter((b) => b.groupId === groupId)
+          .forEach((b) => {
+            if (b.paidBy) billParticipantIds.add(b.paidBy);
+            b.participantIds.forEach((id) => billParticipantIds.add(id));
+          });
+
+        const rawIds = Array.from(
+          new Set([
+            ...payload.memberIds,
+            ...(safeExtra ? [safeExtra.id] : []),
+            ...Array.from(billParticipantIds),
+          ])
+        );
+
+        const seenNames = new Set<string>();
+        const memberIds = rawIds.filter((id) => {
+          const match = nextFriends.find((f) => f.id === id);
+          if (!match) return false;
+          const norm = normalizeFriendName(match.name);
+          if (seenNames.has(norm)) return false;
+          seenNames.add(norm);
+          return true;
+        });
+
+        const finalMemberIds =
+          memberIds.length > 0 ? memberIds : target.memberIds;
+        const note = payload.description?.trim();
+        const subtitle = note
+          ? `${finalMemberIds.length} member${finalMemberIds.length === 1 ? '' : 's'} • ${note}`
+          : `${finalMemberIds.length} member${finalMemberIds.length === 1 ? '' : 's'} • Updated`;
+
+        const activity: ActivityEntry = {
+          id: `act-${now}`,
+          type: 'group_renamed',
+          groupId,
+          title:
+            target.name !== cleanName
+              ? `Updated & renamed "${cleanName}"`
+              : `Updated ${cleanName}`,
+          detail: `${finalMemberIds.length} members`,
+          timestamp: now,
+        };
+
+        return {
+          ...prev,
+          friends: nextFriends,
+          groups: prev.groups.map((g) =>
+            g.id === groupId
+              ? {
+                  ...g,
+                  name: cleanName,
+                  icon: payload.icon,
+                  clay: payload.clay,
+                  memberIds: finalMemberIds,
+                  subtitle,
+                  updatedAtLabel: note || 'Updated just now',
+                  updatedAt: now,
+                }
+              : g
+          ),
+          activities: [activity, ...prev.activities],
+        };
+      });
+
+      return true;
+    },
+    []
+  );
+
+  const deleteGroup = useCallback((groupId: string): boolean => {
+    lastSyncedSigRef.current.delete(groupId);
+    setState((prev) => {
+      const target = prev.groups.find((g) => g.id === groupId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        groups: prev.groups.filter((g) => g.id !== groupId),
+        bills: prev.bills.filter((b) => b.groupId !== groupId),
+        paidTransferKeys: prev.paidTransferKeys.filter(
+          (k) => !k.startsWith(`${groupId}:`)
+        ),
+        guestFlaggedTransferKeys: prev.guestFlaggedTransferKeys.filter(
+          (k) => !k.startsWith(`${groupId}:`)
+        ),
+        liveSyncGroupIds: prev.liveSyncGroupIds.filter((id) => id !== groupId),
+        activities: prev.activities.filter((a) => a.groupId !== groupId),
+      };
+    });
+    return true;
+  }, []);
+
   const updateBill = useCallback(
     (billId: string, billInput: Omit<Bill, 'id' | 'createdAt'>): void => {
       const now = Date.now();
@@ -960,6 +1103,8 @@ export function usePinguStore() {
     cloneRecurringBill,
     createGroup,
     renameGroup,
+    updateGroup,
+    deleteGroup,
     toggleTransferPaid,
     flagTransferByGuest,
     guestAddExpense,

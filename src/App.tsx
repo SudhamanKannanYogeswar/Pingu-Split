@@ -90,6 +90,8 @@ export default function App() {
     cloneRecurringBill,
     createGroup,
     renameGroup,
+    updateGroup,
+    deleteGroup,
     toggleTransferPaid,
     guestAddExpense,
     guestFlagTransferPaid,
@@ -111,7 +113,10 @@ export default function App() {
   const [showSplash, setShowSplash] = useState<boolean>(
     () => getInitialScreen().kind !== 'guest-preview'
   );
-  const [showNewTrip, setShowNewTrip] = useState(false);
+  const [groupModal, setGroupModal] = useState<{
+    mode: 'create' | 'edit';
+    groupId?: string;
+  } | null>(null);
   const [showAutoSettle, setShowAutoSettle] = useState(false);
   const [showTuneModal, setShowTuneModal] = useState(false);
   const [showTutorial, setShowTutorial] = useState<boolean>(
@@ -147,8 +152,8 @@ export default function App() {
         setPendingDashboardTarget(null);
         return true;
       }
-      if (showNewTrip) {
-        setShowNewTrip(false);
+      if (groupModal) {
+        setGroupModal(null);
         return true;
       }
       if (showAutoSettle) {
@@ -195,7 +200,7 @@ export default function App() {
       }
       return false;
     });
-  }, [screen, showNewTrip, showAutoSettle, showTuneModal, showTutorial, pendingDashboardTarget]);
+  }, [screen, groupModal, showAutoSettle, showTuneModal, showTutorial, pendingDashboardTarget]);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -272,7 +277,7 @@ export default function App() {
             onOpenAddBill={(mode, gId) => openAddBill(mode, gId)}
             onOpenGroupSettlement={openSettlement}
             onOpenGroupsTab={() => setScreen({ kind: 'tab', tab: 'groups' })}
-            onOpenNewTrip={() => setShowNewTrip(true)}
+            onOpenNewTrip={() => setGroupModal({ mode: 'create' })}
             onOpenAutoSettle={() => setShowAutoSettle(true)}
             onOpenTuneSettings={() => setShowTuneModal(true)}
             onOpenDashboard={() =>
@@ -304,7 +309,8 @@ export default function App() {
             }
             dashboardUnlocked={isDashboardUnlocked}
             onOpenAddBill={(gId) => openAddBill('manual', gId)}
-            onOpenNewTrip={() => setShowNewTrip(true)}
+            onOpenNewTrip={() => setGroupModal({ mode: 'create' })}
+            onEditGroup={(gId) => setGroupModal({ mode: 'edit', groupId: gId })}
             onRenameGroup={renameGroup}
             onNotify={notify}
           />
@@ -384,6 +390,7 @@ export default function App() {
             onCloneRecurringBill={(billId) => {
               cloneRecurringBill(billId);
             }}
+            onEditGroup={(gId) => setGroupModal({ mode: 'edit', groupId: gId })}
             onRenameGroup={renameGroup}
             onTogglePaid={(gId, fromId, toId, amount, existingTransferId) => {
               toggleTransferPaid(gId, fromId, toId, amount, existingTransferId);
@@ -438,7 +445,7 @@ export default function App() {
             }
             onOpenSettle={(gId) => openSettlement(gId)}
             onOpenAddBill={(gId) => openAddBill('manual', gId)}
-            onOpenNewTrip={() => setShowNewTrip(true)}
+            onOpenNewTrip={() => setGroupModal({ mode: 'create' })}
             onNotify={notify}
           />
         )}
@@ -493,15 +500,42 @@ export default function App() {
       )}
 
       {/* Modals */}
-      {showNewTrip && (
+      {groupModal && (
         <NewTripModal
           friends={state.friends}
-          onClose={() => setShowNewTrip(false)}
+          groups={state.groups}
+          bills={state.bills}
+          settings={state.settings}
+          initialMode={groupModal.mode}
+          initialGroupId={groupModal.groupId}
+          onClose={() => setGroupModal(null)}
           onAddFriend={addFriend}
+          onUpdateSettings={updateSettings}
           onCreateGroup={(payload) => {
             const created = createGroup(payload);
             notify(`Created ${created.name}`);
             void maybeShowPolicySafeInterstitial('trip_created');
+          }}
+          onUpdateGroup={(gId, payload) => {
+            const ok = updateGroup(gId, payload);
+            if (ok) {
+              notify(`Updated "${payload.name.trim()}"`);
+            }
+            return ok;
+          }}
+          onDeleteGroup={(gId) => {
+            const targetName = state.groups.find((g) => g.id === gId)?.name || 'Group';
+            const ok = deleteGroup(gId);
+            if (ok) {
+              notify(`Deleted "${targetName}"`);
+              if (
+                (screen.kind === 'settlement' && screen.groupId === gId) ||
+                (screen.kind === 'dashboard' && screen.groupId === gId)
+              ) {
+                setScreen({ kind: 'tab', tab: 'groups' });
+              }
+            }
+            return ok;
           }}
         />
       )}

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ClayVariant, Friend, PinguSettings, PinguState } from '../types/pingu';
+import { Bill, ClayVariant, Friend, Group, PinguSettings, PinguState } from '../types/pingu';
 import { triggerHaptic } from '../utils/mobileFeedback';
 import {
   cleanFriendDisplayName,
@@ -15,8 +15,14 @@ import { PinguMascot } from './PinguMascot';
 
 interface NewTripModalProps {
   friends: Friend[];
+  groups: Group[];
+  bills: Bill[];
+  settings: PinguSettings;
+  initialMode?: 'create' | 'edit';
+  initialGroupId?: string;
   onClose: () => void;
   onAddFriend: (name: string, upiId: string) => Friend | null;
+  onUpdateSettings: (partial: Partial<PinguSettings>) => void;
   onCreateGroup: (payload: {
     name: string;
     description: string;
@@ -26,42 +32,163 @@ interface NewTripModalProps {
     newFriendName?: string;
     newFriendUpi?: string;
   }) => void;
+  onUpdateGroup: (
+    groupId: string,
+    payload: {
+      name: string;
+      description?: string;
+      icon: string;
+      clay: ClayVariant;
+      memberIds: string[];
+      newFriendName?: string;
+      newFriendUpi?: string;
+    }
+  ) => boolean;
+  onDeleteGroup: (groupId: string) => boolean;
 }
 
-const GROUP_ICONS: { icon: string; label: string; clay: ClayVariant }[] = [
-  { icon: 'beach_access', label: 'Trip', clay: 'blue' },
-  { icon: 'lunch_dining', label: 'Food', clay: 'lilac' },
+const GROUP_ICONS: { icon: string; altIcons?: string[]; label: string; clay: ClayVariant }[] = [
+  { icon: 'flight_takeoff', altIcons: ['beach_access'], label: 'Trip', clay: 'blue' },
+  { icon: 'lunch_dining', altIcons: ['restaurant'], label: 'Food', clay: 'lilac' },
   { icon: 'home', label: 'Flat', clay: 'lime' },
   { icon: 'celebration', label: 'Party', clay: 'frost' },
 ];
 
+function matchVibePresetIndex(icon: string): number {
+  const idx = GROUP_ICONS.findIndex(
+    (p) => p.icon === icon || p.altIcons?.includes(icon)
+  );
+  return idx >= 0 ? idx : 0;
+}
+
 export function NewTripModal({
   friends,
+  groups,
+  bills,
+  settings,
+  initialMode = 'create',
+  initialGroupId,
   onClose,
   onAddFriend,
+  onUpdateSettings,
   onCreateGroup,
+  onUpdateGroup,
+  onDeleteGroup,
 }: NewTripModalProps) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [selectedPreset, setSelectedPreset] = useState(0);
-  const [selectedMembers, setSelectedMembers] = useState<string[]>(
-    friends.slice(0, 4).map((f) => f.id)
+  const hasGroups = groups.length > 0;
+  const resolvedInitialMode: 'create' | 'edit' =
+    initialMode === 'edit' && hasGroups ? 'edit' : 'create';
+  const defaultEditGroup =
+    groups.find((g) => g.id === initialGroupId) || groups[0] || null;
+
+  const [mode, setMode] = useState<'create' | 'edit'>(resolvedInitialMode);
+  const [editingGroupId, setEditingGroupId] = useState<string>(
+    defaultEditGroup?.id || ''
   );
+
+  const activeEditingGroup =
+    groups.find((g) => g.id === editingGroupId) || defaultEditGroup;
+
+  const [name, setName] = useState(() =>
+    resolvedInitialMode === 'edit' && defaultEditGroup
+      ? defaultEditGroup.name
+      : ''
+  );
+  const [description, setDescription] = useState(() =>
+    resolvedInitialMode === 'edit' && defaultEditGroup
+      ? defaultEditGroup.updatedAtLabel === 'Just now' ||
+        defaultEditGroup.updatedAtLabel === 'Updated just now'
+        ? ''
+        : defaultEditGroup.updatedAtLabel
+      : ''
+  );
+  const [selectedPreset, setSelectedPreset] = useState(() =>
+    resolvedInitialMode === 'edit' && defaultEditGroup
+      ? matchVibePresetIndex(defaultEditGroup.icon)
+      : 0
+  );
+  const [selectedMembers, setSelectedMembers] = useState<string[]>(() => {
+    if (resolvedInitialMode === 'edit' && defaultEditGroup) {
+      return defaultEditGroup.memberIds;
+    }
+    const self = friends.find((f) => f.isSelf);
+    const initial = friends.slice(0, 4).map((f) => f.id);
+    if (self && !initial.includes(self.id)) {
+      return [self.id, ...initial.slice(0, 3)];
+    }
+    return initial;
+  });
+
   const [newFriendName, setNewFriendName] = useState('');
   const [newFriendUpi, setNewFriendUpi] = useState('');
+  const [showOptionalUpi, setShowOptionalUpi] = useState(false);
   const [friendError, setFriendError] = useState('');
   const [error, setError] = useState('');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  const loadGroupIntoForm = (targetGroup: Group | undefined) => {
+    if (!targetGroup) return;
+    setEditingGroupId(targetGroup.id);
+    setName(targetGroup.name);
+    setDescription(
+      targetGroup.updatedAtLabel === 'Just now' ||
+        targetGroup.updatedAtLabel === 'Updated just now'
+        ? ''
+        : targetGroup.updatedAtLabel
+    );
+    setSelectedPreset(matchVibePresetIndex(targetGroup.icon));
+    setSelectedMembers(targetGroup.memberIds);
+    setError('');
+    setFriendError('');
+    setConfirmingDelete(false);
+  };
+
+  const switchMode = (nextMode: 'create' | 'edit') => {
+    if (nextMode === 'edit' && !hasGroups) return;
+    setMode(nextMode);
+    setError('');
+    setFriendError('');
+    setConfirmingDelete(false);
+    if (nextMode === 'edit') {
+      loadGroupIntoForm(activeEditingGroup || groups[0]);
+    } else {
+      setName('');
+      setDescription('');
+      setSelectedPreset(0);
+      setSelectedMembers(friends.slice(0, 4).map((f) => f.id));
+    }
+  };
+
+  const lockedMemberIds =
+    mode === 'edit' && activeEditingGroup
+      ? new Set(
+          bills
+            .filter((b) => b.groupId === activeEditingGroup.id)
+            .flatMap((b) => [b.paidBy, ...b.participantIds])
+        )
+      : new Set<string>();
 
   const handleQuickAddFriend = () => {
     const clean = cleanFriendDisplayName(newFriendName);
     if (!clean) return;
+    if (/^\d+(\.\d+)?$/.test(clean)) {
+      setFriendError('Enter a friend’s name, not a number.');
+      triggerHaptic('light');
+      return;
+    }
     const duplicate = findDuplicateFriendByName(friends, clean);
     if (duplicate) {
       const alreadySelected = selectedMembers.includes(duplicate.id);
+      if (!alreadySelected) {
+        setSelectedMembers((prev) => [...prev, duplicate.id]);
+        setNewFriendName('');
+        setNewFriendUpi('');
+        setFriendError('');
+        triggerHaptic('success');
+        return;
+      }
       setFriendError(
-        alreadySelected
-          ? `"${duplicate.name}" is already in this group. Add a last initial (e.g. "${clean} S.") to keep names distinct.`
-          : `"${duplicate.name}" is already saved above — tap their chip to include them, or add an initial (e.g. "${clean} S.").`
+        `"${duplicate.name}" is already in this group. Add a last initial (e.g. "${clean} S.") to keep names distinct.`
       );
       triggerHaptic('light');
       return;
@@ -86,24 +213,35 @@ export function NewTripModal({
 
   const toggleMember = (id: string) => {
     setFriendError('');
-    setSelectedMembers((prev) => {
-      if (prev.includes(id)) {
-        return prev.length > 1 ? prev.filter((m) => m !== id) : prev;
+    const target = friends.find((f) => f.id === id);
+    if (selectedMembers.includes(id)) {
+      if (target?.isSelf) return;
+      if (lockedMemberIds.has(id)) {
+        setFriendError(
+          `${target?.name || 'This member'} is part of active bills in this group. Edit or delete those bills first.`
+        );
+        triggerHaptic('light');
+        return;
       }
-      const target = friends.find((f) => f.id === id);
-      if (target) {
-        const dupSelected = prev.some((mId) => {
-          const existing = friends.find((f) => f.id === mId);
-          return existing && normalizeFriendName(existing.name) === normalizeFriendName(target.name);
-        });
-        if (dupSelected) {
-          setFriendError(`Another member named "${target.name}" is already in this group.`);
-          triggerHaptic('light');
-          return prev;
-        }
+      if (selectedMembers.length <= 1) return;
+      setSelectedMembers((prev) => prev.filter((m) => m !== id));
+      return;
+    }
+    if (target) {
+      const dupSelected = selectedMembers.some((mId) => {
+        const existing = friends.find((f) => f.id === mId);
+        return (
+          existing &&
+          normalizeFriendName(existing.name) === normalizeFriendName(target.name)
+        );
+      });
+      if (dupSelected) {
+        setFriendError(`Another member named "${target.name}" is already in this group.`);
+        triggerHaptic('light');
+        return;
       }
-      return [...prev, id];
-    });
+    }
+    setSelectedMembers((prev) => [...prev, id]);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -114,6 +252,11 @@ export function NewTripModal({
     }
     const cleanPendingFriend = cleanFriendDisplayName(newFriendName);
     if (cleanPendingFriend) {
+      if (/^\d+(\.\d+)?$/.test(cleanPendingFriend)) {
+        setFriendError('Enter a friend’s name, not a number.');
+        triggerHaptic('light');
+        return;
+      }
       const duplicate = findDuplicateFriendByName(friends, cleanPendingFriend);
       if (duplicate) {
         setFriendError(
@@ -130,174 +273,440 @@ export function NewTripModal({
       return;
     }
     const preset = GROUP_ICONS[selectedPreset];
-    onCreateGroup({
-      name,
-      description,
-      icon: preset.icon,
-      clay: preset.clay,
-      memberIds: selectedMembers,
-      newFriendName: cleanPendingFriend,
-      newFriendUpi: upiCheck.cleaned,
-    });
+    if (mode === 'edit' && activeEditingGroup) {
+      onUpdateGroup(activeEditingGroup.id, {
+        name,
+        description,
+        icon: preset.icon,
+        clay: preset.clay,
+        memberIds: selectedMembers,
+        newFriendName: cleanPendingFriend,
+        newFriendUpi: upiCheck.cleaned,
+      });
+    } else {
+      onCreateGroup({
+        name,
+        description,
+        icon: preset.icon,
+        clay: preset.clay,
+        memberIds: selectedMembers,
+        newFriendName: cleanPendingFriend,
+        newFriendUpi: upiCheck.cleaned,
+      });
+    }
     triggerHaptic('success');
     onClose();
   };
 
+  const selectedFriendsList = selectedMembers
+    .map((id) => friends.find((f) => f.id === id))
+    .filter((f): f is Friend => Boolean(f));
+  const unselectedFriendsList = friends.filter(
+    (f) => !selectedMembers.includes(f.id)
+  );
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-charcoal/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="new-trip-title"
+      aria-labelledby="group-editor-title"
     >
-      <div className="w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <PinguMascot
-              mood="goa"
-              sizeClass="w-11 h-11"
-              roundedClass="rounded-2xl"
-              className="bg-frost-blue border border-outline"
-              bubblePlacement="bottom-start"
-              fallbackIcon="beach_access"
-            />
-            <h2 id="new-trip-title" className="font-headline text-xl font-bold text-on-surface truncate">
-              New Trip / Group
-            </h2>
-          </div>
+      <div className="w-full max-w-[430px] bg-surface rounded-t-[24px] sm:rounded-[24px] border border-outline shadow-xl flex flex-col max-h-[92vh] overflow-hidden">
+        {/* Header */}
+        <header className="px-4 pt-4 pb-2 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="touch-target w-11 h-11 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
+            className="touch-target w-10 h-10 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-xl">close</span>
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div>
-            <label className="block font-label text-xs font-bold text-on-surface-muted mb-1.5">
-              Group Name
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setError('');
-              }}
-              placeholder="e.g. Pondicherry Roadtrip"
-              className="w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-            />
-            {error && <p className="mt-1 text-xs font-medium text-error">{error}</p>}
-          </div>
-
-          <div>
-            <label className="block font-label text-xs font-bold text-on-surface-muted mb-1.5">
-              Short Note
-            </label>
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Stay, fuel & cafes"
-              className="w-full rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-            />
-          </div>
-
-          <div>
-            <span className="block font-label text-xs font-bold text-on-surface-muted mb-1.5">
-              Category Icon
+            <span className="material-symbols-outlined text-xl" aria-hidden="true">
+              close
             </span>
-            <div className="grid grid-cols-4 gap-2">
-              {GROUP_ICONS.map((preset, idx) => (
+          </button>
+
+          <h2
+            id="group-editor-title"
+            className="font-headline text-xl font-bold text-on-surface tracking-tight truncate"
+          >
+            {mode === 'edit' ? 'Edit Group' : 'Create Group'}
+          </h2>
+
+          <PinguMascot
+            mood={mode === 'edit' ? 'goa' : 'wave'}
+            sizeClass="w-10 h-10"
+            roundedClass="rounded-full"
+            className="bg-surface-container border border-outline"
+            bubblePlacement="bottom-end"
+            fallbackIcon="groups"
+          />
+        </header>
+
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-2 flex flex-col gap-3.5">
+            {/* Mode Switcher: Create New vs Edit Existing */}
+            {hasGroups && (
+              <div
+                className="bg-surface-container rounded-full p-1 grid grid-cols-2 gap-1 border border-outline"
+                role="tablist"
+                aria-label="Group form mode"
+              >
                 <button
-                  key={preset.icon}
                   type="button"
-                  onClick={() => setSelectedPreset(idx)}
-                  className={`py-2.5 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition-colors ${
-                    selectedPreset === idx
-                      ? 'bg-electric-lime border-lime-deep text-on-electric-lime'
-                      : 'bg-surface border-outline text-on-surface-muted'
+                  role="tab"
+                  aria-selected={mode === 'create'}
+                  onClick={() => switchMode('create')}
+                  className={`py-2 px-3 rounded-full font-label text-xs font-bold text-center transition-colors cursor-pointer whitespace-nowrap ${
+                    mode === 'create'
+                      ? 'bg-charcoal text-on-charcoal'
+                      : 'text-on-surface-muted hover:text-on-surface'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-xl">{preset.icon}</span>
-                  <span className="font-label text-[11px] font-bold">{preset.label}</span>
+                  Create New
                 </button>
-              ))}
-            </div>
-          </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'edit'}
+                  onClick={() => switchMode('edit')}
+                  className={`py-2 px-3 rounded-full font-label text-xs font-bold text-center transition-colors cursor-pointer truncate ${
+                    mode === 'edit'
+                      ? 'bg-charcoal text-on-charcoal'
+                      : 'text-on-surface-muted hover:text-on-surface'
+                  }`}
+                >
+                  Edit &ldquo;{activeEditingGroup?.name || groups[0]?.name}&rdquo;
+                </button>
+              </div>
+            )}
 
-          <div>
-            <span className="block font-label text-xs font-bold text-on-surface-muted mb-1.5">
-              Members ({selectedMembers.length})
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {friends.map((friend) => {
-                const active = selectedMembers.includes(friend.id);
-                return (
+            {/* Quick group selector when editing among multiple groups */}
+            {mode === 'edit' && groups.length > 1 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {groups.map((g) => (
                   <button
-                    key={friend.id}
+                    key={g.id}
                     type="button"
-                    onClick={() => toggleMember(friend.id)}
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-charcoal text-on-charcoal border-charcoal'
-                        : 'bg-surface border-outline text-on-surface-muted'
+                    onClick={() => loadGroupIntoForm(g)}
+                    className={`px-3 py-1.5 rounded-full font-label text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                      g.id === activeEditingGroup?.id
+                        ? 'bg-charcoal text-electric-lime'
+                        : 'bg-surface-card border border-outline text-on-surface-muted hover:text-on-surface'
                     }`}
                   >
-                    <Avatar friend={friend} sizeClass="w-5 h-5" />
-                    <span>{friend.isSelf ? `${friend.name} (You)` : friend.name}</span>
+                    {g.name}
                   </button>
-                );
-              })}
-            </div>
-          </div>
+                ))}
+              </div>
+            )}
 
-          <div className="p-3 rounded-xl bg-surface border border-outline flex flex-col gap-2">
-            <span className="font-label text-xs font-bold text-on-surface">
-              Quick-Add Friend (No OTP or Login)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={newFriendName}
-                onChange={(e) => {
-                  setNewFriendName(e.target.value);
-                  setFriendError('');
-                }}
-                placeholder="Friend name"
-                className="flex-1 min-w-0 rounded-lg border border-outline bg-surface-card px-2.5 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-              />
-              <input
-                type="text"
-                value={newFriendUpi}
-                onChange={(e) => setNewFriendUpi(e.target.value)}
-                placeholder="UPI (optional)"
-                className="w-28 rounded-lg border border-outline bg-surface-card px-2.5 py-2 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-              />
+            {/* Group Name & Vibe Picker */}
+            <section
+              aria-label="Group details"
+              className="bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-3.5"
+            >
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="group-name-input"
+                  className="font-title text-sm font-bold text-on-surface-card"
+                >
+                  Group Name
+                </label>
+                <input
+                  id="group-name-input"
+                  type="text"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setError('');
+                  }}
+                  placeholder="e.g. Goa Trip, Flatmates"
+                  className="w-full min-h-[44px] rounded-xl bg-surface-container border border-outline px-3.5 py-2.5 font-body text-sm font-semibold text-on-surface placeholder:text-on-surface-muted/70 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                />
+                {error && <p className="text-xs font-semibold text-error">{error}</p>}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="group-note-input"
+                  className="font-label text-xs font-bold text-on-surface-muted"
+                >
+                  Short Note (optional)
+                </label>
+                <input
+                  id="group-note-input"
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="e.g. Stay, fuel & cafes"
+                  className="w-full min-h-[40px] rounded-xl bg-surface border border-outline px-3.5 py-2 font-body text-xs font-medium text-on-surface placeholder:text-on-surface-muted/70 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="font-label text-xs font-bold text-on-surface-muted">
+                  Pick a group vibe
+                </span>
+                <div className="grid grid-cols-4 gap-2">
+                  {GROUP_ICONS.map((preset, idx) => (
+                    <button
+                      key={preset.icon}
+                      type="button"
+                      onClick={() => setSelectedPreset(idx)}
+                      className={`py-2.5 px-2 rounded-xl font-label text-xs font-bold flex flex-col items-center gap-1 cursor-pointer transition-colors ${
+                        selectedPreset === idx
+                          ? 'bg-electric-lime text-on-electric-lime shadow-xs'
+                          : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
+                      }`}
+                    >
+                      <span
+                        className="material-symbols-outlined text-xl"
+                        aria-hidden="true"
+                      >
+                        {preset.icon}
+                      </span>
+                      <span>{preset.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Squad Members (Zero-Login: Just Names!) */}
+            <section
+              aria-label="Squad members"
+              className="bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-title text-sm font-bold text-on-surface-card">
+                    Squad Members
+                  </h3>
+                  <p className="font-body text-xs text-on-surface-muted">
+                    No phone number or sign-up needed
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold tabular-nums shrink-0">
+                  {selectedMembers.length} added
+                </span>
+              </div>
+
+              {/* Quick Add Input */}
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  enterKeyHint="done"
+                  value={newFriendName}
+                  onChange={(e) => {
+                    setNewFriendName(e.target.value);
+                    setFriendError('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleQuickAddFriend();
+                    }
+                  }}
+                  placeholder="Type a friend's name..."
+                  className="flex-1 min-w-0 min-h-[42px] rounded-full bg-surface-container border border-outline px-4 py-2 font-body text-sm text-on-surface placeholder:text-on-surface-muted/70 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                />
+                <button
+                  type="button"
+                  onClick={handleQuickAddFriend}
+                  className="min-h-[42px] px-4 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+
+              {/* Optional UPI ID row */}
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalUpi((v) => !v)}
+                  className="font-label text-[11px] font-bold text-on-surface-muted hover:text-on-surface cursor-pointer"
+                >
+                  {showOptionalUpi ? 'Hide UPI field' : '+ Add UPI ID (optional)'}
+                </button>
+              </div>
+
+              {showOptionalUpi && (
+                <input
+                  type="text"
+                  value={newFriendUpi}
+                  onChange={(e) => {
+                    setNewFriendUpi(e.target.value);
+                    setFriendError('');
+                  }}
+                  placeholder="Friend UPI ID (e.g. name@okaxis)"
+                  className="w-full min-h-[40px] rounded-full bg-surface border border-outline px-4 py-2 font-mono text-xs text-on-surface placeholder:text-on-surface-muted/70 focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                />
+              )}
+
+              {friendError && (
+                <p className="text-xs font-medium text-error leading-snug">
+                  {friendError}
+                </p>
+              )}
+
+              {/* Active Member Chips */}
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {selectedFriendsList.map((friend) => {
+                  const locked = lockedMemberIds.has(friend.id);
+                  if (friend.isSelf) {
+                    return (
+                      <span
+                        key={friend.id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold"
+                      >
+                        <Avatar friend={friend} sizeClass="w-4 h-4" />
+                        <span>{friend.name === 'You' ? 'You' : `${friend.name} (You)`}</span>
+                      </span>
+                    );
+                  }
+                  return (
+                    <button
+                      key={friend.id}
+                      type="button"
+                      onClick={() => toggleMember(friend.id)}
+                      aria-label={
+                        locked
+                          ? `${friend.name} has active bills`
+                          : `Remove ${friend.name} from group`
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer transition-transform active:scale-95"
+                    >
+                      <span>{friend.name}</span>
+                      {!locked && (
+                        <span
+                          className="material-symbols-outlined text-sm"
+                          aria-hidden="true"
+                        >
+                          close
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Quick tap from existing saved squad */}
+              {unselectedFriendsList.length > 0 && (
+                <div className="pt-2 border-t border-outline flex flex-col gap-1.5">
+                  <span className="font-label text-[11px] font-bold text-on-surface-muted">
+                    Saved squad — tap to include:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {unselectedFriendsList.map((friend) => (
+                      <button
+                        key={friend.id}
+                        type="button"
+                        onClick={() => toggleMember(friend.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-muted hover:text-on-surface font-label text-xs font-bold cursor-pointer transition-colors"
+                      >
+                        <span>+ {friend.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Simple Default Toggle: Auto-simplify debts */}
+            <div className="bg-surface-card rounded-[24px] p-4 border border-outline flex items-center justify-between gap-3">
+              <div>
+                <p className="font-title text-sm font-bold text-on-surface-card">
+                  Auto-simplify debts
+                </p>
+                <p className="font-body text-xs text-on-surface-muted">
+                  Minimize UPI transfers automatically
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={handleQuickAddFriend}
-                className="px-3 py-2 rounded-lg bg-charcoal text-on-charcoal font-label text-xs font-bold shrink-0 cursor-pointer"
+                role="switch"
+                aria-checked={settings.autoSimplifyDebts}
+                onClick={() =>
+                  onUpdateSettings({
+                    autoSimplifyDebts: !settings.autoSimplifyDebts,
+                  })
+                }
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
+                  settings.autoSimplifyDebts ? 'bg-electric-lime' : 'bg-surface-container border border-outline'
+                }`}
               >
-                + Add
+                <span
+                  className={`inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform ${
+                    settings.autoSimplifyDebts ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
               </button>
             </div>
-            {friendError && (
-              <p className="text-[11px] font-medium text-error leading-snug">
-                {friendError}
-              </p>
+
+            {/* Delete Group (Only visible in Edit mode) */}
+            {mode === 'edit' && activeEditingGroup && (
+              <div className="flex flex-col gap-2">
+                {confirmingDelete ? (
+                  <div className="p-3 rounded-[20px] bg-warning-soft border border-outline flex items-center justify-between gap-2">
+                    <span className="font-label text-xs font-bold text-on-warning-soft">
+                      Delete &ldquo;{activeEditingGroup.name}&rdquo; &amp; its bills?
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingDelete(false)}
+                        className="px-3 py-1.5 rounded-full bg-surface-card text-on-surface font-label text-xs font-bold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDeleteGroup(activeEditingGroup.id);
+                          triggerHaptic('success');
+                          onClose();
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-error text-on-error font-label text-xs font-bold cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(true)}
+                    className="w-full py-3 rounded-full bg-warning-soft text-on-warning-soft font-label text-sm font-bold flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer"
+                  >
+                    <span
+                      className="material-symbols-outlined text-xl"
+                      aria-hidden="true"
+                    >
+                      delete
+                    </span>
+                    <span>Delete &ldquo;{activeEditingGroup.name}&rdquo; Group</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
-          <button
-            type="submit"
-            className="w-full py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-md hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
-          >
-            Create Group
-          </button>
+          {/* Docked Bottom CTA */}
+          <div className="px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] bg-surface border-t border-outline/60 shrink-0">
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-lg hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-xl" aria-hidden="true">
+                check_circle
+              </span>
+              <span>{mode === 'edit' ? 'Save Changes' : 'Create Group'}</span>
+            </button>
+          </div>
         </form>
       </div>
     </div>

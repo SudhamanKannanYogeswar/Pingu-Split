@@ -29,6 +29,7 @@ interface GroupsViewProps {
   dashboardUnlocked: boolean;
   onOpenAddBill: (groupId: string) => void;
   onOpenNewTrip: () => void;
+  onEditGroup: (groupId: string) => void;
   onRenameGroup: (groupId: string, newName: string) => boolean;
   onNotify: (msg: string) => void;
 }
@@ -40,6 +41,7 @@ export function GroupsView({
   dashboardUnlocked,
   onOpenAddBill,
   onOpenNewTrip,
+  onEditGroup,
   onRenameGroup,
   onNotify,
 }: GroupsViewProps) {
@@ -217,11 +219,8 @@ export function GroupsView({
                           </h2>
                           <button
                             type="button"
-                            onClick={() => {
-                              setRenamingGroupId(group.id);
-                              setRenameDraft(group.name);
-                            }}
-                            aria-label={`Rename ${group.name}`}
+                            onClick={() => onEditGroup(group.id)}
+                            aria-label={`Edit ${group.name}`}
                             className="w-7 h-7 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-container inline-flex items-center justify-center shrink-0 cursor-pointer"
                           >
                             <span className="material-symbols-outlined text-sm">edit</span>
