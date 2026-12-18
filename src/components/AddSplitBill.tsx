@@ -243,6 +243,7 @@ export function AddSplitBill({
   const [showTextParser, setShowTextParser] = useState(false);
   const [receiptTextInput, setReceiptTextInput] = useState('');
   const [showRewardedScanModal, setShowRewardedScanModal] = useState(false);
+  const [showScanSourceModal, setShowScanSourceModal] = useState(false);
   const [ocrUnlocked, setOcrUnlocked] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [scanningPreview, setScanningPreview] = useState<{
@@ -266,6 +267,18 @@ export function AddSplitBill({
       validationRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }, [validationError]);
+
+  useEffect(() => {
+    if (!showScanSourceModal && !showNewGroupModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showScanSourceModal) setShowScanSourceModal(false);
+        if (showNewGroupModal) setShowNewGroupModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showScanSourceModal, showNewGroupModal]);
 
   const trimmedFriendInput = inlineFriendName.trim();
   const numericFriendEntry = /^\d+(\.\d+)?$/.test(trimmedFriendInput)
@@ -956,12 +969,12 @@ export function AddSplitBill({
           </button>
         </div>
 
-        {entryMode === 'ocr' ? (
+        {entryMode === 'ocr' && (localReceiptPreview || items.length > 0) ? (
           <button
             type="button"
             disabled={ocrBusy}
-            onClick={() => triggerScanFlow('camera')}
-            aria-label="Retake receipt photo"
+            onClick={() => setShowScanSourceModal(true)}
+            aria-label="Retake or choose another receipt"
             className="touch-target inline-flex items-center gap-1 px-3 h-11 rounded-full bg-surface-card border border-outline text-on-surface font-label text-xs font-bold shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-base" aria-hidden="true">
@@ -1024,53 +1037,38 @@ export function AddSplitBill({
                 aria-label="Bill amount and tax"
                 className="bg-charcoal text-on-charcoal rounded-[20px] px-3.5 py-2.5 shadow-sm flex flex-col gap-2"
               >
-                {/* Row 1: Group selector + New Group button + Date */}
-                <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1 min-w-0 flex-1">
-                    <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold max-w-[165px]">
-                      <span className="shrink-0">Group:</span>
-                      <select
-                        value={groupId}
-                        onChange={(e) => handleGroupChange(e.target.value)}
-                        aria-label="Select group"
-                        className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5"
-                      >
-                        {state.groups.length === 0 ? (
-                          <option value="" className="text-on-surface bg-surface-card">
-                            Quick Split
+                {/* Row 1: Group selector + Date */}
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold min-w-0 max-w-[65%]">
+                    <span className="shrink-0">Group:</span>
+                    <select
+                      value={groupId}
+                      onChange={(e) => handleGroupChange(e.target.value)}
+                      aria-label="Select group"
+                      className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5 min-w-0"
+                    >
+                      {onCreateGroup && (
+                        <option value="__new__" className="text-on-surface bg-surface-card font-bold">
+                          + New Group...
+                        </option>
+                      )}
+                      {state.groups.length === 0 ? (
+                        <option value="" className="text-on-surface bg-surface-card">
+                          Quick Split
+                        </option>
+                      ) : (
+                        state.groups.map((g) => (
+                          <option
+                            key={g.id}
+                            value={g.id}
+                            className="text-on-surface bg-surface-card"
+                          >
+                            {g.name}
                           </option>
-                        ) : (
-                          state.groups.map((g) => (
-                            <option
-                              key={g.id}
-                              value={g.id}
-                              className="text-on-surface bg-surface-card"
-                            >
-                              {g.name}
-                            </option>
-                          ))
-                        )}
-                        {onCreateGroup && (
-                          <option value="__new__" className="text-on-surface bg-surface-card font-bold">
-                            + New Group...
-                          </option>
-                        )}
-                      </select>
-                    </label>
-                    {onCreateGroup && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNewGroupError('');
-                          setShowNewGroupModal(true);
-                        }}
-                        aria-label="Create new group"
-                        className="px-2 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer shrink-0 whitespace-nowrap"
-                      >
-                        + New
-                      </button>
-                    )}
-                  </div>
+                        ))
+                      )}
+                    </select>
+                  </label>
 
                   <input
                     type="text"
@@ -1238,55 +1236,40 @@ export function AddSplitBill({
                   </div>
                 </div>
 
-                {/* Row 2: Group + New Group & Tax compact bar */}
-                <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/10 text-[11px]">
-                  <div className="flex items-center gap-1 min-w-0 flex-1">
-                    <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold max-w-[155px]">
-                      <span className="shrink-0">Group:</span>
-                      <select
-                        value={groupId}
-                        onChange={(e) => handleGroupChange(e.target.value)}
-                        aria-label="Select group"
-                        className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5"
-                      >
-                        {state.groups.length === 0 ? (
-                          <option value="" className="text-on-surface bg-surface-card">
-                            Quick Split
+                {/* Row 2: Group & Tax compact bar */}
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[11px]">
+                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold min-w-0 max-w-[58%]">
+                    <span className="shrink-0">Group:</span>
+                    <select
+                      value={groupId}
+                      onChange={(e) => handleGroupChange(e.target.value)}
+                      aria-label="Select group"
+                      className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5 min-w-0"
+                    >
+                      {onCreateGroup && (
+                        <option value="__new__" className="text-on-surface bg-surface-card font-bold">
+                          + New Group...
+                        </option>
+                      )}
+                      {state.groups.length === 0 ? (
+                        <option value="" className="text-on-surface bg-surface-card">
+                          Quick Split
+                        </option>
+                      ) : (
+                        state.groups.map((g) => (
+                          <option
+                            key={g.id}
+                            value={g.id}
+                            className="text-on-surface bg-surface-card"
+                          >
+                            {g.name}
                           </option>
-                        ) : (
-                          state.groups.map((g) => (
-                            <option
-                              key={g.id}
-                              value={g.id}
-                              className="text-on-surface bg-surface-card"
-                            >
-                              {g.name}
-                            </option>
-                          ))
-                        )}
-                        {onCreateGroup && (
-                          <option value="__new__" className="text-on-surface bg-surface-card font-bold">
-                            + New Group...
-                          </option>
-                        )}
-                      </select>
-                    </label>
-                    {onCreateGroup && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNewGroupError('');
-                          setShowNewGroupModal(true);
-                        }}
-                        aria-label="Create new group"
-                        className="px-2 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer shrink-0 whitespace-nowrap"
-                      >
-                        + New
-                      </button>
-                    )}
-                  </div>
+                        ))
+                      )}
+                    </select>
+                  </label>
 
-                  <label className="inline-flex items-center gap-1 text-outline font-medium">
+                  <label className="inline-flex items-center gap-1 text-outline font-medium shrink-0">
                     <span>Tax/Fee:</span>
                     <span className="inline-flex items-center bg-white/10 rounded-full px-2 py-0.5 text-on-charcoal">
                       <span className="text-electric-lime font-bold mr-0.5">₹</span>
@@ -1310,36 +1293,29 @@ export function AddSplitBill({
                   </label>
                 </div>
 
-                {/* Row 3: Camera / Gallery / Paste Text Pills */}
-                <div className="grid grid-cols-3 gap-1.5">
+                {/* Row 3: Single Scan Receipt CTA (Camera or Gallery chooser) + Paste Text */}
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     disabled={ocrBusy}
-                    onClick={() => triggerScanFlow('camera')}
-                    className="min-h-[40px] px-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-lime-deep transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    onClick={() => setShowScanSourceModal(true)}
+                    className="min-h-[44px] px-3 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-lime-deep active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-lime"
                   >
                     <span className="material-symbols-outlined text-base" aria-hidden="true">
                       photo_camera
                     </span>
-                    <span>{ocrBusy ? 'Reading' : 'Camera'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={ocrBusy}
-                    onClick={() => triggerScanFlow('gallery')}
-                    className="min-h-[40px] px-2 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-white/20 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
-                  >
-                    <span className="material-symbols-outlined text-base" aria-hidden="true">
-                      image
-                    </span>
-                    <span>Gallery</span>
+                    <span>{ocrBusy ? 'Reading...' : 'Scan Receipt'}</span>
                   </button>
                   <button
                     type="button"
                     disabled={ocrBusy}
                     aria-expanded={showTextParser}
                     onClick={() => setShowTextParser((v) => !v)}
-                    className="min-h-[40px] px-2 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
+                    className={`min-h-[44px] px-3 rounded-full font-label text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-lime ${
+                      showTextParser
+                        ? 'bg-white text-charcoal'
+                        : 'bg-white/10 text-on-charcoal hover:bg-white/20'
+                    }`}
                   >
                     <span className="material-symbols-outlined text-base" aria-hidden="true">
                       content_paste
@@ -1348,7 +1324,7 @@ export function AddSplitBill({
                   </button>
                 </div>
 
-                {ocrBusy ? (
+                {ocrBusy && (
                   <div
                     role="status"
                     className="px-2.5 py-1.5 rounded-xl bg-white/10 text-electric-lime flex items-center justify-center gap-1.5"
@@ -1359,22 +1335,6 @@ export function AddSplitBill({
                     <span className="font-label text-[11px] font-bold">
                       Running on-device OCR (images stay on your phone)...
                     </span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    <span className="text-[11px] font-bold text-outline shrink-0">
-                      On-device samples:
-                    </span>
-                    {SAMPLE_RECEIPTS.map((sample) => (
-                      <button
-                        key={sample.id}
-                        type="button"
-                        onClick={() => applySampleReceipt(sample.id)}
-                        className="px-2.5 py-0.5 rounded-full bg-white/10 text-on-charcoal font-label text-[11px] font-bold whitespace-nowrap hover:bg-electric-lime hover:text-on-electric-lime transition-colors cursor-pointer shrink-0"
-                      >
-                        {sample.label}
-                      </button>
-                    ))}
                   </div>
                 )}
 
@@ -2229,6 +2189,99 @@ export function AddSplitBill({
             }
           }}
         />
+      )}
+
+      {showScanSourceModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="scan-source-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowScanSourceModal(false);
+          }}
+        >
+          <div className="bg-surface-card w-full sm:max-w-sm rounded-t-[28px] sm:rounded-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-outline shadow-xl flex flex-col gap-3">
+            <div className="w-10 h-1 rounded-full bg-outline mx-auto sm:hidden" aria-hidden="true" />
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2
+                  id="scan-source-title"
+                  className="font-headline text-base font-bold text-on-surface"
+                >
+                  Scan Receipt
+                </h2>
+                <p className="font-body text-xs text-on-surface-muted">
+                  100% on-device · Photos never leave your phone
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowScanSourceModal(false)}
+                aria-label="Close scan options"
+                className="touch-target w-11 h-11 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer hover:bg-outline/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+              >
+                <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowScanSourceModal(false);
+                  triggerScanFlow('camera');
+                }}
+                className="w-full min-h-[56px] px-4 py-3 rounded-2xl bg-electric-lime text-on-electric-lime flex items-center gap-3 text-left transition-transform duration-150 hover:bg-lime-deep active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+              >
+                <span className="w-10 h-10 rounded-full bg-charcoal text-electric-lime flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-xl" aria-hidden="true">
+                    photo_camera
+                  </span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-title text-sm font-bold leading-tight">
+                    Open Camera
+                  </span>
+                  <span className="block font-body text-xs opacity-80">
+                    Snap a fresh photo of your bill
+                  </span>
+                </span>
+                <span className="material-symbols-outlined text-lg shrink-0" aria-hidden="true">
+                  chevron_right
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowScanSourceModal(false);
+                  triggerScanFlow('gallery');
+                }}
+                className="w-full min-h-[56px] px-4 py-3 rounded-2xl bg-surface-container border border-outline text-on-surface flex items-center gap-3 text-left transition-transform duration-150 hover:bg-outline/30 active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+              >
+                <span className="w-10 h-10 rounded-full bg-charcoal text-electric-lime flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-xl" aria-hidden="true">
+                    photo_library
+                  </span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-title text-sm font-bold leading-tight">
+                    Open Gallery
+                  </span>
+                  <span className="block font-body text-xs text-on-surface-muted">
+                    Choose a receipt photo or screenshot
+                  </span>
+                </span>
+                <span className="material-symbols-outlined text-lg text-on-surface-muted shrink-0" aria-hidden="true">
+                  chevron_right
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {showNewGroupModal && (
