@@ -210,7 +210,7 @@ export default function App() {
   };
 
   const openAddBill = (
-    entryMode: EntryMode = 'ocr',
+    entryMode: EntryMode = 'manual',
     groupId?: string,
     editingBill?: Bill
   ) => {
@@ -391,7 +391,7 @@ export default function App() {
               setScreen({ kind: 'tab', tab: screen.returnTab || 'home' });
               void maybeShowPolicySafeInterstitial('settlement_exit');
             }}
-            onAddBillToGroup={(gId) => openAddBill('ocr', gId)}
+            onAddBillToGroup={(gId) => openAddBill('manual', gId)}
             onEditBill={(bill) => openAddBill(bill.entryMode, bill.groupId, bill)}
             onDeleteBill={deleteBill}
             onCloneRecurringBill={(billId) => {
@@ -502,7 +502,7 @@ export default function App() {
         <BottomNav
           activeTab={currentTab}
           onSelectTab={(tab) => setScreen({ kind: 'tab', tab })}
-          onOpenAddBill={() => openAddBill('ocr')}
+          onOpenAddBill={() => openAddBill('manual')}
         />
       )}
 

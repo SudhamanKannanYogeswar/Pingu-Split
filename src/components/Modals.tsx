@@ -1000,6 +1000,8 @@ interface TuneModalProps {
 }
 
 export function TuneModal({ settings, onUpdateSettings, onClose }: TuneModalProps) {
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   return (
     <div
       className="fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -1050,35 +1052,51 @@ export function TuneModal({ settings, onUpdateSettings, onClose }: TuneModalProp
           </button>
         </label>
 
-        <label className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-surface border border-outline cursor-pointer">
-          <div>
-            <p className="font-title text-sm font-bold text-on-surface">
-              Proportional GST &amp; Delivery
-            </p>
-            <p className="font-body text-xs text-on-surface-muted">
-              Weight tax &amp; delivery fees by each person&apos;s food order
-            </p>
-          </div>
+        <div className="flex flex-col gap-2">
           <button
             type="button"
-            role="switch"
-            aria-checked={settings.defaultProportionalTax}
-            onClick={() =>
-              onUpdateSettings({
-                defaultProportionalTax: !settings.defaultProportionalTax,
-              })
-            }
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
-              settings.defaultProportionalTax ? 'bg-electric-lime' : 'bg-outline'
-            }`}
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-on-surface-muted hover:text-on-surface hover:bg-surface-container/70 font-label text-xs font-bold transition-colors cursor-pointer"
           >
-            <span
-              className={`inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform ${
-                settings.defaultProportionalTax ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
+            <span>Advanced options</span>
+            <span className="material-symbols-outlined text-base" aria-hidden="true">
+              {showAdvanced ? 'expand_less' : 'expand_more'}
+            </span>
           </button>
-        </label>
+
+          {showAdvanced && (
+            <label className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-surface border border-outline cursor-pointer">
+              <div>
+                <p className="font-title text-sm font-bold text-on-surface">
+                  Proportional GST &amp; Delivery
+                </p>
+                <p className="font-body text-xs text-on-surface-muted">
+                  Weight tax &amp; delivery fees by each person&apos;s food order
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.defaultProportionalTax}
+                onClick={() =>
+                  onUpdateSettings({
+                    defaultProportionalTax: !settings.defaultProportionalTax,
+                  })
+                }
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
+                  settings.defaultProportionalTax ? 'bg-electric-lime' : 'bg-outline'
+                }`}
+              >
+                <span
+                  className={`inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform ${
+                    settings.defaultProportionalTax ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </label>
+          )}
+        </div>
 
         <button
           type="button"

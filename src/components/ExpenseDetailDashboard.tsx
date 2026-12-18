@@ -479,7 +479,7 @@ export function ExpenseDetailDashboard({
                         Tax &amp; Delivery Fee
                       </p>
                       <p className="font-body text-xs text-on-surface-muted">
-                        {bill.proportionalTax ? 'Proportional to order' : 'Split equally'}
+                        Tax, GST &amp; delivery charges
                       </p>
                     </div>
                     <span className="font-title text-sm font-bold text-on-surface tabular-nums shrink-0">
