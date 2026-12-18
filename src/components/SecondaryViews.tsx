@@ -168,84 +168,109 @@ export function GroupsView({
             {items.map(({ group, settlement }) => (
               <div
                 key={group.id}
-                className="bg-surface-card rounded-[22px] p-3.5 border border-outline shadow-sm flex flex-col gap-2.5"
+                className="bg-surface-card rounded-[22px] p-3.5 border border-outline shadow-sm hover:border-lime-deep transition-colors flex flex-col gap-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div className="w-10 h-10 rounded-[14px] clay-blue flex items-center justify-center shrink-0">
-                      <span className="material-symbols-outlined text-lg text-on-frost-blue">
-                        {group.icon}
-                      </span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      {renamingGroupId === group.id ? (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            if (onRenameGroup(group.id, renameDraft)) {
-                              triggerHaptic('success');
-                              onNotify(`Renamed group to "${renameDraft.trim()}"`);
-                            }
-                            setRenamingGroupId(null);
-                          }}
-                          className="flex items-center gap-1"
+                  {renamingGroupId === group.id ? (
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className="w-10 h-10 rounded-[14px] clay-blue flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-lg text-on-frost-blue" aria-hidden="true">
+                          {group.icon}
+                        </span>
+                      </div>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (onRenameGroup(group.id, renameDraft)) {
+                            triggerHaptic('success');
+                            onNotify(`Renamed group to "${renameDraft.trim()}"`);
+                          }
+                          setRenamingGroupId(null);
+                        }}
+                        className="flex items-center gap-1 min-w-0 flex-1"
+                      >
+                        <input
+                          type="text"
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          aria-label="New group name"
+                          autoFocus
+                          className="min-w-0 flex-1 rounded-lg border border-outline bg-surface px-2 py-1 text-base sm:text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                        />
+                        <button
+                          type="submit"
+                          className="px-2 py-1 rounded-lg bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold cursor-pointer shrink-0"
                         >
-                          <input
-                            type="text"
-                            value={renameDraft}
-                            onChange={(e) => setRenameDraft(e.target.value)}
-                            aria-label="New group name"
-                            autoFocus
-                            className="min-w-0 flex-1 rounded-lg border border-outline bg-surface px-2 py-1 text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-                          />
-                          <button
-                            type="submit"
-                            className="px-2 py-1 rounded-lg bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold cursor-pointer shrink-0"
-                          >
-                            Save
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setRenamingGroupId(null)}
-                            className="px-1.5 py-1 rounded-lg bg-surface-container text-on-surface-muted font-label text-[11px] font-bold cursor-pointer shrink-0"
-                          >
-                            Cancel
-                          </button>
-                        </form>
-                      ) : (
-                        <div className="flex items-center gap-1 min-w-0">
-                          <h2 className="font-title text-sm font-bold text-on-surface truncate">
-                            {group.name}
-                          </h2>
-                          <button
-                            type="button"
-                            onClick={() => onEditGroup(group.id)}
-                            aria-label={`Edit ${group.name}`}
-                            className="w-7 h-7 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-container inline-flex items-center justify-center shrink-0 cursor-pointer"
-                          >
-                            <span className="material-symbols-outlined text-sm">edit</span>
-                          </button>
-                        </div>
-                      )}
-                      <p className="font-body text-[11px] text-on-surface-muted truncate">
-                        {group.memberIds.length} member
-                        {group.memberIds.length === 1 ? '' : 's'} • {group.updatedAtLabel}
-                      </p>
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRenamingGroupId(null)}
+                          className="px-1.5 py-1 rounded-lg bg-surface-container text-on-surface-muted font-label text-[11px] font-bold cursor-pointer shrink-0"
+                        >
+                          Cancel
+                        </button>
+                      </form>
                     </div>
-                  </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        onOpenGroupSettlement(group.id);
+                      }}
+                      aria-label={`Open group ${group.name}`}
+                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+                    >
+                      <div className="w-10 h-10 rounded-[14px] clay-blue flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-lg text-on-frost-blue" aria-hidden="true">
+                          {group.icon}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="font-title text-sm font-bold text-on-surface truncate">
+                          {group.name}
+                        </h2>
+                        <p className="font-body text-[11px] text-on-surface-muted truncate">
+                          {group.memberIds.length} member
+                          {group.memberIds.length === 1 ? '' : 's'} • {group.updatedAtLabel}
+                        </p>
+                      </div>
+                    </button>
+                  )}
 
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full font-label text-[11px] font-bold shrink-0 ${
-                      settlement.isSettled
-                        ? 'bg-electric-lime text-on-electric-lime'
-                        : 'bg-warning-soft text-on-warning-soft'
-                    }`}
-                  >
-                    {settlement.isSettled ? 'Settled' : 'Pending'}
-                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onEditGroup(group.id)}
+                      aria-label={`Edit ${group.name}`}
+                      className="w-8 h-8 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-container inline-flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                        edit
+                      </span>
+                    </button>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-label text-[11px] font-bold shrink-0 ${
+                        settlement.isSettled
+                          ? 'bg-electric-lime text-on-electric-lime'
+                          : 'bg-warning-soft text-on-warning-soft'
+                      }`}
+                    >
+                      {settlement.isSettled ? 'Settled' : 'Pending'}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1.5 border-t border-outline">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onOpenGroupSettlement(group.id);
+                  }}
+                  aria-label={`View ${group.name} bills and settlements`}
+                  className="flex items-center justify-between pt-1.5 border-t border-outline w-full text-left cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+                >
                   <div className="flex -space-x-2">
                     {group.memberIds.slice(0, 4).map((mId) => (
                       <Avatar
@@ -256,23 +281,31 @@ export function GroupsView({
                       />
                     ))}
                   </div>
-                  <span className="font-headline text-base font-bold tabular-nums text-on-surface">
-                    {formatINR(settlement.totalSpent)}
-                  </span>
-                </div>
+                  <div className="inline-flex items-center gap-1">
+                    <span className="font-headline text-base font-bold tabular-nums text-on-surface">
+                      {formatINR(settlement.totalSpent)}
+                    </span>
+                    <span
+                      className="material-symbols-outlined text-base text-on-surface-muted"
+                      aria-hidden="true"
+                    >
+                      chevron_right
+                    </span>
+                  </div>
+                </button>
 
                 <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
                     onClick={() => onOpenAddBill(group.id)}
-                    className="py-1.5 px-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[38px] py-1.5 px-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
                   >
                     + Bill
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenDashboard(group.id)}
-                    className="py-1.5 px-2 rounded-full bg-frost-blue text-on-frost-blue font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                    className="min-h-[38px] py-1.5 px-2 rounded-full bg-frost-blue text-on-frost-blue font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
                   >
                     <span className="material-symbols-outlined text-xs" aria-hidden="true">
                       analytics
@@ -282,9 +315,9 @@ export function GroupsView({
                   <button
                     type="button"
                     onClick={() => onOpenGroupSettlement(group.id)}
-                    className="py-1.5 px-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                    className="min-h-[38px] py-1.5 px-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
                   >
-                    Settle
+                    <span>View Group</span>
                   </button>
                 </div>
               </div>

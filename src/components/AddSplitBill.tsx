@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PinguMascotId, SAMPLE_RECEIPTS } from '../data/seedData';
-import { Bill, BillItem, EntryMode, Friend, PinguState, SplitMode } from '../types/pingu';
+import { Bill, BillItem, ClayVariant, EntryMode, Friend, Group, PinguState, SplitMode } from '../types/pingu';
 import { parseReceiptTextSmart, scanReceiptImageLocally } from '../utils/localOcr';
 import { triggerHaptic } from '../utils/mobileFeedback';
 import {
@@ -26,6 +26,13 @@ const QUICK_MERCHANTS: { label: string; value: string }[] = [
   { label: 'Uber', value: 'Uber Ride' },
   { label: 'Rent', value: 'Monthly Rent' },
   { label: 'Groceries', value: 'Groceries' },
+];
+
+const QUICK_GROUP_VIBES: { label: string; icon: string; clay: ClayVariant }[] = [
+  { label: 'Trip', icon: 'flight_takeoff', clay: 'blue' },
+  { label: 'Food', icon: 'lunch_dining', clay: 'lilac' },
+  { label: 'Flat', icon: 'home', clay: 'lime' },
+  { label: 'Party', icon: 'celebration', clay: 'frost' },
 ];
 
 interface SavedBillDraft {
@@ -72,6 +79,13 @@ interface AddSplitBillProps {
   editingBill?: Bill;
   onBack: () => void;
   onAddFriend: (name: string, upiId: string) => Friend | null;
+  onCreateGroup?: (payload: {
+    name: string;
+    description: string;
+    icon: string;
+    clay: ClayVariant;
+    memberIds: string[];
+  }) => Group;
   onSaveAndSettle: (bill: Omit<Bill, 'id' | 'createdAt'>) => void;
 }
 
@@ -82,6 +96,7 @@ export function AddSplitBill({
   editingBill,
   onBack,
   onAddFriend,
+  onCreateGroup,
   onSaveAndSettle,
 }: AddSplitBillProps) {
   const initialDraft = useMemo(
@@ -204,6 +219,18 @@ export function AddSplitBill({
   const [inlineFriendName, setInlineFriendName] = useState('');
   const [inlineFriendError, setInlineFriendError] = useState('');
   const [existingMatchToInclude, setExistingMatchToInclude] = useState<Friend | null>(null);
+  const [showNewGroupModal, setShowNewGroupModal] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupVibeIdx, setNewGroupVibeIdx] = useState(0);
+  const [newGroupMemberIds, setNewGroupMemberIds] = useState<string[]>(() => {
+    const selfId = state.friends.find((f) => f.isSelf)?.id;
+    const base = state.friends.slice(0, 4).map((f) => f.id);
+    if (selfId && !base.includes(selfId)) {
+      return [selfId, ...base.slice(0, 3)];
+    }
+    return base;
+  });
+  const [newGroupError, setNewGroupError] = useState('');
 
   // On-device receipt OCR state (images remain strictly local)
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -301,18 +328,61 @@ export function AddSplitBill({
     }
   };
 
+  const applyGroupSelection = (nextGroup: Group) => {
+    setGroupId(nextGroup.id);
+    setParticipantIds(nextGroup.memberIds);
+    setPinnedPercentIds([]);
+    setPercentShares(buildEqualPercentages(nextGroup.memberIds));
+    setExactAmounts({});
+    if (!nextGroup.memberIds.includes(paidBy)) {
+      setPaidBy(nextGroup.memberIds[0] || 'self');
+    }
+  };
+
   const handleGroupChange = (nextGroupId: string) => {
+    if (nextGroupId === '__new__') {
+      setNewGroupError('');
+      setShowNewGroupModal(true);
+      return;
+    }
     setGroupId(nextGroupId);
     const nextGroup = state.groups.find((g) => g.id === nextGroupId);
     if (nextGroup) {
-      setParticipantIds(nextGroup.memberIds);
-      setPinnedPercentIds([]);
-      setPercentShares(buildEqualPercentages(nextGroup.memberIds));
-      setExactAmounts({});
-      if (!nextGroup.memberIds.includes(paidBy)) {
-        setPaidBy(nextGroup.memberIds[0] || 'self');
-      }
+      applyGroupSelection(nextGroup);
     }
+  };
+
+  const handleCreateInlineGroup = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newGroupName.trim();
+    if (!clean) {
+      setNewGroupError('Enter a group name (e.g. Goa Trip or Flatmates).');
+      triggerHaptic('light');
+      return;
+    }
+    if (!onCreateGroup) return;
+    const vibe = QUICK_GROUP_VIBES[newGroupVibeIdx] || QUICK_GROUP_VIBES[0];
+    const selfId = state.friends.find((f) => f.isSelf)?.id;
+    const members = Array.from(
+      new Set([
+        ...(selfId ? [selfId] : []),
+        ...(newGroupMemberIds.length > 0
+          ? newGroupMemberIds
+          : state.friends.slice(0, 2).map((f) => f.id)),
+      ])
+    );
+    const created = onCreateGroup({
+      name: clean,
+      description: 'Created from quick split',
+      icon: vibe.icon,
+      clay: vibe.clay,
+      memberIds: members,
+    });
+    applyGroupSelection(created);
+    setShowNewGroupModal(false);
+    setNewGroupName('');
+    setNewGroupError('');
+    triggerHaptic('success');
   };
 
   const itemsSubtotal = useMemo(
@@ -954,40 +1024,60 @@ export function AddSplitBill({
                 aria-label="Bill amount and tax"
                 className="bg-charcoal text-on-charcoal rounded-[20px] px-3.5 py-2.5 shadow-sm flex flex-col gap-2"
               >
-                {/* Row 1: Group selector + Date */}
-                <div className="flex items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold max-w-[62%]">
-                    <span className="shrink-0">Group:</span>
-                    <select
-                      value={groupId}
-                      onChange={(e) => handleGroupChange(e.target.value)}
-                      aria-label="Select group"
-                      className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5"
-                    >
-                      {state.groups.length === 0 ? (
-                        <option value="" className="text-on-surface bg-surface-card">
-                          Quick Split
-                        </option>
-                      ) : (
-                        state.groups.map((g) => (
-                          <option
-                            key={g.id}
-                            value={g.id}
-                            className="text-on-surface bg-surface-card"
-                          >
-                            {g.name}
+                {/* Row 1: Group selector + New Group button + Date */}
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1 min-w-0 flex-1">
+                    <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold max-w-[165px]">
+                      <span className="shrink-0">Group:</span>
+                      <select
+                        value={groupId}
+                        onChange={(e) => handleGroupChange(e.target.value)}
+                        aria-label="Select group"
+                        className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5"
+                      >
+                        {state.groups.length === 0 ? (
+                          <option value="" className="text-on-surface bg-surface-card">
+                            Quick Split
                           </option>
-                        ))
-                      )}
-                    </select>
-                  </label>
+                        ) : (
+                          state.groups.map((g) => (
+                            <option
+                              key={g.id}
+                              value={g.id}
+                              className="text-on-surface bg-surface-card"
+                            >
+                              {g.name}
+                            </option>
+                          ))
+                        )}
+                        {onCreateGroup && (
+                          <option value="__new__" className="text-on-surface bg-surface-card font-bold">
+                            + New Group...
+                          </option>
+                        )}
+                      </select>
+                    </label>
+                    {onCreateGroup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewGroupError('');
+                          setShowNewGroupModal(true);
+                        }}
+                        aria-label="Create new group"
+                        className="px-2 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        + New
+                      </button>
+                    )}
+                  </div>
 
                   <input
                     type="text"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     aria-label="Bill date"
-                    className="font-body text-[11px] text-outline tabular-nums bg-transparent text-right w-24 focus:outline-none focus:text-white"
+                    className="font-body text-[11px] text-outline tabular-nums bg-transparent text-right w-22 focus:outline-none focus:text-white shrink-0"
                   />
                 </div>
 
@@ -1148,33 +1238,53 @@ export function AddSplitBill({
                   </div>
                 </div>
 
-                {/* Row 2: Group & Tax compact bar */}
-                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[11px]">
-                  <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold max-w-[56%]">
-                    <span className="shrink-0">Group:</span>
-                    <select
-                      value={groupId}
-                      onChange={(e) => handleGroupChange(e.target.value)}
-                      aria-label="Select group"
-                      className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5"
-                    >
-                      {state.groups.length === 0 ? (
-                        <option value="" className="text-on-surface bg-surface-card">
-                          Quick Split
-                        </option>
-                      ) : (
-                        state.groups.map((g) => (
-                          <option
-                            key={g.id}
-                            value={g.id}
-                            className="text-on-surface bg-surface-card"
-                          >
-                            {g.name}
+                {/* Row 2: Group + New Group & Tax compact bar */}
+                <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/10 text-[11px]">
+                  <div className="flex items-center gap-1 min-w-0 flex-1">
+                    <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold max-w-[155px]">
+                      <span className="shrink-0">Group:</span>
+                      <select
+                        value={groupId}
+                        onChange={(e) => handleGroupChange(e.target.value)}
+                        aria-label="Select group"
+                        className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5"
+                      >
+                        {state.groups.length === 0 ? (
+                          <option value="" className="text-on-surface bg-surface-card">
+                            Quick Split
                           </option>
-                        ))
-                      )}
-                    </select>
-                  </label>
+                        ) : (
+                          state.groups.map((g) => (
+                            <option
+                              key={g.id}
+                              value={g.id}
+                              className="text-on-surface bg-surface-card"
+                            >
+                              {g.name}
+                            </option>
+                          ))
+                        )}
+                        {onCreateGroup && (
+                          <option value="__new__" className="text-on-surface bg-surface-card font-bold">
+                            + New Group...
+                          </option>
+                        )}
+                      </select>
+                    </label>
+                    {onCreateGroup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewGroupError('');
+                          setShowNewGroupModal(true);
+                        }}
+                        aria-label="Create new group"
+                        className="px-2 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        + New
+                      </button>
+                    )}
+                  </div>
 
                   <label className="inline-flex items-center gap-1 text-outline font-medium">
                     <span>Tax/Fee:</span>
@@ -2119,6 +2229,146 @@ export function AddSplitBill({
             }
           }}
         />
+      )}
+
+      {showNewGroupModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-new-group-title"
+        >
+          <form
+            onSubmit={handleCreateInlineGroup}
+            className="bg-surface-card w-full sm:max-w-md rounded-t-[28px] sm:rounded-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-outline shadow-xl flex flex-col gap-3.5 max-h-[85vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2
+                  id="quick-new-group-title"
+                  className="font-headline text-base font-bold text-on-surface"
+                >
+                  Create New Group
+                </h2>
+                <p className="font-body text-xs text-on-surface-muted">
+                  Your current bill entries stay intact
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewGroupModal(false)}
+                aria-label="Close new group sheet"
+                className="touch-target w-11 h-11 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+
+            <div>
+              <label
+                htmlFor="quick-new-group-name"
+                className="block font-label text-xs font-bold text-on-surface-muted mb-1"
+              >
+                Group Name
+              </label>
+              <input
+                id="quick-new-group-name"
+                type="text"
+                autoFocus
+                value={newGroupName}
+                onChange={(e) => {
+                  setNewGroupName(e.target.value);
+                  setNewGroupError('');
+                }}
+                placeholder="e.g. Goa Weekend, Office Lunch"
+                className="w-full min-h-[44px] rounded-xl border border-outline bg-surface px-3.5 py-2 text-base sm:text-sm font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+              />
+            </div>
+
+            <div>
+              <span className="block font-label text-xs font-bold text-on-surface-muted mb-1.5">
+                Group Vibe
+              </span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {QUICK_GROUP_VIBES.map((vibe, idx) => (
+                  <button
+                    key={vibe.label}
+                    type="button"
+                    onClick={() => setNewGroupVibeIdx(idx)}
+                    className={`min-h-[40px] py-1.5 px-2 rounded-xl font-label text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                      newGroupVibeIdx === idx
+                        ? 'bg-charcoal text-electric-lime'
+                        : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                      {vibe.icon}
+                    </span>
+                    <span>{vibe.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="block font-label text-xs font-bold text-on-surface-muted mb-1.5">
+                Members ({newGroupMemberIds.length})
+              </span>
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto no-scrollbar">
+                {state.friends.map((friend) => {
+                  const selected = newGroupMemberIds.includes(friend.id);
+                  return (
+                    <button
+                      key={friend.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        if (friend.isSelf) return;
+                        setNewGroupMemberIds((prev) =>
+                          prev.includes(friend.id)
+                            ? prev.filter((id) => id !== friend.id)
+                            : [...prev, friend.id]
+                        );
+                      }}
+                      className={`min-h-[36px] px-3 py-1 rounded-full font-label text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-electric-lime text-on-electric-lime'
+                          : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
+                      }`}
+                    >
+                      <Avatar friend={friend} sizeClass="w-5 h-5" />
+                      <span>{friend.isSelf ? 'You' : friend.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {newGroupError && (
+              <p role="alert" className="text-xs font-bold text-error">
+                {newGroupError}
+              </p>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowNewGroupModal(false)}
+                className="min-h-[44px] py-2.5 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="min-h-[44px] py-2.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold hover:bg-lime-deep cursor-pointer"
+              >
+                Create &amp; Select
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

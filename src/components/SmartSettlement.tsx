@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { isFirebaseConfigured } from '../config/firebaseConfig';
 import { PinguMascotId } from '../data/seedData';
 import {
@@ -141,6 +141,7 @@ export function SmartSettlement({
   const [savingImage, setSavingImage] = useState(false);
   const [savedCardPreviewUrl, setSavedCardPreviewUrl] = useState<string | null>(null);
   const [upiChooserTarget, setUpiChooserTarget] = useState<UpiChooserTarget | null>(null);
+  const billsSectionRef = useRef<HTMLElement | null>(null);
   const [rewardedPrompt, setRewardedPrompt] = useState<{
     kind: RewardedActionKind;
     pendingTheme?: ShareCardTheme;
@@ -272,6 +273,18 @@ export function SmartSettlement({
   }
 
   const replayHop = () => setHopKey((k) => k + 1);
+
+  const scrollToExistingBills = () => {
+    triggerHaptic('light');
+    if (mobileTab !== 'settle') {
+      setMobileTab('settle');
+      window.setTimeout(() => {
+        billsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else {
+      billsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const buildCardPayload = () => ({
     groupName: group.name,
@@ -482,7 +495,7 @@ export function SmartSettlement({
     : 'wave';
 
   return (
-    <div className="h-full flex flex-col gap-3 overflow-hidden">
+    <div className="h-full flex flex-col gap-3 overflow-hidden relative">
       {/* Contextual Header */}
       <header className="pt-safe pb-0.5 flex items-center justify-between gap-2 shrink-0">
         {renamingGroup ? (
@@ -605,7 +618,7 @@ export function SmartSettlement({
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-4 flex flex-col gap-4">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-24 flex flex-col gap-4">
         {/* At-a-Glance Group Balance Pulse Strip with Pingu */}
         <section
           aria-label="Group balance pulse"
@@ -635,8 +648,9 @@ export function SmartSettlement({
 
           <button
             type="button"
-            onClick={() => onAddBillToGroup(group.id)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold tabular-nums shrink-0 transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
+            onClick={scrollToExistingBills}
+            aria-label={`Jump to ${groupBills.length} existing bill${groupBills.length === 1 ? '' : 's'}`}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold tabular-nums shrink-0 transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer whitespace-nowrap"
           >
             <span
               className="material-symbols-outlined text-sm"
@@ -647,6 +661,9 @@ export function SmartSettlement({
             </span>
             <span>
               {groupBills.length} bill{groupBills.length === 1 ? '' : 's'}
+            </span>
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">
+              arrow_downward
             </span>
           </button>
         </section>
@@ -927,7 +944,12 @@ export function SmartSettlement({
             </section>
 
             {/* Bills in Group */}
-            <section aria-label={`Bills in ${group.name}`} className="flex flex-col gap-2.5">
+            <section
+              ref={billsSectionRef}
+              id="group-bills-section"
+              aria-label={`Bills in ${group.name}`}
+              className="flex flex-col gap-2.5 scroll-mt-2"
+            >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-headline text-lg font-bold text-on-surface truncate">
                   Bills in {group.name} ({groupBills.length})
@@ -1606,6 +1628,29 @@ export function SmartSettlement({
           }}
         />
       )}
+      {/* Floating Prominent Add New Bill CTA */}
+      {!renamingGroup &&
+        !showWaitingRadar &&
+        !upiChooserTarget &&
+        !savedCardPreviewUrl &&
+        !rewardedPrompt && (
+          <div className="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-0 right-0 flex justify-end px-1 z-30">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('medium');
+                onAddBillToGroup(group.id);
+              }}
+              aria-label={`Add new bill to ${group.name}`}
+              className="pointer-events-auto min-h-[50px] px-5 py-3 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-extrabold shadow-[0_10px_28px_rgba(17,20,19,0.28)] border-2 border-charcoal inline-flex items-center gap-2 hover:bg-lime-deep active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal cursor-pointer whitespace-nowrap"
+            >
+              <span className="material-symbols-outlined text-xl" aria-hidden="true">
+                add_circle
+              </span>
+              <span>Add Bill</span>
+            </button>
+          </div>
+        )}
     </div>
   );
 }

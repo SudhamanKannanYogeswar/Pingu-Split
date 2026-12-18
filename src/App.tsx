@@ -50,7 +50,7 @@ function readInitialDashboardUnlock(): number {
 type ActiveScreen =
   | { kind: 'tab'; tab: AppTab }
   | { kind: 'add-bill'; entryMode: EntryMode; groupId?: string; editingBill?: Bill }
-  | { kind: 'settlement'; groupId: string }
+  | { kind: 'settlement'; groupId: string; returnTab?: AppTab }
   | {
       kind: 'dashboard';
       groupId: string | 'all';
@@ -191,7 +191,7 @@ export default function App() {
         return true;
       }
       if (screen.kind === 'settlement') {
-        setScreen({ kind: 'tab', tab: 'home' });
+        setScreen({ kind: 'tab', tab: screen.returnTab || 'home' });
         return true;
       }
       if (screen.kind === 'tab' && screen.tab !== 'home') {
@@ -217,8 +217,8 @@ export default function App() {
     setScreen({ kind: 'add-bill', entryMode, groupId, editingBill });
   };
 
-  const openSettlement = (groupId: string) => {
-    setScreen({ kind: 'settlement', groupId });
+  const openSettlement = (groupId: string, returnTab?: AppTab) => {
+    setScreen({ kind: 'settlement', groupId, returnTab });
   };
 
   const navigateToDashboardTarget = (target: {
@@ -303,7 +303,7 @@ export default function App() {
         {screen.kind === 'tab' && screen.tab === 'groups' && (
           <GroupsView
             state={state}
-            onOpenGroupSettlement={openSettlement}
+            onOpenGroupSettlement={(gId) => openSettlement(gId, 'groups')}
             onOpenDashboard={(gId) =>
               requestOpenDashboard({ groupId: gId, returnTab: 'groups' })
             }
@@ -319,7 +319,7 @@ export default function App() {
         {screen.kind === 'tab' && screen.tab === 'activity' && (
           <ActivityView
             state={state}
-            onOpenGroupSettlement={openSettlement}
+            onOpenGroupSettlement={(gId) => openSettlement(gId, 'activity')}
             onOpenDashboard={() =>
               requestOpenDashboard({
                 groupId: 'all',
@@ -356,9 +356,16 @@ export default function App() {
             onBack={() =>
               screen.editingBill
                 ? setScreen({ kind: 'settlement', groupId: screen.editingBill.groupId })
+                : screen.groupId && state.groups.some((g) => g.id === screen.groupId)
+                ? setScreen({ kind: 'settlement', groupId: screen.groupId })
                 : setScreen({ kind: 'tab', tab: 'home' })
             }
             onAddFriend={addFriend}
+            onCreateGroup={(payload) => {
+              const created = createGroup(payload);
+              notify(`Created "${created.name}"`);
+              return created;
+            }}
             onSaveAndSettle={(billInput) => {
               if (screen.editingBill) {
                 updateBill(screen.editingBill.id, billInput);
@@ -381,7 +388,7 @@ export default function App() {
             authUser={authUser}
             groupId={screen.groupId}
             onBack={() => {
-              setScreen({ kind: 'tab', tab: 'home' });
+              setScreen({ kind: 'tab', tab: screen.returnTab || 'home' });
               void maybeShowPolicySafeInterstitial('settlement_exit');
             }}
             onAddBillToGroup={(gId) => openAddBill('ocr', gId)}
