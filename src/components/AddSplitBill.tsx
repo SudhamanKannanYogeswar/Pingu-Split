@@ -208,6 +208,7 @@ export function AddSplitBill({
   // On-device receipt OCR state (images remain strictly local)
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const validationRef = useRef<HTMLParagraphElement | null>(null);
   const [pendingPickerMode, setPendingPickerMode] = useState<'camera' | 'gallery'>('gallery');
   const [ocrBusy, setOcrBusy] = useState(false);
   const [localReceiptPreview, setLocalReceiptPreview] = useState<string | null>(null);
@@ -224,6 +225,20 @@ export function AddSplitBill({
     taxAndFee: number;
     onApply: () => void;
   } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (localReceiptPreview) {
+        URL.revokeObjectURL(localReceiptPreview);
+      }
+    };
+  }, [localReceiptPreview]);
+
+  useEffect(() => {
+    if (validationError && validationRef.current) {
+      validationRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [validationError]);
 
   const trimmedFriendInput = inlineFriendName.trim();
   const numericFriendEntry = /^\d+(\.\d+)?$/.test(trimmedFriendInput)
@@ -253,7 +268,7 @@ export function AddSplitBill({
     if (/^\d+(\.\d+)?$/.test(clean)) {
       setExistingMatchToInclude(null);
       setInlineFriendError(
-        'Enter a friend’s name here, or tap “Use as Subtotal” below if this is a bill amount.'
+        'Enter a friend’s name here, or tap “Use” below if this is a bill amount.'
       );
       triggerHaptic('light');
       return;
@@ -264,12 +279,12 @@ export function AddSplitBill({
       if (alreadyInGroup) {
         setExistingMatchToInclude(null);
         setInlineFriendError(
-          `"${duplicate.name}" is already in this group. Add a last initial or nickname (e.g. "${clean} K.") so names stay unique.`
+          `"${duplicate.name}" is already in this group. Add a last initial (e.g. "${clean} K.").`
         );
       } else {
         setExistingMatchToInclude(duplicate);
         setInlineFriendError(
-          `"${duplicate.name}" already exists in your squad — include them or add a last initial for someone new.`
+          `"${duplicate.name}" already exists in your squad — tap Include or add a last initial.`
         );
       }
       triggerHaptic('light');
@@ -523,6 +538,11 @@ export function AddSplitBill({
             'Could not auto-detect crisp item prices — review or paste receipt lines below.'
           );
         }
+      } catch {
+        setShowTextParser(true);
+        setValidationError(
+          'Scanner unavailable offline for this image format — paste receipt text or add items manually below.'
+        );
       } finally {
         setOcrBusy(false);
       }
@@ -749,7 +769,8 @@ export function AddSplitBill({
   const handleGenerateSettlement = () => {
     setValidationError('');
     if (totalBillAmount <= 0) {
-      setValidationError('Total bill amount must be greater than ₹0.');
+      setValidationError('Enter a bill amount greater than ₹0 above to split.');
+      triggerHaptic('light');
       return;
     }
     if (splitMode === 'exact' && Math.abs(exactSum - totalBillAmount) > 1) {
@@ -759,10 +780,12 @@ export function AddSplitBill({
           true
         )}.`
       );
+      triggerHaptic('light');
       return;
     }
     if (splitMode === 'percent' && Math.abs(percentSum - 100) > 0.5) {
       setValidationError(`Percentages (${percentSum}%) must total 100%.`);
+      triggerHaptic('light');
       return;
     }
 
@@ -807,37 +830,71 @@ export function AddSplitBill({
         : `${percentSum}% / 100%`
       : `${items.length} item${items.length === 1 ? '' : 's'}`;
 
+  const screenTitle = editingBill
+    ? 'Edit Bill'
+    : entryMode === 'ocr'
+    ? 'Scan Receipt (OCR)'
+    : 'Quick Manual Split';
+
   return (
-    <div className="h-full flex flex-col gap-2.5 overflow-hidden">
-      {/* Contextual Header */}
-      <header className="pt-safe pb-0.5 flex items-center justify-between gap-2 shrink-0">
+    <div className="h-full flex flex-col gap-2 overflow-hidden">
+      {/* Compact Single-Row Top Bar with Integrated Mode Switcher */}
+      <header className="pt-safe flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
           onClick={onBack}
           aria-label="Go back"
-          className="touch-target w-11 h-11 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer"
+          className="touch-target w-11 h-11 rounded-full bg-surface-card border border-outline text-on-surface inline-flex items-center justify-center shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal cursor-pointer"
         >
           <span className="material-symbols-outlined text-xl" aria-hidden="true">
             arrow_back
           </span>
         </button>
 
-        <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface truncate">
-          {editingBill
-            ? 'Edit Bill'
-            : entryMode === 'ocr'
-            ? 'Scan Receipt (OCR)'
-            : 'Quick Manual Split'}
-        </h1>
+        <h1 className="sr-only">{screenTitle}</h1>
+
+        <div
+          role="tablist"
+          aria-label="Entry mode"
+          className="flex-1 max-w-[244px] grid grid-cols-2 p-0.5 rounded-full bg-surface-container border border-outline"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={entryMode === 'manual'}
+            onClick={() => setEntryMode('manual')}
+            className={`min-h-[38px] px-2.5 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal ${
+              entryMode === 'manual'
+                ? 'bg-charcoal text-electric-lime'
+                : 'text-on-surface-muted hover:text-on-surface'
+            }`}
+          >
+            {editingBill ? 'Edit Bill' : 'Manual Split'}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={entryMode === 'ocr'}
+            onClick={() => setEntryMode('ocr')}
+            className={`min-h-[38px] px-2.5 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal ${
+              entryMode === 'ocr'
+                ? 'bg-charcoal text-electric-lime'
+                : 'text-on-surface-muted hover:text-on-surface'
+            }`}
+          >
+            Scan OCR
+          </button>
+        </div>
 
         {entryMode === 'ocr' ? (
           <button
             type="button"
             disabled={ocrBusy}
             onClick={() => triggerScanFlow('camera')}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-surface-card border border-outline text-on-surface font-label text-xs font-bold shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer disabled:opacity-60"
+            aria-label="Retake receipt photo"
+            className="touch-target inline-flex items-center gap-1 px-3 h-11 rounded-full bg-surface-card border border-outline text-on-surface font-label text-xs font-bold shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
-            <span className="material-symbols-outlined text-sm" aria-hidden="true">
+            <span className="material-symbols-outlined text-base" aria-hidden="true">
               photo_camera
             </span>
             <span>Retake</span>
@@ -847,7 +904,7 @@ export function AddSplitBill({
             mood={mascotMood}
             sizeClass="w-11 h-11"
             roundedClass="rounded-full"
-            className="bg-surface-container border border-outline"
+            className="bg-surface-container border border-outline shrink-0"
             bubblePlacement="bottom-end"
             fallbackIcon="receipt_long"
           />
@@ -872,48 +929,14 @@ export function AddSplitBill({
       />
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pb-2">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-          {/* Left Column on Desktop / Top Stack on Mobile */}
-          <div className="lg:col-span-5 flex flex-col gap-3.5">
-            {/* Top Toggle Pill: Manual Entry vs Scan Receipt (OCR) */}
-            <div
-              role="tablist"
-              aria-label="Entry mode"
-              className="grid grid-cols-2 p-1 rounded-full bg-surface-container border border-outline"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={entryMode === 'manual'}
-                onClick={() => setEntryMode('manual')}
-                className={`py-2 px-3 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-                  entryMode === 'manual'
-                    ? 'bg-charcoal text-on-charcoal'
-                    : 'text-on-surface-muted hover:text-on-surface'
-                }`}
-              >
-                Manual Entry
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={entryMode === 'ocr'}
-                onClick={() => setEntryMode('ocr')}
-                className={`py-2 px-3 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-                  entryMode === 'ocr'
-                    ? 'bg-charcoal text-on-charcoal'
-                    : 'text-on-surface-muted hover:text-on-surface'
-                }`}
-              >
-                Scan Receipt (OCR)
-              </button>
-            </div>
-
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 lg:gap-3.5 items-start">
+          {/* Left Column on Desktop / Above-Fold Compact Stack on Mobile */}
+          <div className="lg:col-span-5 flex flex-col gap-2">
             {/* Draft Auto-Save Notice */}
             {restoredDraftBanner && !editingBill && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-frost-blue px-3.5 py-2 border border-outline">
-                <span className="font-body text-xs font-medium text-on-frost-blue">
-                  Restored unsaved draft from earlier
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-frost-blue px-3 py-1.5 border border-outline">
+                <span className="font-body text-xs font-medium text-on-frost-blue truncate">
+                  Restored unsaved draft
                 </span>
                 <button
                   type="button"
@@ -925,20 +948,21 @@ export function AddSplitBill({
               </div>
             )}
 
-            {/* Mode Hero Card */}
+            {/* Mode Hero Card (Ultra-Compact Mobile First) */}
             {entryMode === 'manual' ? (
               <section
-                aria-label="Bill amount"
-                className="bg-charcoal text-on-charcoal rounded-[24px] p-5 shadow-md flex flex-col items-center text-center gap-3"
+                aria-label="Bill amount and tax"
+                className="bg-charcoal text-on-charcoal rounded-[20px] px-3.5 py-2.5 shadow-sm flex flex-col gap-2"
               >
-                <div className="w-full flex items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-electric-lime font-label text-xs font-bold max-w-[60%]">
+                {/* Row 1: Group selector + Date */}
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold max-w-[62%]">
                     <span className="shrink-0">Group:</span>
                     <select
                       value={groupId}
                       onChange={(e) => handleGroupChange(e.target.value)}
                       aria-label="Select group"
-                      className="bg-transparent font-label text-xs font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-1"
+                      className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5"
                     >
                       {state.groups.length === 0 ? (
                         <option value="" className="text-on-surface bg-surface-card">
@@ -963,49 +987,88 @@ export function AddSplitBill({
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     aria-label="Bill date"
-                    className="font-body text-xs text-outline tabular-nums bg-transparent text-right w-28 focus:outline-none focus:text-white"
+                    className="font-body text-[11px] text-outline tabular-nums bg-transparent text-right w-24 focus:outline-none focus:text-white"
                   />
                 </div>
 
-                <div className="flex items-baseline justify-center gap-1 py-1">
-                  <span className="font-display text-[28px] leading-[34px] font-extrabold text-electric-lime">
-                    ₹
-                  </span>
-                  <input
-                    id="bill-subtotal-input"
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="any"
-                    placeholder="0"
-                    aria-label="Bill amount in Rupees"
-                    value={
-                      splitMode === 'itemized' && items.length > 0
-                        ? itemsSubtotal === 0
+                {/* Row 2: Main ₹ Amount Input + Tax & Total Inline */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-1 min-w-0">
+                    <span
+                      className="font-display text-2xl leading-none font-extrabold text-electric-lime shrink-0"
+                      aria-hidden="true"
+                    >
+                      ₹
+                    </span>
+                    <input
+                      id="bill-subtotal-input"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="any"
+                      placeholder="0"
+                      aria-label="Bill amount in Rupees"
+                      value={
+                        splitMode === 'itemized' && items.length > 0
+                          ? itemsSubtotal === 0
+                            ? ''
+                            : itemsSubtotal
+                          : manualSubtotal === 0
                           ? ''
-                          : itemsSubtotal
-                        : manualSubtotal === 0
-                        ? ''
-                        : manualSubtotal
-                    }
-                    disabled={splitMode === 'itemized' && items.length > 0}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      setManualSubtotal(
-                        raw === '' ? 0 : Math.max(0, Number(raw) || 0)
-                      );
-                    }}
-                    className="w-44 bg-transparent border-0 text-center font-display text-[36px] leading-[40px] tracking-tight font-extrabold text-on-charcoal placeholder:text-white/30 tabular-nums focus:outline-none p-0 disabled:opacity-80"
-                  />
+                          : manualSubtotal
+                      }
+                      disabled={splitMode === 'itemized' && items.length > 0}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setManualSubtotal(
+                          raw === '' ? 0 : Math.max(0, Number(raw) || 0)
+                        );
+                      }}
+                      className="w-28 sm:w-32 bg-transparent border-0 font-display text-[30px] leading-[34px] tracking-tight font-extrabold text-on-charcoal placeholder:text-white/30 tabular-nums focus:outline-none p-0 disabled:opacity-80"
+                    />
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <label
+                      htmlFor="bill-tax-input"
+                      className="inline-flex items-center gap-1 text-[11px] text-outline font-medium"
+                    >
+                      <span>Tax/Fee</span>
+                      <span className="inline-flex items-center bg-white/10 rounded-full px-2 py-0.5 text-on-charcoal">
+                        <span className="text-electric-lime font-bold mr-0.5">₹</span>
+                        <input
+                          id="bill-tax-input"
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="any"
+                          placeholder="0"
+                          aria-label="Tax and delivery fee"
+                          value={taxAndFee === 0 ? '' : taxAndFee}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setTaxAndFee(
+                              raw === '' ? 0 : Math.max(0, Number(raw) || 0)
+                            );
+                          }}
+                          className="w-12 bg-transparent text-on-charcoal text-xs font-bold tabular-nums placeholder:text-white/40 focus:outline-none text-right"
+                        />
+                      </span>
+                    </label>
+                    <span className="font-label text-[11px] font-bold text-electric-lime tabular-nums">
+                      Total {formatINR(totalBillAmount, true)}
+                    </span>
+                  </div>
                 </div>
 
+                {/* Row 3: Quick Increment Chips / Itemized Auto-sum */}
                 {splitMode === 'itemized' && items.length > 0 ? (
                   <p className="font-body text-[11px] text-outline tabular-nums">
                     Auto-summed from {items.length} line item
                     {items.length === 1 ? '' : 's'}
                   </p>
                 ) : (
-                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {[100, 250, 500, 1000].map((inc) => (
                       <button
                         key={inc}
@@ -1014,7 +1077,7 @@ export function AddSplitBill({
                           setManualSubtotal((prev) => round2(prev + inc));
                           triggerHaptic('light');
                         }}
-                        className="px-3 py-1 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold tabular-nums hover:bg-electric-lime hover:text-on-electric-lime transition-all duration-150 active:scale-95 cursor-pointer"
+                        className="px-2.5 py-1 rounded-full bg-white/10 text-on-charcoal font-label text-[11px] font-bold tabular-nums hover:bg-electric-lime hover:text-on-electric-lime transition-colors duration-150 active:scale-95 cursor-pointer shrink-0 whitespace-nowrap"
                       >
                         +₹{inc === 1000 ? '1k' : inc}
                       </button>
@@ -1027,105 +1090,73 @@ export function AddSplitBill({
                           setTaxAndFee(0);
                           triggerHaptic('light');
                         }}
-                        className="px-2.5 py-1 rounded-full bg-white/10 text-outline font-label text-xs font-bold hover:text-white transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-full bg-white/10 text-outline font-label text-[11px] font-bold hover:text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                       >
                         Clear
                       </button>
                     )}
                   </div>
                 )}
-
-                {/* Compact Tax & Delivery + Total Preview */}
-                <div className="w-full pt-2.5 mt-0.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
-                  <label
-                    htmlFor="bill-tax-input"
-                    className="inline-flex items-center gap-1.5 text-outline font-medium"
-                  >
-                    <span>Tax &amp; Delivery:</span>
-                    <span className="inline-flex items-center bg-white/10 rounded-full px-2.5 py-1 text-on-charcoal">
-                      <span className="text-electric-lime font-bold mr-0.5">₹</span>
-                      <input
-                        id="bill-tax-input"
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        step="any"
-                        placeholder="0"
-                        value={taxAndFee === 0 ? '' : taxAndFee}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          setTaxAndFee(
-                            raw === '' ? 0 : Math.max(0, Number(raw) || 0)
-                          );
-                        }}
-                        className="w-16 bg-transparent text-on-charcoal font-bold tabular-nums placeholder:text-white/40 focus:outline-none text-right"
-                      />
-                    </span>
-                  </label>
-
-                  <span className="font-label text-xs font-bold text-electric-lime tabular-nums">
-                    Total {formatINR(totalBillAmount, true)}
-                  </span>
-                </div>
               </section>
             ) : (
               <section
                 aria-label="Scanned receipt summary"
-                className="bg-charcoal text-on-charcoal rounded-[24px] p-4 shadow-md flex flex-col gap-3"
+                className="bg-charcoal text-on-charcoal rounded-[20px] px-3.5 py-2.5 shadow-sm flex flex-col gap-2"
               >
-                <div className="flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {localReceiptPreview ? (
-                      <img
-                        src={localReceiptPreview}
-                        alt={localReceiptName || 'Local receipt'}
-                        className="w-14 h-14 rounded-2xl object-cover border border-electric-lime/40 shrink-0"
-                      />
-                    ) : (
-                      <PinguMascot
-                        mood="scan"
-                        sizeClass="w-14 h-14"
-                        roundedClass="rounded-2xl"
-                        className="border border-electric-lime/40 bg-[#1B1F1B]"
-                        bubblePlacement="bottom-start"
-                        fallbackIcon="receipt_long"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold">
-                        <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                {/* Row 1: Compact Receipt Identity + Group + Tax */}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {localReceiptPreview ? (
+                    <img
+                      src={localReceiptPreview}
+                      alt={localReceiptName || 'Local receipt'}
+                      className="w-11 h-11 rounded-xl object-cover border border-electric-lime/40 shrink-0"
+                    />
+                  ) : (
+                    <PinguMascot
+                      mood="scan"
+                      sizeClass="w-11 h-11"
+                      roundedClass="rounded-xl"
+                      className="border border-electric-lime/40 bg-[#1B1F1B] shrink-0"
+                      bubblePlacement="bottom-start"
+                      fallbackIcon="receipt_long"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold shrink-0">
+                        <span className="material-symbols-outlined text-[11px]" aria-hidden="true">
                           auto_awesome
                         </span>
-                        OCR {ocrConfidence}% Match
+                        OCR {ocrConfidence}%
                       </span>
-                      <input
-                        type="text"
-                        value={merchant}
-                        onChange={(e) => {
-                          setMerchant(e.target.value);
-                          setTitle(e.target.value);
-                        }}
-                        placeholder="Swiggy, Zomato, or Cafe..."
-                        aria-label="Scanned merchant name"
-                        className="block w-full bg-transparent font-title text-base font-bold text-on-charcoal placeholder:text-white/45 mt-1 focus:outline-none truncate"
-                      />
-                      <p className="font-body text-xs text-outline tabular-nums">
-                        Total {formatINR(totalBillAmount, true)} • {items.length}{' '}
-                        item{items.length === 1 ? '' : 's'} found
-                      </p>
+                      <span className="font-body text-[11px] text-outline tabular-nums truncate">
+                        Total {formatINR(totalBillAmount, true)} • {items.length} item
+                        {items.length === 1 ? '' : 's'}
+                      </span>
                     </div>
+                    <input
+                      type="text"
+                      value={merchant}
+                      onChange={(e) => {
+                        setMerchant(e.target.value);
+                        setTitle(e.target.value);
+                      }}
+                      placeholder="Swiggy, Zomato, or Cafe..."
+                      aria-label="Scanned merchant name"
+                      className="block w-full bg-transparent font-title text-base sm:text-sm font-bold text-on-charcoal placeholder:text-white/45 focus:outline-none truncate"
+                    />
                   </div>
                 </div>
 
-                {/* Group & Tax compact strip for OCR */}
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
-                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-electric-lime font-label text-xs font-bold max-w-[55%]">
+                {/* Row 2: Group & Tax compact bar */}
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[11px]">
+                  <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-electric-lime font-label text-[11px] font-bold max-w-[56%]">
                     <span className="shrink-0">Group:</span>
                     <select
                       value={groupId}
                       onChange={(e) => handleGroupChange(e.target.value)}
                       aria-label="Select group"
-                      className="bg-transparent font-label text-xs font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-1"
+                      className="bg-transparent font-label text-[11px] font-bold text-electric-lime focus:outline-none cursor-pointer truncate pr-0.5"
                     >
                       {state.groups.length === 0 ? (
                         <option value="" className="text-on-surface bg-surface-card">
@@ -1155,6 +1186,7 @@ export function AddSplitBill({
                         min="0"
                         step="any"
                         placeholder="0"
+                        aria-label="Receipt tax and delivery fee"
                         value={taxAndFee === 0 ? '' : taxAndFee}
                         onChange={(e) => {
                           const raw = e.target.value;
@@ -1162,19 +1194,19 @@ export function AddSplitBill({
                             raw === '' ? 0 : Math.max(0, Number(raw) || 0)
                           );
                         }}
-                        className="w-14 bg-transparent text-on-charcoal font-bold tabular-nums placeholder:text-white/40 focus:outline-none text-right"
+                        className="w-12 bg-transparent text-on-charcoal text-xs font-bold tabular-nums placeholder:text-white/40 focus:outline-none text-right"
                       />
                     </span>
                   </label>
                 </div>
 
-                {/* Camera / Gallery / Paste Text Pills */}
-                <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                {/* Row 3: Camera / Gallery / Paste Text Pills */}
+                <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
                     disabled={ocrBusy}
                     onClick={() => triggerScanFlow('camera')}
-                    className="py-2.5 px-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-lime-deep transition-colors cursor-pointer disabled:opacity-60"
+                    className="min-h-[40px] px-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-lime-deep transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   >
                     <span className="material-symbols-outlined text-base" aria-hidden="true">
                       photo_camera
@@ -1185,7 +1217,7 @@ export function AddSplitBill({
                     type="button"
                     disabled={ocrBusy}
                     onClick={() => triggerScanFlow('gallery')}
-                    className="py-2.5 px-2 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-white/20 transition-colors cursor-pointer disabled:opacity-60"
+                    className="min-h-[40px] px-2 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-white/20 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   >
                     <span className="material-symbols-outlined text-base" aria-hidden="true">
                       image
@@ -1195,8 +1227,9 @@ export function AddSplitBill({
                   <button
                     type="button"
                     disabled={ocrBusy}
+                    aria-expanded={showTextParser}
                     onClick={() => setShowTextParser((v) => !v)}
-                    className="py-2.5 px-2 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-white/20 transition-colors cursor-pointer"
+                    className="min-h-[40px] px-2 rounded-full bg-white/10 text-on-charcoal font-label text-xs font-bold flex items-center justify-center gap-1 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <span className="material-symbols-outlined text-base" aria-hidden="true">
                       content_paste
@@ -1206,82 +1239,86 @@ export function AddSplitBill({
                 </div>
 
                 {ocrBusy ? (
-                  <div className="p-2.5 rounded-xl bg-white/10 text-electric-lime flex items-center justify-center gap-2">
-                    <span className="material-symbols-outlined text-base animate-spin">
+                  <div
+                    role="status"
+                    className="px-2.5 py-1.5 rounded-xl bg-white/10 text-electric-lime flex items-center justify-center gap-1.5"
+                  >
+                    <span className="material-symbols-outlined text-sm animate-spin" aria-hidden="true">
                       progress_activity
                     </span>
-                    <span className="font-label text-xs font-bold">
-                      Running on-device OCR on receipt image...
+                    <span className="font-label text-[11px] font-bold">
+                      Running on-device OCR (images stay on your phone)...
                     </span>
                   </div>
                 ) : (
-                  <p className="font-body text-xs text-outline text-center">
-                    100% on-device OCR • Photos never leave your phone
-                  </p>
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    <span className="text-[11px] font-bold text-outline shrink-0">
+                      On-device samples:
+                    </span>
+                    {SAMPLE_RECEIPTS.map((sample) => (
+                      <button
+                        key={sample.id}
+                        type="button"
+                        onClick={() => applySampleReceipt(sample.id)}
+                        className="px-2.5 py-0.5 rounded-full bg-white/10 text-on-charcoal font-label text-[11px] font-bold whitespace-nowrap hover:bg-electric-lime hover:text-on-electric-lime transition-colors cursor-pointer shrink-0"
+                      >
+                        {sample.label}
+                      </button>
+                    ))}
+                  </div>
                 )}
 
                 {showTextParser && (
-                  <div className="p-3 rounded-2xl bg-white/10 border border-white/15 flex flex-col gap-2">
+                  <div className="p-2.5 rounded-2xl bg-white/10 border border-white/15 flex flex-col gap-2">
                     <textarea
                       rows={3}
                       value={receiptTextInput}
                       onChange={(e) => setReceiptTextInput(e.target.value)}
+                      aria-label="Paste receipt lines"
                       placeholder={'Truffle Pasta 840\nPaneer Tikka Pizza 680\nGST & Delivery 240'}
-                      className="w-full rounded-xl border border-white/20 bg-charcoal p-2.5 text-xs font-mono text-on-charcoal placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                      className="w-full rounded-xl border border-white/20 bg-charcoal p-2 text-base sm:text-xs font-mono text-on-charcoal placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-electric-lime"
                     />
                     <button
                       type="button"
                       onClick={handleParseReceiptTextLocally}
-                      className="w-full py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
+                      className="w-full min-h-[38px] rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
                     >
                       Parse Lines Locally
                     </button>
                   </div>
                 )}
-
-                {/* Quick Sample Receipts */}
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
-                  <span className="text-[11px] font-bold text-outline shrink-0">
-                    Samples:
-                  </span>
-                  {SAMPLE_RECEIPTS.map((sample) => (
-                    <button
-                      key={sample.id}
-                      type="button"
-                      onClick={() => applySampleReceipt(sample.id)}
-                      className="px-2.5 py-1 rounded-full bg-white/10 text-on-charcoal font-label text-[11px] font-bold whitespace-nowrap hover:bg-electric-lime hover:text-on-electric-lime transition-colors cursor-pointer shrink-0"
-                    >
-                      {sample.label}
-                    </button>
-                  ))}
-                </div>
               </section>
             )}
 
-            {/* Step 2: Merchant / Bill Name + Quick Chips */}
+            {/* Step 2 (Manual): Compact Merchant Input + Quick Chips */}
             {entryMode === 'manual' && (
               <section
                 aria-label="Expense description"
-                className="bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-2.5"
+                className="bg-surface-card rounded-[20px] px-3 py-2 border border-outline shadow-xs flex flex-col gap-1.5"
               >
-                <label
-                  htmlFor="merchant-title-input"
-                  className="font-title text-base font-bold text-on-surface-card"
-                >
+                <label htmlFor="merchant-title-input" className="sr-only">
                   Merchant or bill name
                 </label>
-                <input
-                  id="merchant-title-input"
-                  type="text"
-                  value={merchant}
-                  onChange={(e) => {
-                    setMerchant(e.target.value);
-                    setTitle(e.target.value);
-                  }}
-                  placeholder="e.g. Zomato, Swiggy, Uber, Chai"
-                  className="w-full min-h-[42px] rounded-xl bg-surface-container border border-outline px-3.5 py-2 font-body text-sm font-semibold text-on-surface placeholder:text-on-surface-muted/70 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-electric-lime"
-                />
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <div className="flex items-center gap-2 rounded-xl bg-surface-container border border-outline px-3 min-h-[40px] focus-within:border-charcoal focus-within:ring-2 focus-within:ring-electric-lime">
+                  <span
+                    className="material-symbols-outlined text-base text-on-surface-muted shrink-0"
+                    aria-hidden="true"
+                  >
+                    storefront
+                  </span>
+                  <input
+                    id="merchant-title-input"
+                    type="text"
+                    value={merchant}
+                    onChange={(e) => {
+                      setMerchant(e.target.value);
+                      setTitle(e.target.value);
+                    }}
+                    placeholder="Merchant or bill name (e.g. Zomato, Chai)"
+                    className="w-full bg-transparent py-1 font-body text-base sm:text-sm font-semibold text-on-surface placeholder:text-on-surface-muted/75 focus:outline-none"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   {QUICK_MERCHANTS.map((chip) => {
                     const isSelected =
                       merchant.trim().toLowerCase() === chip.value.toLowerCase() ||
@@ -1295,7 +1332,7 @@ export function AddSplitBill({
                           setTitle(chip.value);
                           triggerHaptic('light');
                         }}
-                        className={`px-3 py-1 rounded-full font-label text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-full font-label text-[11px] font-bold shrink-0 transition-colors cursor-pointer whitespace-nowrap ${
                           isSelected
                             ? 'bg-electric-lime text-on-electric-lime'
                             : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
@@ -1309,36 +1346,37 @@ export function AddSplitBill({
               </section>
             )}
 
-            {/* Step 3: Who Paid? 4-Column Avatar Grid + Inline + Friend */}
+            {/* Step 3: Compact Single-Row Who Paid? Bar + Inline + Friend */}
             <section
               aria-label="Who paid"
-              className="bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-3"
+              className="bg-surface-card rounded-[20px] px-3 py-2 border border-outline shadow-xs flex flex-col gap-1.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-base font-bold text-on-surface-card">
+                <h2 className="font-title text-sm font-bold text-on-surface-card">
                   Who paid?
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowAddFriendBar((v) => !v)}
-                  className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {showAddFriendBar ? 'Done' : '+ Add Friend'}
                 </button>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {groupMembers.map((member) => {
                   const selected = paidBy === member.id;
                   return (
                     <button
                       key={member.id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => {
                         setPaidBy(member.id);
                         triggerHaptic('light');
                       }}
-                      className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-all duration-150 active:scale-95 cursor-pointer min-w-0 ${
+                      className={`min-h-[40px] pl-1.5 pr-3 py-1 rounded-full inline-flex items-center gap-1.5 transition-all duration-150 active:scale-95 cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal ${
                         selected
                           ? 'bg-charcoal text-electric-lime shadow-xs'
                           : 'bg-surface-container text-on-surface hover:bg-outline/50'
@@ -1346,7 +1384,7 @@ export function AddSplitBill({
                     >
                       {member.isSelf ? (
                         <span
-                          className={`w-9 h-9 rounded-full font-label text-xs font-bold flex items-center justify-center shrink-0 ${
+                          className={`w-7 h-7 rounded-full font-label text-[11px] font-bold flex items-center justify-center shrink-0 ${
                             selected
                               ? 'bg-electric-lime text-on-electric-lime'
                               : 'bg-charcoal text-electric-lime'
@@ -1355,9 +1393,9 @@ export function AddSplitBill({
                           You
                         </span>
                       ) : (
-                        <Avatar friend={member} sizeClass="w-9 h-9" />
+                        <Avatar friend={member} sizeClass="w-7 h-7" />
                       )}
-                      <span className="font-label text-xs font-bold truncate w-full text-center">
+                      <span className="font-label text-xs font-bold max-w-[92px] truncate">
                         {member.isSelf ? 'You' : member.name}
                       </span>
                     </button>
@@ -1367,7 +1405,7 @@ export function AddSplitBill({
 
               {/* Inline Add Friend Bar */}
               {(showAddFriendBar || numericFriendEntry !== null || Boolean(inlineFriendError)) && (
-                <div className="flex flex-col gap-2 pt-2 border-t border-outline">
+                <div className="flex flex-col gap-1.5 pt-1.5 border-t border-outline">
                   <div className="flex items-center gap-1.5">
                     <input
                       id="inline-friend-input"
@@ -1385,13 +1423,14 @@ export function AddSplitBill({
                           handleInlineAddFriend();
                         }
                       }}
+                      aria-label="New friend name"
                       placeholder="Type friend's name..."
-                      className="flex-1 min-w-0 min-h-[40px] rounded-full border border-outline bg-surface-container px-3.5 py-1.5 text-xs text-on-surface placeholder:text-on-surface-muted/70 focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                      className="flex-1 min-w-0 min-h-[40px] rounded-full border border-outline bg-surface-container px-3.5 py-1 text-base sm:text-xs text-on-surface placeholder:text-on-surface-muted/70 focus:outline-none focus:ring-2 focus:ring-electric-lime"
                     />
                     <button
                       type="button"
                       onClick={handleInlineAddFriend}
-                      className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shrink-0 cursor-pointer whitespace-nowrap"
+                      className="min-h-[40px] px-3.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shrink-0 cursor-pointer whitespace-nowrap"
                     >
                       + Friend
                     </button>
@@ -1400,9 +1439,9 @@ export function AddSplitBill({
                   {numericFriendEntry !== null &&
                     numericFriendEntry > 0 &&
                     entryMode !== 'ocr' && (
-                      <div className="flex items-center justify-between gap-2 rounded-xl bg-frost-blue px-3 py-2 border border-outline">
+                      <div className="flex items-center justify-between gap-2 rounded-xl bg-frost-blue px-3 py-1.5 border border-outline">
                         <span className="text-[11px] font-medium text-on-frost-blue">
-                          Entered an amount? Move it to Subtotal:
+                          Entered an amount? Move to Subtotal:
                         </span>
                         <button
                           type="button"
@@ -1422,7 +1461,7 @@ export function AddSplitBill({
 
                   {inlineFriendError && (
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <p className="text-[11px] font-medium text-error leading-snug">
+                      <p role="status" className="text-[11px] font-medium text-error leading-snug">
                         {inlineFriendError}
                       </p>
                       {existingMatchToInclude && (
@@ -1447,18 +1486,18 @@ export function AddSplitBill({
             </section>
           </div>
 
-          {/* Right Column on Desktop / Lower Stack on Mobile */}
-          <div className="lg:col-span-7 flex flex-col gap-3.5">
+          {/* Right Column on Desktop / Visible Above Fold on Mobile: Split by */}
+          <div className="lg:col-span-7 flex flex-col gap-2">
             {/* Step 4: Unified Split by Card */}
             <section
               aria-label="Split method"
-              className="bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-3"
+              className="bg-surface-card rounded-[20px] p-3 border border-outline shadow-xs flex flex-col gap-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-base font-bold text-on-surface-card">
+                <h2 className="font-title text-sm font-bold text-on-surface-card">
                   Split by
                 </h2>
-                <span className="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold tabular-nums shrink-0">
+                <span className="px-2.5 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold tabular-nums shrink-0">
                   {splitBadgeText}
                 </span>
               </div>
@@ -1483,7 +1522,7 @@ export function AddSplitBill({
                     role="tab"
                     aria-selected={splitMode === mode.id}
                     onClick={() => setSplitMode(mode.id)}
-                    className={`py-2 px-1 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[40px] px-1 rounded-full font-label text-xs font-bold text-center transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal ${
                       splitMode === mode.id
                         ? 'bg-charcoal text-electric-lime'
                         : 'text-on-surface-muted hover:text-on-surface'
@@ -1496,39 +1535,37 @@ export function AddSplitBill({
 
               {/* Panel: Equal */}
               {splitMode === 'equal' && (
-                <div className="flex flex-col gap-2.5 pt-1">
-                  <div className="flex flex-wrap gap-1.5">
-                    {groupMembers.map((friend) => {
-                      const active = participantIds.includes(friend.id);
-                      return (
-                        <button
-                          key={friend.id}
-                          type="button"
-                          onClick={() => toggleParticipant(friend.id)}
-                          aria-pressed={active}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-charcoal text-electric-lime'
-                              : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
-                          }`}
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {groupMembers.map((friend) => {
+                    const active = participantIds.includes(friend.id);
+                    return (
+                      <button
+                        key={friend.id}
+                        type="button"
+                        onClick={() => toggleParticipant(friend.id)}
+                        aria-pressed={active}
+                        className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-label text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                          active
+                            ? 'bg-charcoal text-electric-lime'
+                            : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
+                        }`}
+                      >
+                        <span
+                          className="material-symbols-outlined text-sm"
+                          aria-hidden="true"
                         >
-                          <span
-                            className="material-symbols-outlined text-sm"
-                            aria-hidden="true"
-                          >
-                            {active ? 'check_circle' : 'radio_button_unchecked'}
-                          </span>
-                          <span>{friend.isSelf ? 'You' : friend.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                          {active ? 'check_circle' : 'radio_button_unchecked'}
+                        </span>
+                        <span>{friend.isSelf ? 'You' : friend.name}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
               {/* Panel: Exact Amount ₹ */}
               {splitMode === 'exact' && (
-                <div className="flex flex-col gap-2 pt-1">
+                <div className="flex flex-col gap-1.5 pt-0.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span
                       className={`font-label text-xs font-bold tabular-nums ${
@@ -1568,7 +1605,7 @@ export function AddSplitBill({
                     return (
                       <div
                         key={friend.id}
-                        className="flex items-center justify-between gap-2 bg-surface-container rounded-xl px-3 py-2"
+                        className="flex items-center justify-between gap-2 bg-surface-container rounded-xl px-3 py-1.5"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <Avatar friend={friend} sizeClass="w-7 h-7" />
@@ -1601,7 +1638,7 @@ export function AddSplitBill({
                               }));
                             }}
                             aria-label={`Exact share for ${friend.name}`}
-                            className="w-24 min-h-[38px] rounded-xl border border-outline bg-surface-card px-2.5 py-1 text-right font-mono text-xs font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                            className="w-24 min-h-[38px] rounded-xl border border-outline bg-surface-card px-2.5 py-1 text-right font-mono text-base sm:text-xs font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
                           />
                         </div>
                       </div>
@@ -1612,10 +1649,10 @@ export function AddSplitBill({
 
               {/* Panel: Percent % */}
               {splitMode === 'percent' && (
-                <div className="flex flex-col gap-2.5 pt-1">
+                <div className="flex flex-col gap-2 pt-0.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <p className="font-body text-xs text-on-surface-muted">
-                      Others adjust equally so total stays 100%
+                      Others auto-adjust to 100%
                     </p>
                     <div className="flex items-center gap-2 shrink-0">
                       {groupMembers.length > 1 && (
@@ -1670,11 +1707,11 @@ export function AddSplitBill({
                     return (
                       <div
                         key={friend.id}
-                        className="bg-surface-container rounded-xl p-3 flex flex-col gap-2"
+                        className="bg-surface-container rounded-xl p-2.5 flex flex-col gap-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <Avatar friend={friend} sizeClass="w-8 h-8" />
+                            <Avatar friend={friend} sizeClass="w-7 h-7" />
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <p className="font-label text-xs font-bold text-on-surface truncate">
@@ -1750,7 +1787,7 @@ export function AddSplitBill({
                                 setPinnedPercentIds(nextPinned);
                               }}
                               aria-label={`Percentage share for ${friend.name}`}
-                              className="w-18 min-h-[38px] rounded-xl border border-outline bg-surface-card px-2.5 py-1 text-right font-mono text-xs font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                              className="w-18 min-h-[38px] rounded-xl border border-outline bg-surface-card px-2 py-1 text-right font-mono text-base sm:text-xs font-bold tabular-nums text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:ring-2 focus:ring-electric-lime"
                             />
                             <span className="font-label text-xs font-bold text-on-surface-muted">
                               %
@@ -1791,9 +1828,9 @@ export function AddSplitBill({
 
               {/* Panel: Itemized */}
               {splitMode === 'itemized' && (
-                <div className="flex flex-col gap-2.5 pt-1">
+                <div className="flex flex-col gap-2 pt-0.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-title text-sm font-bold text-on-surface">
+                    <span className="font-title text-xs font-bold text-on-surface">
                       Tap friends on each item
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -1801,7 +1838,7 @@ export function AddSplitBill({
                         <button
                           type="button"
                           onClick={handleSplitAllItemsEqually}
-                          className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
+                          className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap"
                         >
                           Split All Equally
                         </button>
@@ -1809,7 +1846,7 @@ export function AddSplitBill({
                       <button
                         type="button"
                         onClick={() => setShowAddItem((v) => !v)}
-                        className="px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                        className="px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[11px] font-bold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
                       >
                         + Add Item
                       </button>
@@ -1817,13 +1854,14 @@ export function AddSplitBill({
                   </div>
 
                   {showAddItem && (
-                    <div className="bg-surface-container rounded-2xl p-3 border border-outline flex items-center gap-2">
+                    <div className="bg-surface-container rounded-2xl p-2.5 border border-outline flex items-center gap-1.5">
                       <input
                         type="text"
                         value={newItemName}
                         onChange={(e) => setNewItemName(e.target.value)}
+                        aria-label="Dish or item name"
                         placeholder="Dish or item name"
-                        className="flex-1 min-w-0 rounded-xl border border-outline bg-surface-card px-3 py-2 text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                        className="flex-1 min-w-0 min-h-[38px] rounded-xl border border-outline bg-surface-card px-2.5 py-1.5 text-base sm:text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
                       />
                       <input
                         type="number"
@@ -1831,13 +1869,14 @@ export function AddSplitBill({
                         inputMode="decimal"
                         value={newItemPrice}
                         onChange={(e) => setNewItemPrice(e.target.value)}
+                        aria-label="Item price in Rupees"
                         placeholder="₹"
-                        className="w-20 rounded-xl border border-outline bg-surface-card px-3 py-2 text-xs font-bold tabular-nums text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                        className="w-20 min-h-[38px] rounded-xl border border-outline bg-surface-card px-2.5 py-1.5 text-base sm:text-xs font-bold tabular-nums text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
                       />
                       <button
                         type="button"
                         onClick={handleAddLineItem}
-                        className="px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer shrink-0"
+                        className="min-h-[38px] px-3 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer shrink-0"
                       >
                         Add
                       </button>
@@ -1845,22 +1884,14 @@ export function AddSplitBill({
                   )}
 
                   {items.length === 0 && !showAddItem && (
-                    <div className="bg-surface rounded-2xl p-4 border border-dashed border-outline text-center flex flex-col items-center gap-2">
-                      <PinguMascot
-                        mood="pizza"
-                        sizeClass="w-12 h-12"
-                        roundedClass="rounded-2xl"
-                        className="bg-surface-container border border-outline"
-                        bubblePlacement="top"
-                        fallbackIcon="local_pizza"
-                      />
+                    <div className="bg-surface rounded-2xl p-3 border border-dashed border-outline text-center flex flex-col items-center gap-1.5">
                       <p className="font-body text-xs text-on-surface-muted">
-                        No dishes or line items yet. Add items manually or scan/paste a receipt.
+                        No items yet. Tap + Add Item or scan/paste a receipt.
                       </p>
                       <button
                         type="button"
                         onClick={() => setShowAddItem(true)}
-                        className="px-4 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
                       >
                         + Add First Item
                       </button>
@@ -1875,7 +1906,7 @@ export function AddSplitBill({
                     return (
                       <article
                         key={item.id}
-                        className="bg-surface rounded-2xl p-3.5 border border-outline flex flex-col gap-2.5"
+                        className="bg-surface rounded-2xl p-2.5 border border-outline flex flex-col gap-2"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -1888,21 +1919,21 @@ export function AddSplitBill({
                                   type="button"
                                   onClick={() => handleRemoveItem(item.id)}
                                   aria-label={`Remove ${item.name}`}
-                                  className="text-on-surface-muted hover:text-error transition-colors cursor-pointer shrink-0"
+                                  className="text-on-surface-muted hover:text-error transition-colors cursor-pointer shrink-0 p-1"
                                 >
-                                  <span className="material-symbols-outlined text-sm">
+                                  <span className="material-symbols-outlined text-sm" aria-hidden="true">
                                     close
                                   </span>
                                 </button>
                               )}
                             </div>
-                            <p className="font-body text-xs text-on-surface-muted tabular-nums">
+                            <p className="font-body text-[11px] text-on-surface-muted tabular-nums">
                               {activeCount > 0
                                 ? `${formatINR(perPerson, !Number.isInteger(perPerson))} each (${activeCount})`
                                 : 'Tap friends below'}
                             </p>
                           </div>
-                          <span className="font-headline text-base font-bold text-on-surface-card tabular-nums shrink-0">
+                          <span className="font-headline text-sm font-bold text-on-surface-card tabular-nums shrink-0">
                             {formatINR(item.price, true)}
                           </span>
                         </div>
@@ -1916,7 +1947,7 @@ export function AddSplitBill({
                                 type="button"
                                 aria-pressed={pressed}
                                 onClick={() => toggleItemAssignee(item.id, friend.id)}
-                                className={`px-3 py-1 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${
+                                className={`min-h-[38px] px-3 py-1 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${
                                   pressed
                                     ? 'bg-electric-lime text-on-electric-lime'
                                     : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
@@ -1934,87 +1965,90 @@ export function AddSplitBill({
               )}
             </section>
 
-            {/* Smart Proportional GST & Delivery Toggle */}
-            <div className="flex items-center justify-between gap-2 bg-surface-card border border-outline rounded-[24px] p-4 shadow-sm">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-10 h-10 rounded-[16px] clay-lilac flex items-center justify-center shrink-0">
-                  <span
-                    className="material-symbols-outlined text-xl text-on-frost-lilac"
-                    aria-hidden="true"
-                  >
-                    percent
-                  </span>
+            {/* Compact Split Options (GST/Delivery & Repeat Monthly) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="flex items-center justify-between gap-2 bg-surface-card border border-outline rounded-[20px] px-3 py-2.5 shadow-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-[12px] clay-lilac flex items-center justify-center shrink-0">
+                    <span
+                      className="material-symbols-outlined text-base text-on-frost-lilac"
+                      aria-hidden="true"
+                    >
+                      percent
+                    </span>
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-title text-xs font-bold text-on-surface truncate">
+                      Proportional Tax &amp; Fee
+                    </span>
+                    <span className="font-body text-[11px] text-on-surface-muted tabular-nums truncate">
+                      {formatINR(taxAndFee, true)} •{' '}
+                      {proportionalTax ? 'weighted' : 'equal'}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="font-title text-sm font-bold text-on-surface truncate">
-                    Split GST &amp; Delivery Proportionally
-                  </span>
-                  <span className="font-body text-xs text-on-surface-muted tabular-nums">
-                    {formatINR(taxAndFee, true)} tax + fee{' '}
-                    {proportionalTax ? 'weighted by order' : 'split equally'}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={proportionalTax}
-                onClick={() => setProportionalTax((v) => !v)}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 cursor-pointer ${
-                  proportionalTax ? 'bg-electric-lime' : 'bg-outline'
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform duration-150 ${
-                    proportionalTax ? 'translate-x-5' : 'translate-x-0'
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Split GST and delivery proportionally"
+                  aria-checked={proportionalTax}
+                  onClick={() => setProportionalTax((v) => !v)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 cursor-pointer ${
+                    proportionalTax ? 'bg-electric-lime' : 'bg-outline'
                   }`}
-                />
-              </button>
-            </div>
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-charcoal shadow-sm transition-transform duration-150 ${
+                      proportionalTax ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
 
-            {/* Repeat Monthly Toggle */}
-            <div className="flex items-center justify-between gap-2 bg-surface-card border border-outline rounded-[24px] p-4 shadow-sm">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-10 h-10 rounded-[16px] clay-blue flex items-center justify-center shrink-0">
-                  <span
-                    className="material-symbols-outlined text-xl text-on-frost-blue"
-                    aria-hidden="true"
-                  >
-                    autorenew
-                  </span>
+              <div className="flex items-center justify-between gap-2 bg-surface-card border border-outline rounded-[20px] px-3 py-2.5 shadow-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-[12px] clay-blue flex items-center justify-center shrink-0">
+                    <span
+                      className="material-symbols-outlined text-base text-on-frost-blue"
+                      aria-hidden="true"
+                    >
+                      autorenew
+                    </span>
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-title text-xs font-bold text-on-surface truncate">
+                      Repeat Monthly
+                    </span>
+                    <span className="font-body text-[11px] text-on-surface-muted truncate">
+                      1-tap Rent, Wi-Fi &amp; Cook clone
+                    </span>
+                  </div>
                 </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="font-title text-sm font-bold text-on-surface truncate">
-                    Repeat Monthly
-                  </span>
-                  <span className="font-body text-xs text-on-surface-muted truncate">
-                    1-tap monthly clone for Rent, Wi-Fi &amp; Cook bills
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={recurringMonthly}
-                onClick={() => setRecurringMonthly((v) => !v)}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 cursor-pointer ${
-                  recurringMonthly ? 'bg-electric-lime' : 'bg-outline'
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform duration-150 ${
-                    recurringMonthly ? 'translate-x-5' : 'translate-x-0'
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Repeat bill monthly"
+                  aria-checked={recurringMonthly}
+                  onClick={() => setRecurringMonthly((v) => !v)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 cursor-pointer ${
+                    recurringMonthly ? 'bg-electric-lime' : 'bg-outline'
                   }`}
-                />
-              </button>
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-charcoal shadow-sm transition-transform duration-150 ${
+                      recurringMonthly ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
 
             {/* Live Per-Person Preview Strip */}
-            <div className="bg-surface-container rounded-[20px] p-3.5 border border-outline flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-surface-container rounded-[18px] px-3 py-2 border border-outline flex flex-wrap items-center justify-between gap-2">
               <span className="font-label text-xs font-bold text-on-surface-container">
                 Live Split:
               </span>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {groupMembers.map((m) => (
                   <span
                     key={m.id}
@@ -2028,7 +2062,12 @@ export function AddSplitBill({
             </div>
 
             {validationError && (
-              <p className="text-xs font-bold text-error bg-warning-soft px-4 py-2.5 rounded-2xl border border-outline">
+              <p
+                ref={validationRef}
+                role="alert"
+                aria-live="polite"
+                className="text-xs font-bold text-error bg-warning-soft px-3.5 py-2 rounded-2xl border border-outline"
+              >
                 {validationError}
               </p>
             )}
@@ -2037,11 +2076,11 @@ export function AddSplitBill({
       </div>
 
       {/* Non-overlapping Bottom CTA Footer */}
-      <div className="shrink-0 pt-1 pb-safe max-w-[358px] w-full mx-auto">
+      <div className="shrink-0 pt-0.5 pb-safe max-w-[380px] w-full mx-auto">
         <button
           type="button"
           onClick={handleGenerateSettlement}
-          className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-lg transition-transform duration-150 hover:bg-lime-deep active:scale-95 cursor-pointer"
+          className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-md transition-transform duration-150 hover:bg-lime-deep active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal cursor-pointer"
         >
           <span className="material-symbols-outlined text-xl" aria-hidden="true">
             {entryMode === 'ocr' ? 'bolt' : 'check'}
