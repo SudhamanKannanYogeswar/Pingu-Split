@@ -39,7 +39,12 @@ import { AuthUserSummary } from '../types/pingu';
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let pendingAnonSignIn: Promise<string | null> | null = null;
+let lastAnonAuthError: string | null = null;
 let redirectChecked = false;
+
+export function getLastAnonAuthError(): string | null {
+  return lastAnonAuthError;
+}
 
 export function getFirebaseApp(): FirebaseApp | null {
   if (!isFirebaseConfigured()) {
@@ -104,15 +109,30 @@ export async function ensureAnonymousAuth(): Promise<string | null> {
   }
 
   if (auth.currentUser) {
+    lastAnonAuthError = null;
     return auth.currentUser.uid;
   }
 
   if (!pendingAnonSignIn) {
     pendingAnonSignIn = signInAnonymously(auth)
-      .then((cred) => cred.user.uid)
+      .then((cred) => {
+        lastAnonAuthError = null;
+        return cred.user.uid;
+      })
       .catch((error: unknown) => {
-        const msg = error instanceof Error ? error.message : String(error);
-        console.warn('Silent anonymous auth unavailable (falling back to local preview):', msg);
+        const code = getErrorCode(error);
+        if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
+          lastAnonAuthError = 'Anonymous sign-in is disabled in Firebase Console.';
+        } else if (code === 'auth/unauthorized-domain') {
+          lastAnonAuthError = 'This domain is not authorized in Firebase Authentication.';
+        } else if (code === 'auth/network-request-failed') {
+          lastAnonAuthError = 'No internet connection to publish live link.';
+        } else {
+          lastAnonAuthError = 'Could not authenticate live link right now.';
+        }
+        if (import.meta.env.DEV) {
+          console.warn('Silent anonymous auth unavailable:', code || lastAnonAuthError);
+        }
         return null;
       })
       .finally(() => {

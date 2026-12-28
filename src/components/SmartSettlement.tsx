@@ -52,6 +52,12 @@ interface SmartSettlementProps {
     existingTransferId?: string
   ) => void;
   onToggleLiveSync: (groupId: string) => void;
+  liveSyncStatus?: {
+    status: 'idle' | 'syncing' | 'synced' | 'error';
+    message?: string;
+    syncedAt?: number;
+  };
+  onRetryLiveSync?: (groupId: string) => Promise<{ ok: boolean; message: string }>;
   onPullTripUpdates: (groupId: string) => Promise<void>;
   onSyncCloudTrips: (uid: string) => Promise<number>;
   onDismissBackupNudge: () => void;
@@ -113,6 +119,8 @@ export function SmartSettlement({
   onRenameGroup,
   onTogglePaid,
   onToggleLiveSync,
+  liveSyncStatus,
+  onRetryLiveSync,
   onPullTripUpdates,
   onSyncCloudTrips,
   onDismissBackupNudge,
@@ -850,11 +858,23 @@ export function SmartSettlement({
                     <h2 className="font-title text-base font-bold text-on-surface-card">
                       Share Live Web Link
                     </h2>
-                    <p className="font-body text-xs text-on-surface-muted truncate">
+                    <p
+                      className={`font-body text-xs truncate ${
+                        isLiveShared && liveSyncStatus?.status === 'error'
+                          ? 'text-on-warning-soft font-semibold'
+                          : 'text-on-surface-muted'
+                      }`}
+                    >
                       {isLiveShared
-                        ? isFirebaseConfigured()
-                          ? 'Friends can view & mark paid online'
-                          : 'Live trip link ready'
+                        ? liveSyncStatus?.status === 'syncing'
+                          ? 'Publishing live link online...'
+                          : liveSyncStatus?.status === 'error'
+                          ? liveSyncStatus.message || 'Not published yet — tap Retry'
+                          : liveSyncStatus?.status === 'synced'
+                          ? 'Live online — friends can view & mark paid'
+                          : isFirebaseConfigured()
+                          ? 'Preparing live trip link...'
+                          : 'Live trip link ready locally'
                         : 'Live web link paused (100% local)'}
                     </p>
                   </div>
@@ -871,7 +891,7 @@ export function SmartSettlement({
                     onNotify(
                       isLiveShared
                         ? 'Live link turned off — group stays on your phone.'
-                        : 'Live link enabled! Friends can view & settle online.'
+                        : 'Turning on live link — publishing online...'
                     );
                   }}
                   className={`w-12 h-7 rounded-full p-0.5 flex items-center transition-colors shrink-0 cursor-pointer ${
@@ -886,6 +906,28 @@ export function SmartSettlement({
 
               {isLiveShared && (
                 <div className="flex flex-col gap-2.5 pt-1">
+                  {liveSyncStatus?.status === 'error' && onRetryLiveSync && (
+                    <div className="bg-warning-soft text-on-warning-soft rounded-[14px] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium leading-snug">
+                        {liveSyncStatus.message || 'Could not publish link online yet.'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setSyncingNow(true);
+                          try {
+                            const res = await onRetryLiveSync(group.id);
+                            onNotify(res.message);
+                          } finally {
+                            setSyncingNow(false);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[11px] font-bold shrink-0 cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
                   <div className="bg-surface-container rounded-[14px] px-3 py-2 flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-semibold text-on-surface-container truncate">
                       {liveShareUrl}

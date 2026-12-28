@@ -418,6 +418,7 @@ export const DEMO_STATE: PinguState = {
     magicAutoSettle: true,
     customSubdomain: 'pingusplit.untoldopinion.com',
     currencySymbol: '₹',
+    pushNotificationsEnabled: true,
   },
 };
 

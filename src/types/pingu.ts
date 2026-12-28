@@ -61,6 +61,7 @@ export interface Group {
   updatedAtLabel: string;
   updatedAt: number;
   organizerUid?: string;
+  selfMemberId?: string;
 }
 
 export interface ActivityEntry {
@@ -72,7 +73,8 @@ export interface ActivityEntry {
     | 'group_renamed'
     | 'settlement_paid'
     | 'group_created'
-    | 'guest_flagged';
+    | 'guest_flagged'
+    | 'trip_joined';
   groupId: string;
   title: string;
   detail: string;
@@ -89,6 +91,7 @@ export interface PinguSettings {
   customSubdomain: string;
   currencySymbol: string;
   backupNudgeDismissed?: boolean;
+  pushNotificationsEnabled?: boolean;
 }
 
 export interface PinguState {
@@ -98,6 +101,7 @@ export interface PinguState {
   paidTransferKeys: string[];
   guestFlaggedTransferKeys: string[];
   liveSyncGroupIds: string[];
+  joinedGroupIds?: string[];
   unlockedCardThemes: ShareCardTheme[];
   activities: ActivityEntry[];
   settings: PinguSettings;

@@ -12,7 +12,9 @@ import { PinguMascot } from './PinguMascot';
 interface GuestTripPreviewProps {
   state: PinguState;
   groupId: string;
+  isLoading?: boolean;
   onExitPreview: () => void;
+  onGoHome?: () => void;
   onRetrySync?: () => Promise<boolean>;
   onGuestAddExpense: (bill: Omit<Bill, 'id' | 'createdAt'>) => void;
   onGuestFlagPaid: (groupId: string, fromId: string, toId: string, amount: number) => void;
@@ -21,7 +23,9 @@ interface GuestTripPreviewProps {
 export function GuestTripPreview({
   state,
   groupId,
+  isLoading = false,
   onExitPreview,
+  onGoHome,
   onRetrySync,
   onGuestAddExpense,
   onGuestFlagPaid,
@@ -44,6 +48,7 @@ export function GuestTripPreview({
   const [paidBy, setPaidBy] = useState(members[0]?.id || 'self');
   const [retrying, setRetrying] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
   const [upiPicker, setUpiPicker] = useState<{
     payeeName: string;
     upiId: string;
@@ -87,7 +92,51 @@ export function GuestTripPreview({
     }
   };
 
+  if (!group && isLoading) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center text-center gap-3 p-6 max-w-[430px] mx-auto w-full">
+        <PinguMascot
+          mood="wave"
+          sizeClass="w-16 h-16"
+          roundedClass="rounded-2xl"
+          className="bg-surface-container border border-outline"
+          bubblePlacement="top"
+          fallbackIcon="sync"
+        />
+        <div className="flex items-center gap-2 text-on-surface">
+          <span
+            className="material-symbols-outlined text-lg animate-spin text-lime-deep"
+            aria-hidden="true"
+          >
+            progress_activity
+          </span>
+          <p className="font-title text-base font-bold">Loading live trip...</p>
+        </div>
+        <p className="font-body text-xs text-on-surface-muted max-w-xs leading-relaxed">
+          Fetching the latest bills and balances for{' '}
+          <span className="font-mono font-bold text-on-surface">{groupId}</span>.
+        </p>
+      </div>
+    );
+  }
+
   if (!group) {
+    const handleCopyCode = async () => {
+      try {
+        window.localStorage.setItem('pingu_last_guest_trip_id', groupId);
+      } catch {
+        // Ignore storage error
+      }
+      try {
+        await navigator.clipboard?.writeText(groupId);
+      } catch {
+        // Ignore clipboard error
+      }
+      triggerHaptic('light');
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    };
+
     return (
       <div className="h-full flex flex-col items-center justify-center text-center gap-3 p-6 max-w-[430px] mx-auto w-full">
         <PinguMascot
@@ -99,13 +148,25 @@ export function GuestTripPreview({
           fallbackIcon="cloud_off"
         />
         <p className="font-title text-base font-bold text-on-surface">
-          Trip link not loaded yet
+          Couldn&apos;t open this trip yet
         </p>
         <p className="font-body text-xs text-on-surface-muted max-w-xs leading-relaxed">
           {syncMessage ||
-            'Make sure Share Live Web Link is turned on by the organizer and your connection is active.'}
+            'This link may still be saved only on the organizer phone, Share Live Web Link may be off, or your connection is offline.'}
         </p>
-        <div className="flex items-center gap-2 pt-1">
+        <div className="w-full max-w-xs bg-surface-container border border-outline rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+          <span className="font-mono text-[11px] font-bold text-on-surface-container truncate">
+            {groupId}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleCopyCode()}
+            className="px-2.5 py-1 rounded-full bg-surface-card border border-outline text-on-surface font-label text-[11px] font-bold shrink-0 cursor-pointer hover:bg-electric-lime"
+          >
+            {copiedCode ? 'Copied!' : 'Copy Code'}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
           {onRetrySync && (
             <button
               type="button"
@@ -126,10 +187,10 @@ export function GuestTripPreview({
           )}
           <button
             type="button"
-            onClick={onExitPreview}
+            onClick={onGoHome || onExitPreview}
             className="min-h-[42px] px-5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer"
           >
-            Back to App
+            Open Pingu App
           </button>
         </div>
       </div>

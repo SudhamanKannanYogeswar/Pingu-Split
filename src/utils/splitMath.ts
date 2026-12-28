@@ -559,3 +559,36 @@ export function buildTripWebLink(customSubdomain: string, groupId: string): stri
     .replace(/\/+$/, '');
   return `https://${cleanHost}/trip/${encodeURIComponent(groupId)}`;
 }
+
+const VALID_TRIP_ID_RE = /^[a-zA-Z0-9_-]{6,64}$/;
+
+export function extractTripIdFromInput(raw: string): string | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return null;
+
+  if (VALID_TRIP_ID_RE.test(trimmed)) {
+    return trimmed;
+  }
+
+  try {
+    const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const url = new URL(normalized);
+    const tripQuery = url.searchParams.get('trip');
+    if (tripQuery && VALID_TRIP_ID_RE.test(tripQuery.trim())) {
+      return tripQuery.trim();
+    }
+    const parts = url.pathname.split('/').filter(Boolean);
+    const tripIdx = parts.indexOf('trip');
+    if (tripIdx >= 0 && parts[tripIdx + 1]) {
+      const candidate = decodeURIComponent(parts[tripIdx + 1]).trim();
+      if (VALID_TRIP_ID_RE.test(candidate)) {
+        return candidate;
+      }
+    }
+  } catch {
+    // Fall through to regex check below
+  }
+
+  const match = trimmed.match(/(?:\/trip\/|[?&]trip=)([a-zA-Z0-9_-]{6,64})/);
+  return match?.[1] || null;
+}

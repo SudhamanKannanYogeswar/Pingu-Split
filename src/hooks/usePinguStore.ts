@@ -12,6 +12,7 @@ import {
   fetchTripDocument,
   submitGuestExpense,
   submitGuestFlagPaid,
+  subscribeToTripDocument,
   syncTripDocument,
 } from '../services/firestoreSync';
 import {
@@ -28,6 +29,7 @@ import {
 } from '../types/pingu';
 import {
   cleanFriendDisplayName,
+  extractTripIdFromInput,
   findDuplicateFriendByName,
   getBillTotal,
   getPaidTransferKey,
@@ -231,8 +233,17 @@ function getGroupSyncSignature(group: Group, state: PinguState): string {
   });
 }
 
-export function usePinguStore() {
+export interface LiveSyncStatus {
+  status: 'idle' | 'syncing' | 'synced' | 'error';
+  message?: string;
+  syncedAt?: number;
+}
+
+export function usePinguStore(options?: {
+  onLiveChange?: (message: string, groupId: string) => void;
+}) {
   const [state, setState] = useState<PinguState>(() => loadState());
+  const [liveSyncStatus, setLiveSyncStatus] = useState<Record<string, LiveSyncStatus>>({});
   const [authUser, setAuthUser] = useState<AuthUserSummary>({
     ready: false,
     uid: null,
@@ -248,12 +259,91 @@ export function usePinguStore() {
   const liveSyncIdsRef = useRef<string[]>(state.liveSyncGroupIds);
   const groupsRef = useRef<Group[]>(state.groups);
   const friendsRef = useRef<Friend[]>(state.friends);
+  const onLiveChangeRef = useRef(options?.onLiveChange);
+
+  useEffect(() => {
+    onLiveChangeRef.current = options?.onLiveChange;
+  }, [options?.onLiveChange]);
 
   useEffect(() => {
     liveSyncIdsRef.current = state.liveSyncGroupIds;
     groupsRef.current = state.groups;
     friendsRef.current = state.friends;
   }, [state.liveSyncGroupIds, state.groups, state.friends]);
+
+  // Real-time listeners for live-shared and joined groups (bounded to 10 trips for quota safety)
+  const watchedTripKey = Array.from(
+    new Set([...state.liveSyncGroupIds, ...(state.joinedGroupIds || [])])
+  )
+    .slice(0, 10)
+    .sort()
+    .join(',');
+
+  useEffect(() => {
+    if (!watchedTripKey) return;
+    const tripIds = watchedTripKey.split(',').filter(Boolean);
+    const seenInitial = new Set<string>();
+    const unsubs = tripIds.map((tripId) =>
+      subscribeToTripDocument(tripId, (remoteDoc) => {
+        const isFirst = !seenInitial.has(tripId);
+        seenInitial.add(tripId);
+        const currentUid = getFirebaseAuth()?.currentUser?.uid ?? null;
+        let alertMsg: string | null = null;
+        setState((prev) => {
+          const prevBillIds = new Set(prev.bills.map((b) => b.id));
+          const prevFlagged = new Set(prev.guestFlaggedTransferKeys);
+          const merged = mergeTripDocsIntoState(prev, [remoteDoc], currentUid);
+          if (merged === prev) return prev;
+          if (!isFirst) {
+            const addedBills = (remoteDoc.expenses || []).filter(
+              (exp) => !prevBillIds.has(exp.id)
+            );
+            const addedFlags = (remoteDoc.guestFlaggedTransferKeys || []).filter(
+              (k) => !prevFlagged.has(k) && !prev.paidTransferKeys.includes(k)
+            );
+            const now = Date.now();
+            const newActivities: ActivityEntry[] = [];
+            if (addedBills.length > 0) {
+              const latest = addedBills[0];
+              alertMsg = `${remoteDoc.name}: ${latest.title} added`;
+              newActivities.push({
+                id: `act-live-${now}-${generateSafeSuffix(4)}`,
+                type: 'bill_added',
+                groupId: remoteDoc.tripId,
+                title: `New bill in ${remoteDoc.name}`,
+                detail: latest.title,
+                amount: getBillTotal(latest),
+                timestamp: now,
+              });
+            } else if (addedFlags.length > 0) {
+              alertMsg = `${remoteDoc.name}: someone tapped "I Paid"`;
+              newActivities.push({
+                id: `act-flag-${now}-${generateSafeSuffix(4)}`,
+                type: 'guest_flagged',
+                groupId: remoteDoc.tripId,
+                title: `Payment flagged in ${remoteDoc.name}`,
+                detail: 'Tap to review & mark Paid',
+                timestamp: now,
+              });
+            }
+            if (newActivities.length > 0) {
+              return {
+                ...merged,
+                activities: [...newActivities, ...merged.activities].slice(0, 120),
+              };
+            }
+          }
+          return merged;
+        });
+        if (alertMsg) {
+          onLiveChangeRef.current?.(alertMsg, remoteDoc.tripId);
+        }
+      })
+    );
+    return () => {
+      unsubs.forEach((unsub) => unsub());
+    };
+  }, [watchedTripKey]);
 
   useEffect(() => {
     const unsubscribe = subscribeAuthUser((summary) => {
@@ -310,21 +400,53 @@ export function usePinguStore() {
       if (lastSyncedSigRef.current.get(groupId) === sig) return;
       lastSyncedSigRef.current.set(groupId, sig);
 
+      setLiveSyncStatus((prev) => ({
+        ...prev,
+        [groupId]: { status: 'syncing', message: 'Publishing live link online...' },
+      }));
+
       void syncTripDocument(group, state)
         .then((res) => {
-          if (res.mode === 'firestore' && res.organizerUid && !group.organizerUid) {
-            setState((prev) => ({
+          if (res.mode === 'firestore') {
+            setLiveSyncStatus((prev) => ({
               ...prev,
-              groups: prev.groups.map((g) =>
-                g.id === groupId && !g.organizerUid
-                  ? { ...g, organizerUid: res.organizerUid }
-                  : g
-              ),
+              [groupId]: {
+                status: 'synced',
+                message: 'Live online — friends can view & mark paid',
+                syncedAt: res.syncedAt,
+              },
+            }));
+            if (res.organizerUid && !group.organizerUid) {
+              setState((prev) => ({
+                ...prev,
+                groups: prev.groups.map((g) =>
+                  g.id === groupId && !g.organizerUid
+                    ? { ...g, organizerUid: res.organizerUid }
+                    : g
+                ),
+              }));
+            }
+          } else {
+            // Clear signature so a later retry or update will re-attempt publishing.
+            lastSyncedSigRef.current.delete(groupId);
+            setLiveSyncStatus((prev) => ({
+              ...prev,
+              [groupId]: {
+                status: 'error',
+                message: res.reason || 'Saved locally only — tap Retry to publish online.',
+              },
             }));
           }
         })
         .catch(() => {
-          // Graceful fallback: local state remains primary when offline or unconfigured
+          lastSyncedSigRef.current.delete(groupId);
+          setLiveSyncStatus((prev) => ({
+            ...prev,
+            [groupId]: {
+              status: 'error',
+              message: 'Could not reach cloud right now. Check internet and tap Retry.',
+            },
+          }));
         });
     });
   }, [
@@ -340,7 +462,7 @@ export function usePinguStore() {
 
   const addBill = useCallback((billInput: Omit<Bill, 'id' | 'createdAt'>) => {
     const now = Date.now();
-    const targetGroupId = billInput.groupId?.trim() || `group-${now}`;
+    const targetGroupId = billInput.groupId?.trim() || `group-${generateSafeSuffix(14)}`;
     const newBill: Bill = {
       ...billInput,
       groupId: targetGroupId,
@@ -908,9 +1030,69 @@ export function usePinguStore() {
       const nextIds = enabled
         ? prev.liveSyncGroupIds.filter((id) => id !== groupId)
         : [...prev.liveSyncGroupIds, groupId];
+      if (enabled) {
+        setLiveSyncStatus((curr) => {
+          const next = { ...curr };
+          delete next[groupId];
+          return next;
+        });
+      }
       return { ...prev, liveSyncGroupIds: nextIds };
     });
   }, []);
+
+  const retryGroupLiveSync = useCallback(
+    async (groupId: string): Promise<{ ok: boolean; message: string }> => {
+      const group = groupsRef.current.find((g) => g.id === groupId);
+      if (!group) {
+        return { ok: false, message: 'Group not found on this device.' };
+      }
+      lastSyncedSigRef.current.delete(groupId);
+      setLiveSyncStatus((prev) => ({
+        ...prev,
+        [groupId]: { status: 'syncing', message: 'Publishing live link online...' },
+      }));
+      try {
+        const res = await syncTripDocument(group, state);
+        if (res.mode === 'firestore') {
+          lastSyncedSigRef.current.set(groupId, getGroupSyncSignature(group, state));
+          setLiveSyncStatus((prev) => ({
+            ...prev,
+            [groupId]: {
+              status: 'synced',
+              message: 'Live online — friends can view & mark paid',
+              syncedAt: res.syncedAt,
+            },
+          }));
+          if (res.organizerUid && !group.organizerUid) {
+            setState((prev) => ({
+              ...prev,
+              groups: prev.groups.map((g) =>
+                g.id === groupId && !g.organizerUid
+                  ? { ...g, organizerUid: res.organizerUid }
+                  : g
+              ),
+            }));
+          }
+          return { ok: true, message: 'Live link is published online!' };
+        }
+        const msg = res.reason || 'Saved locally only — check connection and try again.';
+        setLiveSyncStatus((prev) => ({
+          ...prev,
+          [groupId]: { status: 'error', message: msg },
+        }));
+        return { ok: false, message: msg };
+      } catch {
+        const msg = 'Could not reach cloud right now. Check internet and tap Retry.';
+        setLiveSyncStatus((prev) => ({
+          ...prev,
+          [groupId]: { status: 'error', message: msg },
+        }));
+        return { ok: false, message: msg };
+      }
+    },
+    [state]
+  );
 
   const unlockCardTheme = useCallback((theme: ShareCardTheme) => {
     setState((prev) => ({
@@ -1000,6 +1182,83 @@ export function usePinguStore() {
       return false;
     }
   }, []);
+
+  const previewTripByCode = useCallback(async (rawInput: string) => {
+    const tripId = extractTripIdFromInput(rawInput);
+    if (!tripId) {
+      return { ok: false as const, error: 'Paste a valid Pingu trip link or group code.' };
+    }
+    try {
+      const remoteDoc = await fetchTripDocument(tripId);
+      if (!remoteDoc) {
+        return {
+          ok: false as const,
+          error:
+            'Group not found. Make sure the organizer turned on "Share Live Web Link" and check your internet.',
+        };
+      }
+      return { ok: true as const, trip: remoteDoc };
+    } catch {
+      return {
+        ok: false as const,
+        error: 'Could not reach the group right now. Check your connection and retry.',
+      };
+    }
+  }, []);
+
+  const joinTripByCode = useCallback(
+    async (rawInput: string, claimedMemberId?: string) => {
+      const tripId = extractTripIdFromInput(rawInput);
+      if (!tripId) {
+        return { ok: false as const, error: 'Paste a valid Pingu trip link or group code.' };
+      }
+      const remoteDoc = await fetchTripDocument(tripId);
+      if (!remoteDoc) {
+        return {
+          ok: false as const,
+          error: 'Group not found or live sharing is turned off.',
+        };
+      }
+      const currentUid = getFirebaseAuth()?.currentUser?.uid ?? null;
+      const now = Date.now();
+      setState((prev) => {
+        const merged = mergeTripDocsIntoState(prev, [remoteDoc], currentUid);
+        const claimedFriend = claimedMemberId
+          ? (remoteDoc.friends || []).find((f) => f.id === claimedMemberId)
+          : null;
+        const nextJoined = Array.from(
+          new Set([...(merged.joinedGroupIds || []), remoteDoc.tripId])
+        );
+        const nextGroups = merged.groups.map((g) =>
+          g.id === remoteDoc.tripId
+            ? {
+                ...g,
+                selfMemberId: claimedFriend?.id || g.selfMemberId,
+                updatedAtLabel: 'Joined live',
+              }
+            : g
+        );
+        const activity: ActivityEntry = {
+          id: `act-join-${now}-${generateSafeSuffix(4)}`,
+          type: 'trip_joined',
+          groupId: remoteDoc.tripId,
+          title: `Joined ${remoteDoc.name}`,
+          detail: claimedFriend
+            ? `Linked as ${claimedFriend.name} • Live updates active`
+            : 'Synced bills & live updates active',
+          timestamp: now,
+        };
+        return {
+          ...merged,
+          groups: nextGroups,
+          joinedGroupIds: nextJoined,
+          activities: [activity, ...merged.activities].slice(0, 120),
+        };
+      });
+      return { ok: true as const, groupId: remoteDoc.tripId, name: remoteDoc.name };
+    },
+    []
+  );
 
   const guestAddExpense = useCallback(
     (billInput: Omit<Bill, 'id' | 'createdAt'>) => {
@@ -1115,7 +1374,11 @@ export function usePinguStore() {
     guestFlagTransferPaid,
     markAllGroupTransfersPaid,
     toggleGroupLiveSync,
+    retryGroupLiveSync,
+    liveSyncStatus,
     pullTripUpdates,
+    previewTripByCode,
+    joinTripByCode,
     restoreOrganizerTrips,
     deleteCloudAccountAndData,
     unlockCardTheme,

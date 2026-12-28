@@ -15,36 +15,41 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Type check
-        run: npm run lint
+        run: bun run lint
 
       - name: Lint code and Firestore rules
-        run: npx eslint .
+        run: bunx eslint .
 
       - name: Build production bundle
-        run: npm run build
+        run: bun run build
 
       - name: Run security & Play Store compliance audit
         run: node scripts/playstore-audit.mjs
         # Switch to --strict once Android wrapper, assetlinks.json SHA-256,
         # and privacy policy disclosures are finalized.
 
-      - name: Check npm dependency advisories
-        run: npm audit --audit-level=high || true
+      - name: Check dependency advisories
+        run: bun audit || true
 
       - name: Upload audit summary note
         if: always()
         run: |
           echo "### PinguSplit Pre-Launch Audit" >> $GITHUB_STEP_SUMMARY
-          echo "Run locally with \`npm run audit:playstore\` or strict mode \`node scripts/playstore-audit.mjs --strict\`." >> $GITHUB_STEP_SUMMARY
+          echo "Run locally with \`bun run audit:playstore\` or strict mode \`node scripts/playstore-audit.mjs --strict\`." >> $GITHUB_STEP_SUMMARY
           echo "For deep agent-led reviews, install:" >> $GITHUB_STEP_SUMMARY
           echo "- \`npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit\`" >> $GITHUB_STEP_SUMMARY
           echo "- \`https://github.com/mjmirza/app-store-compliance\`" >> $GITHUB_STEP_SUMMARY

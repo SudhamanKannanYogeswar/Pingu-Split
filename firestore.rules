@@ -130,5 +130,36 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() && request.auth.uid == existing().organizerUid;
     }
+
+    function isValidDeviceId(id) {
+      return id is string
+        && id.size() >= 6
+        && id.size() <= 64
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDeviceToken(data) {
+      return data.keys().hasAll(['token', 'platform', 'enabled', 'updatedAt'])
+        && data.keys().hasOnly(['token', 'platform', 'enabled', 'updatedAt'])
+        && data.token is string
+        && data.token.size() >= 16
+        && data.token.size() <= 4096
+        && data.platform is string
+        && (data.platform == 'android' || data.platform == 'ios')
+        && data.enabled is bool
+        && data.updatedAt is number
+        && data.updatedAt > 0;
+    }
+
+    // Owner-only native mobile push tokens (Android/iOS FCM).
+    // Never exposed inside public /trips/{tripId} documents.
+    match /users/{userId}/devices/{deviceId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow create, update: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidDeviceId(deviceId)
+        && isValidDeviceToken(incoming());
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
   }
 }

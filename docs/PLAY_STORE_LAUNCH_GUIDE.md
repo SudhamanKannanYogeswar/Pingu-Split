@@ -54,6 +54,8 @@ If you want to launch first without native notification listening:
 - **Short Description (78/80):** `Free group expense & trip splitter. No login needed, receipt scan & UPI cards.`
 - **Home Screen Icon Label:** `Pingu`
 - **Privacy Policy URL:** `https://pingusplit.untoldopinion.com/privacy.html`
+- **Account Deletion URL (Data Safety):** `https://pingusplit.untoldopinion.com/delete-account.html`
+- **Terms of Use URL:** `https://pingusplit.untoldopinion.com/terms.html`
 - **Data Safety Form:**
   - Account creation: **Not required** (zero login).
   - Receipt/payment photos: **Processed ephemerally on-device** (not collected or uploaded).
@@ -81,4 +83,20 @@ npx skills add https://github.com/cloudflare/security-audit-skill --skill securi
 # Reference / clone locally: https://github.com/mjmirza/app-store-compliance
 ```
 See **`docs/PLAY_STORE_AUDIT_REPORT.md`** for the latest audit findings, fixes already applied, external blockers remaining before submission, and optional UX cleanup items.
+
+---
+
+## Step 6: Push Notifications & SHA-1 / SHA-256 Reference
+Push notifications are **not enabled yet** in Pingu (currently only in-app toasts and live trip link syncing exist).
+
+- **Do you need SHA-1 or SHA-256 for push notifications (FCM)?**
+  - **No, not for basic push notifications itself.** Android FCM uses `android/app/google-services.json` and the Android 13+ `POST_NOTIFICATIONS` permission.
+- **Where you DO need SHA-1 and SHA-256:**
+  - **SHA-1** → Required for **Google Sign-In** on native Android. Add both your **local debug/upload SHA-1** and **Play Console App Signing SHA-1** inside *Firebase Console → Project Settings → Your apps → Android (`com.pingusplit.app`)*.
+  - **SHA-256** → Required for **Android App Links** (`public/.well-known/assetlinks.json` and `public/guest/.well-known/assetlinks.json`) so `https://pingusplit.untoldopinion.com/trip/...` opens directly in the app. Also recommended in Firebase Console alongside SHA-1.
+- **What is needed when you are ready to enable real push notifications:**
+  1. **Android (Capacitor):** Install `@capacitor/push-notifications`, place `google-services.json` in `android/app/`, and request notification permission.
+  2. **Web (PWA):** Generate a **Web Push VAPID key** in *Firebase Console → Project Settings → Cloud Messaging → Web Push certificates* and add a `firebase-messaging-sw.js` worker.
+  3. **Sending server:** Send messages from a trusted backend or Firebase Cloud Function (never from client code), so device tokens and FCM credentials stay secure.
+
 

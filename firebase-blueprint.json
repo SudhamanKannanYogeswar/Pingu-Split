@@ -63,6 +63,33 @@
         "paidTransferKeys",
         "guestFlaggedTransferKeys"
       ]
+    },
+    "DevicePushToken": {
+      "title": "DevicePushToken",
+      "description": "Private FCM device registration token scoped strictly to the signed-in user for mobile push alerts.",
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "Firebase Cloud Messaging device token.",
+          "minLength": 16,
+          "maxLength": 4096
+        },
+        "platform": {
+          "type": "string",
+          "description": "Mobile platform identifier.",
+          "enum": ["android", "ios"]
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether push alerts are enabled for this device."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch timestamp in milliseconds of the last registration update."
+        }
+      },
+      "required": ["token", "platform", "enabled", "updatedAt"]
     }
   },
   "firestore": {
@@ -71,6 +98,12 @@
         "$ref": "#/entities/SharedTrip"
       },
       "description": "Single-document live trip snapshots owned by organizerUid and open to zero-login guest expense/payment flagging."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": {
+        "$ref": "#/entities/DevicePushToken"
+      },
+      "description": "Owner-only mobile device push notification tokens for Android/iOS app alerts."
     }
   }
 }

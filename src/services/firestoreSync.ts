@@ -7,6 +7,7 @@ import {
   getDocs,
   getFirestore,
   limit,
+  onSnapshot,
   query,
   setDoc,
   updateDoc,
@@ -19,7 +20,9 @@ import {
   ensureAnonymousAuth,
   getFirebaseApp,
   getFirebaseAuth,
+  getLastAnonAuthError,
 } from './firebaseAuth';
+import { getSafeDeviceIdFromToken } from './pushNotifications';
 
 const LOCAL_LIVE_CACHE_KEY = 'pingusplit_live_trips_v1';
 
@@ -162,6 +165,7 @@ export async function syncTripDocument(
   mode: 'firestore' | 'local-preview';
   syncedAt: number;
   organizerUid: string;
+  reason?: string;
 }> {
   // Silent Anonymous Auth ensures organizerUid is always available when syncing live trips
   const uid = await ensureAnonymousAuth();
@@ -170,11 +174,20 @@ export async function syncTripDocument(
   saveLocalLiveCache(tripDoc);
 
   const db = getDb();
-  if (!db || !uid) {
+  if (!db) {
     return {
       mode: 'local-preview',
       syncedAt: tripDoc.updatedAt,
       organizerUid: tripDoc.organizerUid,
+      reason: 'Cloud sync is unavailable on this build.',
+    };
+  }
+  if (!uid) {
+    return {
+      mode: 'local-preview',
+      syncedAt: tripDoc.updatedAt,
+      organizerUid: tripDoc.organizerUid,
+      reason: getLastAnonAuthError() || 'Could not start live sync session. Check connection.',
     };
   }
 
@@ -187,10 +200,10 @@ export async function syncTripDocument(
       mode: 'local-preview',
       syncedAt: tripDoc.updatedAt,
       organizerUid: group.organizerUid || serverMeta?.organizerUid || '',
+      reason: 'Only the original organizer account can update this live link.',
     };
   }
 
-  const docPath = `trips/${tripDoc.tripId}`;
   try {
     await setDoc(doc(db, 'trips', tripDoc.tripId), tripDoc);
     knownServerTripMeta.set(tripDoc.tripId, {
@@ -204,12 +217,18 @@ export async function syncTripDocument(
     };
   } catch (error) {
     if (isPermissionError(error)) {
-      handleFirestoreError(error, OperationType.WRITE, docPath);
+      return {
+        mode: 'local-preview',
+        syncedAt: tripDoc.updatedAt,
+        organizerUid: tripDoc.organizerUid,
+        reason: 'Permission denied while publishing live trip.',
+      };
     }
     return {
       mode: 'local-preview',
       syncedAt: tripDoc.updatedAt,
       organizerUid: tripDoc.organizerUid,
+      reason: 'Could not reach cloud right now. Check internet and tap Retry.',
     };
   }
 }
@@ -394,5 +413,87 @@ export async function deleteAllOrganizerCloudTrips(
       handleFirestoreError(error, OperationType.DELETE, 'trips');
     }
     throw error;
+  }
+}
+
+/**
+ * Real-time listener for a single live-shared or joined trip document.
+ * Immediately reflects friend expense additions and payment flags while the app is open.
+ */
+export function subscribeToTripDocument(
+  tripId: string,
+  onUpdate: (docData: FirestoreTripDoc) => void
+): () => void {
+  const db = getDb();
+  if (!db || !tripId || !/^[a-zA-Z0-9_-]{6,64}$/.test(tripId)) {
+    return () => {};
+  }
+
+  return onSnapshot(
+    doc(db, 'trips', tripId),
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as FirestoreTripDoc;
+      if (!data?.tripId) return;
+      knownServerTripMeta.set(data.tripId, {
+        organizerUid: data.organizerUid || '',
+        lastUpdatedAt: data.updatedAt || 0,
+      });
+      saveLocalLiveCache(data);
+      onUpdate(data);
+    },
+    (error) => {
+      if (import.meta.env.DEV) {
+        console.warn('Live trip listener paused:', error?.message || error);
+      }
+    }
+  );
+}
+
+/**
+ * Stores a native mobile FCM token strictly under `/users/{uid}/devices/{deviceId}`
+ * so device tokens are never exposed inside public `/trips/{tripId}` documents.
+ */
+export async function saveUserDevicePushToken(
+  uid: string,
+  token: string,
+  platform: 'android' | 'ios',
+  enabled = true
+): Promise<boolean> {
+  const db = getDb();
+  if (!db || !uid || !token || token.length < 16) return false;
+  const deviceId = getSafeDeviceIdFromToken(token);
+  const path = `users/${uid}/devices/${deviceId}`;
+  try {
+    await setDoc(
+      doc(db, 'users', uid, 'devices', deviceId),
+      {
+        token: token.slice(0, 4096),
+        platform,
+        enabled,
+        updatedAt: Date.now(),
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (error) {
+    if (isPermissionError(error)) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+    return false;
+  }
+}
+
+export async function removeUserDevicePushToken(
+  uid: string,
+  token: string
+): Promise<void> {
+  const db = getDb();
+  if (!db || !uid || !token) return;
+  const deviceId = getSafeDeviceIdFromToken(token);
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'devices', deviceId));
+  } catch {
+    // Ignore cleanup errors when offline or already removed
   }
 }

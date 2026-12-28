@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AddSplitBill } from './components/AddSplitBill';
 import { AppTab, BottomNav } from './components/BottomNav';
 import { ExpenseDetailDashboard } from './components/ExpenseDetailDashboard';
@@ -14,6 +14,16 @@ import { SmartSettlement } from './components/SmartSettlement';
 import { SpendDashboard } from './components/SpendDashboard';
 import { usePinguStore } from './hooks/usePinguStore';
 import { maybeShowPolicySafeInterstitial } from './services/admobService';
+import {
+  removeUserDevicePushToken,
+  saveUserDevicePushToken,
+} from './services/firestoreSync';
+import {
+  getStoredPushToken,
+  isNativePushAvailable,
+  registerNativePushNotifications,
+  unregisterNativePushNotifications,
+} from './services/pushNotifications';
 import { Bill, EntryMode } from './types/pingu';
 import { registerNativeBackHandler, triggerHaptic } from './utils/mobileFeedback';
 
@@ -81,6 +91,23 @@ function getInitialScreen(): ActiveScreen {
 }
 
 export default function App() {
+  const [toast, setToast] = useState<string | null>(null);
+
+  const notify = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((current) => (current === msg ? null : current));
+    }, 3000);
+  }, []);
+
+  const handleLiveChange = useCallback(
+    (msg: string) => {
+      triggerHaptic('light');
+      notify(msg);
+    },
+    [notify]
+  );
+
   const {
     state,
     authUser,
@@ -97,7 +124,11 @@ export default function App() {
     guestFlagTransferPaid,
     markAllGroupTransfersPaid,
     toggleGroupLiveSync,
+    retryGroupLiveSync,
+    liveSyncStatus,
     pullTripUpdates,
+    previewTripByCode,
+    joinTripByCode,
     restoreOrganizerTrips,
     deleteCloudAccountAndData,
     unlockCardTheme,
@@ -107,7 +138,7 @@ export default function App() {
     updateSettings,
     resetDemoData,
     loadDemoData,
-  } = usePinguStore();
+  } = usePinguStore({ onLiveChange: handleLiveChange });
 
   const [screen, setScreen] = useState<ActiveScreen>(() => getInitialScreen());
   const [showSplash, setShowSplash] = useState<boolean>(
@@ -131,15 +162,83 @@ export default function App() {
     billId?: string;
     returnTab?: AppTab;
   } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-
   const isDashboardUnlocked = Date.now() < dashboardUnlockedUntil;
+  const pushEnabled = state.settings.pushNotificationsEnabled !== false;
+  const [guestPreviewLoading, setGuestPreviewLoading] = useState<boolean>(
+    () => getInitialScreen().kind === 'guest-preview'
+  );
+  const activeGuestGroupId = screen.kind === 'guest-preview' ? screen.groupId : '';
 
   useEffect(() => {
-    if (screen.kind === 'guest-preview') {
-      void pullTripUpdates(screen.groupId);
+    if (!activeGuestGroupId) {
+      setGuestPreviewLoading(false);
+      return;
     }
-  }, [screen, pullTripUpdates]);
+    let cancelled = false;
+    setGuestPreviewLoading(true);
+    void pullTripUpdates(activeGuestGroupId)
+      .catch(() => false)
+      .finally(() => {
+        if (!cancelled) setGuestPreviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeGuestGroupId, pullTripUpdates]);
+
+  // Register native Android/iOS push notifications only (no web push prompt).
+  useEffect(() => {
+    if (!isNativePushAvailable()) return;
+
+    if (!pushEnabled) {
+      const existingToken = getStoredPushToken();
+      if (existingToken && authUser.uid) {
+        void removeUserDevicePushToken(authUser.uid, existingToken);
+      }
+      void unregisterNativePushNotifications();
+      return;
+    }
+
+    let activeCleanup = () => {};
+    let disposed = false;
+
+    void registerNativePushNotifications({
+      onToken: (token, platform) => {
+        if (authUser.uid) {
+          void saveUserDevicePushToken(authUser.uid, token, platform, true);
+        }
+      },
+      onNotificationReceived: (notification) => {
+        const message = notification.title
+          ? `${notification.title}${notification.body ? ` • ${notification.body}` : ''}`
+          : notification.body || 'Group update received';
+        triggerHaptic('light');
+        notify(message);
+      },
+      onNotificationOpened: (tripId) => {
+        if (tripId) {
+          void pullTripUpdates(tripId);
+          setScreen({ kind: 'settlement', groupId: tripId, returnTab: 'groups' });
+        }
+      },
+      onError: (reason) => {
+        if (import.meta.env.DEV) {
+          console.warn('Push setup note:', reason);
+        }
+      },
+    }).then(({ cleanup }) => {
+      if (disposed) {
+        cleanup();
+      } else {
+        activeCleanup = cleanup;
+      }
+    });
+
+    return () => {
+      disposed = true;
+      activeCleanup();
+    };
+  }, [pushEnabled, authUser.uid, notify, pullTripUpdates]);
 
   useEffect(() => {
     return registerNativeBackHandler(() => {
@@ -201,13 +300,6 @@ export default function App() {
       return false;
     });
   }, [screen, groupModal, showAutoSettle, showTuneModal, showTutorial, pendingDashboardTarget]);
-
-  const notify = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((current) => (current === msg ? null : current));
-    }, 2800);
-  };
 
   const openAddBill = (
     entryMode: EntryMode = 'manual',
@@ -312,6 +404,8 @@ export default function App() {
             onOpenNewTrip={() => setGroupModal({ mode: 'create' })}
             onEditGroup={(gId) => setGroupModal({ mode: 'edit', groupId: gId })}
             onRenameGroup={renameGroup}
+            onPreviewTripByCode={previewTripByCode}
+            onJoinTripByCode={joinTripByCode}
             onNotify={notify}
           />
         )}
@@ -403,6 +497,8 @@ export default function App() {
               toggleTransferPaid(gId, fromId, toId, amount, existingTransferId);
             }}
             onToggleLiveSync={toggleGroupLiveSync}
+            liveSyncStatus={liveSyncStatus[screen.groupId]}
+            onRetryLiveSync={retryGroupLiveSync}
             onPullTripUpdates={async (gId) => {
               const ok = await pullTripUpdates(gId);
               notify(
@@ -481,9 +577,18 @@ export default function App() {
           <GuestTripPreview
             state={state}
             groupId={screen.groupId}
+            isLoading={guestPreviewLoading}
             onExitPreview={() =>
               setScreen({ kind: 'settlement', groupId: screen.groupId })
             }
+            onGoHome={() => {
+              try {
+                window.history.replaceState(null, '', '/');
+              } catch {
+                // Ignore history errors
+              }
+              setScreen({ kind: 'tab', tab: 'home' });
+            }}
             onRetrySync={() => pullTripUpdates(screen.groupId)}
             onGuestAddExpense={(billInput) => {
               const created = guestAddExpense(billInput);

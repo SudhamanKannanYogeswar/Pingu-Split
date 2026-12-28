@@ -253,6 +253,14 @@
         <div style="font-size:12px;color:var(--outline);" id="trip-sub">
           Waiting for trip data
         </div>
+        <button
+          id="copy-trip-code-btn"
+          type="button"
+          class="btn"
+          style="margin-top:10px;background:#1f2419;color:#a3e635;border:1px solid #416900;font-size:12px;padding:8px 12px;"
+        >
+          Copy Group Code for App
+        </button>
       </section>
 
       <section id="transfers-card" class="card" aria-label="Minimized transfers">
@@ -536,6 +544,25 @@
           await loadTrip();
           retryBtn.textContent = 'Retry Sync';
           retryBtn.disabled = false;
+        };
+      }
+
+      const copyCodeBtn = document.getElementById('copy-trip-code-btn');
+      if (copyCodeBtn) {
+        copyCodeBtn.onclick = async () => {
+          if (!tripId) return;
+          try {
+            localStorage.setItem('pingu_last_guest_trip_id', tripId);
+          } catch {}
+          try {
+            await navigator.clipboard.writeText(tripId);
+            copyCodeBtn.textContent = `Copied: ${tripId}`;
+          } catch {
+            copyCodeBtn.textContent = `Code: ${tripId}`;
+          }
+          setTimeout(() => {
+            copyCodeBtn.textContent = 'Copy Group Code for App';
+          }, 2600);
         };
       }
 

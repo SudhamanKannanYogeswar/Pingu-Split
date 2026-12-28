@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { isFirebaseConfigured } from '../config/firebaseConfig';
-import { AuthUserSummary, PinguSettings, PinguState } from '../types/pingu';
+import { AuthUserSummary, FirestoreTripDoc, PinguSettings, PinguState } from '../types/pingu';
+import { isNativePushAvailable } from '../services/pushNotifications';
 import {
   isContactPickerSupported,
   pickDeviceContacts,
@@ -30,6 +31,17 @@ interface GroupsViewProps {
   onOpenNewTrip: () => void;
   onEditGroup: (groupId: string) => void;
   onRenameGroup: (groupId: string, newName: string) => boolean;
+  onPreviewTripByCode: (
+    rawInput: string
+  ) => Promise<
+    { ok: true; trip: FirestoreTripDoc } | { ok: false; error: string }
+  >;
+  onJoinTripByCode: (
+    rawInput: string,
+    claimedMemberId?: string
+  ) => Promise<
+    { ok: true; groupId: string; name: string } | { ok: false; error: string }
+  >;
   onNotify: (msg: string) => void;
 }
 
@@ -42,12 +54,60 @@ export function GroupsView({
   onOpenNewTrip,
   onEditGroup,
   onRenameGroup,
+  onPreviewTripByCode,
+  onJoinTripByCode,
   onNotify,
 }: GroupsViewProps) {
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'settled'>('all');
   const [query, setQuery] = useState('');
+  const [showJoinModal, setShowJoinModal] = useState(false);
+  const [joinInput, setJoinInput] = useState('');
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [joinError, setJoinError] = useState('');
+  const [previewTrip, setPreviewTrip] = useState<FirestoreTripDoc | null>(null);
+  const [claimedMemberId, setClaimedMemberId] = useState<string>('');
+
+  const handleFindJoinTrip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setJoinError('');
+    setJoinBusy(true);
+    try {
+      const res = await onPreviewTripByCode(joinInput);
+      if (!res.ok) {
+        setJoinError(res.error);
+        setPreviewTrip(null);
+      } else {
+        setPreviewTrip(res.trip);
+        setClaimedMemberId(res.trip.friends?.[0]?.id || '');
+      }
+    } finally {
+      setJoinBusy(false);
+    }
+  };
+
+  const handleConfirmJoin = async () => {
+    if (!previewTrip) return;
+    setJoinBusy(true);
+    setJoinError('');
+    try {
+      const res = await onJoinTripByCode(previewTrip.tripId, claimedMemberId || undefined);
+      if (!res.ok) {
+        setJoinError(res.error);
+        return;
+      }
+      triggerHaptic('success');
+      onNotify(`Joined "${res.name}"!`);
+      setShowJoinModal(false);
+      setJoinInput('');
+      setPreviewTrip(null);
+      setClaimedMemberId('');
+      onOpenGroupSettlement(res.groupId);
+    } finally {
+      setJoinBusy(false);
+    }
+  };
 
   const items = state.groups
     .map((group) => ({
@@ -94,11 +154,25 @@ export function GroupsView({
           </button>
           <button
             type="button"
+            onClick={() => {
+              setJoinError('');
+              setPreviewTrip(null);
+              setShowJoinModal(true);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-surface-card border border-outline text-on-surface font-label text-xs font-bold shadow-sm hover:bg-surface-container active:scale-95 transition-transform cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">
+              link
+            </span>
+            <span>Join</span>
+          </button>
+          <button
+            type="button"
             onClick={onOpenNewTrip}
             className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold shadow-sm hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer"
           >
             <span className="material-symbols-outlined text-base">add</span>
-            New Group
+            New
           </button>
         </div>
       </header>
@@ -326,6 +400,119 @@ export function GroupsView({
       </div>
 
       <AdBanner />
+
+      {showJoinModal && (
+        <div
+          className="fixed inset-0 z-50 bg-charcoal/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="join-group-title"
+        >
+          <div className="w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl flex flex-col gap-3.5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 id="join-group-title" className="font-headline text-lg font-bold text-on-surface">
+                  Join Existing Group
+                </h2>
+                <p className="font-body text-xs text-on-surface-muted">
+                  Used Pingu on the web? Paste your trip link or code to pull it right in.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowJoinModal(false)}
+                aria-label="Close join group"
+                className="touch-target w-10 h-10 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-lg">close</span>
+              </button>
+            </div>
+
+            {!previewTrip ? (
+              <form onSubmit={(e) => void handleFindJoinTrip(e)} className="flex flex-col gap-3">
+                <input
+                  type="text"
+                  value={joinInput}
+                  onChange={(e) => {
+                    setJoinInput(e.target.value);
+                    setJoinError('');
+                  }}
+                  placeholder="https://pingusplit.untoldopinion.com/trip/... or group code"
+                  className="w-full min-h-[44px] rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+                />
+                {joinError && (
+                  <p className="text-xs font-medium text-error leading-snug">{joinError}</p>
+                )}
+                <button
+                  type="submit"
+                  disabled={joinBusy || !joinInput.trim()}
+                  className="w-full min-h-[44px] rounded-full bg-charcoal text-electric-lime font-label text-sm font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {joinBusy ? 'Finding group...' : 'Find Group'}
+                </button>
+              </form>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <div className="p-3.5 rounded-2xl bg-surface border border-outline">
+                  <p className="font-title text-base font-bold text-on-surface">
+                    {previewTrip.name}
+                  </p>
+                  <p className="font-body text-xs text-on-surface-muted">
+                    {(previewTrip.friends || []).length} members •{' '}
+                    {(previewTrip.expenses || []).length} bills synced
+                  </p>
+                </div>
+
+                {(previewTrip.friends || []).length > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="font-label text-xs font-bold text-on-surface-muted">
+                      Which person were you on the web?
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(previewTrip.friends || []).map((friend) => (
+                        <button
+                          key={friend.id}
+                          type="button"
+                          onClick={() => setClaimedMemberId(friend.id)}
+                          className={`px-3 py-1.5 rounded-full font-label text-xs font-bold cursor-pointer transition-colors ${
+                            claimedMemberId === friend.id
+                              ? 'bg-electric-lime text-on-electric-lime'
+                              : 'bg-surface-container text-on-surface-muted hover:text-on-surface'
+                          }`}
+                        >
+                          {friend.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {joinError && (
+                  <p className="text-xs font-medium text-error leading-snug">{joinError}</p>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewTrip(null)}
+                    className="min-h-[42px] rounded-full bg-surface-container text-on-surface font-label text-xs font-bold cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={joinBusy}
+                    onClick={() => void handleConfirmJoin()}
+                    className="min-h-[42px] rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {joinBusy ? 'Joining...' : 'Join Group'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -401,11 +588,13 @@ export function ActivityView({
                   ? 'delete_outline'
                   : act.type === 'guest_flagged'
                   ? 'notifications_active'
+                  : act.type === 'trip_joined'
+                  ? 'link'
                   : 'receipt_long';
               const clay =
                 act.type === 'settlement_paid'
                   ? 'clay-lime text-on-electric-lime'
-                  : act.type === 'group_created' || act.type === 'group_renamed'
+                  : act.type === 'group_created' || act.type === 'group_renamed' || act.type === 'trip_joined'
                   ? 'clay-lilac text-on-frost-lilac'
                   : act.type === 'bill_deleted'
                   ? 'bg-warning-soft text-on-warning-soft'
@@ -786,6 +975,54 @@ export function SettingsView({
               variant="settings"
               className={section === 'profile' || section === 'data' ? 'flex' : 'hidden lg:flex'}
             />
+
+            <div
+              className={`bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2 shrink-0 ${
+                section === 'profile' || section === 'data' ? 'flex' : 'hidden lg:flex'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="font-title text-sm font-bold text-on-surface">
+                    App Push Notifications
+                  </h2>
+                  <p className="font-body text-xs text-on-surface-muted leading-snug mt-0.5">
+                    {isNativePushAvailable()
+                      ? 'Alerts when friends add expenses or tap "I Paid" in your live groups.'
+                      : 'Activates in the Android/iOS app. While open here, live group changes update automatically.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Toggle app push notifications"
+                  aria-checked={state.settings.pushNotificationsEnabled !== false}
+                  onClick={() => {
+                    const next = state.settings.pushNotificationsEnabled === false;
+                    onUpdateSettings({ pushNotificationsEnabled: next });
+                    triggerHaptic('light');
+                    onNotify(
+                      next
+                        ? 'App push notifications enabled.'
+                        : 'App push notifications paused.'
+                    );
+                  }}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
+                    state.settings.pushNotificationsEnabled !== false
+                      ? 'bg-electric-lime'
+                      : 'bg-outline'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform ${
+                      state.settings.pushNotificationsEnabled !== false
+                        ? 'translate-x-5'
+                        : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
 
             <div
               className={`bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2.5 shrink-0 ${
