@@ -11,6 +11,11 @@ on:
         options:
           - release
           - debug
+      version_name:
+        description: 'Optional display version (leave blank for auto, e.g. 1.0.4)'
+        required: false
+        default: ''
+        type: string
 
 concurrency:
   group: pingu-android-aab-${{ github.ref }}
@@ -76,29 +81,53 @@ jobs:
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release-keystore.jks"
 
+      - name: Compute release version
+        id: version
+        env:
+          CUSTOM_VERSION_NAME: ${{ inputs.version_name }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          VERSION_CODE=$((1 + RUN_NUM))
+          if [ -n "$CUSTOM_VERSION_NAME" ]; then
+            VERSION_NAME="$CUSTOM_VERSION_NAME"
+          else
+            VERSION_NAME="1.0.${VERSION_CODE}"
+          fi
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "Building version $VERSION_NAME (versionCode $VERSION_CODE)"
+
       - name: Build Android AAB and APK
         working-directory: android
         env:
           BUILD_TYPE: ${{ inputs.build_type }}
           HAS_SIGNING: ${{ steps.signing.outputs.has_signing }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           if [ "$BUILD_TYPE" = "debug" ]; then
-            echo "Building debug AAB and APK..."
-            ./gradlew bundleDebug assembleDebug --no-daemon
+            echo "Building debug AAB and APK (v$VERSION_NAME / code $VERSION_CODE)..."
+            ./gradlew bundleDebug assembleDebug --no-daemon \
+              -PappVersionCode="$VERSION_CODE" \
+              -PappVersionName="$VERSION_NAME"
           elif [ "$HAS_SIGNING" = "true" ]; then
-            echo "Building signed release AAB and APK..."
+            echo "Building signed release AAB and APK (v$VERSION_NAME / code $VERSION_CODE)..."
             ./gradlew bundleRelease assembleRelease --no-daemon \
+              -PappVersionCode="$VERSION_CODE" \
+              -PappVersionName="$VERSION_NAME" \
               -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release-keystore.jks" \
               -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
           else
-            echo "No signing secrets found — building unsigned release AAB and APK..."
-            ./gradlew bundleRelease assembleRelease --no-daemon
+            echo "No signing secrets found — building unsigned release AAB and APK (v$VERSION_NAME / code $VERSION_CODE)..."
+            ./gradlew bundleRelease assembleRelease --no-daemon \
+              -PappVersionCode="$VERSION_CODE" \
+              -PappVersionName="$VERSION_NAME"
           fi
 
       - name: Stage AAB and APK into one folder
@@ -115,7 +144,7 @@ jobs:
       - name: Upload AAB + APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pingu-android-${{ inputs.build_type }}-aab-and-apk
+          name: pingu-android-${{ inputs.build_type }}-v${{ steps.version.outputs.version_name }}-b${{ steps.version.outputs.version_code }}
           path: build-outputs/*
           if-no-files-found: error
           retention-days: 30
@@ -125,8 +154,11 @@ jobs:
         env:
           BUILD_TYPE: ${{ inputs.build_type }}
           HAS_SIGNING: ${{ steps.signing.outputs.has_signing }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
           echo "### PinguSplit Android Build (AAB + APK)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Version:** \`$VERSION_NAME\` (\`versionCode $VERSION_CODE\`)" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Build type:** \`$BUILD_TYPE\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Files included in the zip:** \`.aab\` (for Google Play Console) and \`.apk\` (install directly on your Android phone to test)" >> "$GITHUB_STEP_SUMMARY"
           if [ "$BUILD_TYPE" = "release" ] && [ "$HAS_SIGNING" = "true" ]; then
