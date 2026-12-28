@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  hideNativeBanner,
+  acquireNativeBanner,
   isNativeAdMobAvailable,
-  showNativeBanner,
+  releaseNativeBanner,
 } from '../services/admobService';
 
 interface AdBannerProps {
@@ -14,14 +14,17 @@ export function AdBanner({ className = '' }: AdBannerProps) {
 
   useEffect(() => {
     let mounted = true;
-    if (isNativeAdMobAvailable()) {
-      void showNativeBanner().then((ok) => {
+    const available = isNativeAdMobAvailable();
+    if (available) {
+      void acquireNativeBanner().then((ok) => {
         if (mounted && ok) setNativeActive(true);
       });
     }
     return () => {
       mounted = false;
-      void hideNativeBanner();
+      if (available) {
+        releaseNativeBanner();
+      }
     };
   }, []);
 

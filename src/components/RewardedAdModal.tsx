@@ -23,52 +23,52 @@ const COPY_BY_KIND: Record<
     subtitle: string;
     cta: string;
     skipCta: string;
-    skipCloses?: boolean;
     usesRewardedInterstitial: boolean;
   }
 > = {
   ocr: {
-    badge: 'Quick Sponsor',
-    disclosure: 'Opt-in rewarded video • Never blocks manual splitting',
-    title: 'Watch a quick ad so Pingu can scan receipts free!',
+    badge: 'Rewarded Video',
+    disclosure: 'Watch full ad to unlock • Manual split is always free',
+    title: 'Watch a quick ad to scan this receipt free!',
     subtitle:
-      'Ad-supported rewards keep Pingu 100% free with unlimited splits and zero paywalls.',
+      'Rewards unlock only after the full sponsor video finishes. This keeps Pingu 100% free with zero paywalls.',
     cta: 'Watch Ad & Scan',
-    skipCta: 'Continue without waiting',
+    skipCta: 'Cancel (manual split is free)',
     usesRewardedInterstitial: false,
   },
   export: {
-    badge: 'Optional Sponsor',
-    disclosure: 'Optional sponsored intro • Skip anytime to export free',
+    badge: 'Rewarded Video',
+    disclosure: 'Watch full ad to unlock CSV export',
     title: 'Unlock & download your full Trip CSV Report.',
     subtitle:
-      'Watch a brief sponsor message for your full itemized CSV breakdown, or skip anytime.',
+      'Finish watching a brief sponsor video to download your full itemized CSV breakdown.',
     cta: 'Watch Ad & Export',
-    skipCta: 'No thanks — skip & export',
+    skipCta: 'Maybe later',
     usesRewardedInterstitial: true,
   },
   theme: {
-    badge: 'Quick Sponsor',
-    disclosure: 'Opt-in reward • Unlocks themes permanently on device',
+    badge: 'Rewarded Video',
+    disclosure: 'Watch full ad • Unlocks theme permanently on device',
     title: 'Unlock Custom WhatsApp Card Themes.',
     subtitle:
-      'Unlock Goa Beach Mode & Playful Nudge Mode cards forever on this device.',
+      'Finish watching a brief sponsor video to unlock Goa Beach Mode & Playful Nudge cards forever.',
     cta: 'Watch Ad & Unlock',
-    skipCta: 'Continue without waiting',
+    skipCta: 'Maybe later',
     usesRewardedInterstitial: false,
   },
   dashboard: {
-    badge: 'Quick Sponsor',
-    disclosure: 'Opt-in ad • Unlocks full charts & expense breakdown for 30 min',
+    badge: 'Rewarded Video',
+    disclosure: 'Watch full ad • Unlocks full charts for 30 min',
     title: 'Watch a quick ad to unlock Spend Dashboards!',
     subtitle:
-      'Explore category mixes, who paid vs. fair share bars, spend timelines, and interactive expense donuts — free for this session.',
+      'Finish the full sponsor video to explore category mixes, who paid vs. fair share bars, and spend timelines.',
     cta: 'Watch Ad & Open Dashboard',
     skipCta: 'Maybe later',
-    skipCloses: true,
     usesRewardedInterstitial: false,
   },
 };
+
+const PREVIEW_DURATION_SEC = 5;
 
 export function RewardedAdModal({
   kind,
@@ -76,7 +76,7 @@ export function RewardedAdModal({
   onComplete,
   onClose,
 }: RewardedAdModalProps) {
-  const [secondsLeft, setSecondsLeft] = useState(3);
+  const [secondsLeft, setSecondsLeft] = useState(PREVIEW_DURATION_SEC);
   const [playing, setPlaying] = useState(false);
 
   const copy = COPY_BY_KIND[kind];
@@ -99,6 +99,7 @@ export function RewardedAdModal({
       onComplete();
       return;
     }
+    setSecondsLeft(PREVIEW_DURATION_SEC);
     setPlaying(true);
   };
 
@@ -157,20 +158,25 @@ export function RewardedAdModal({
         {playing ? (
           <div className="p-4 rounded-2xl bg-surface-container border border-outline flex flex-col items-center gap-2 text-center">
             <span className="font-title text-sm font-bold text-on-surface">
-              Reward unlocking in {secondsLeft}s...
+              Watch full video to unlock ({secondsLeft}s left)...
             </span>
             <div className="w-full h-2.5 rounded-full bg-outline overflow-hidden">
               <div
                 className="h-full bg-electric-lime transition-all duration-500"
-                style={{ width: `${((3 - secondsLeft) / 3) * 100}%` }}
+                style={{
+                  width: `${((PREVIEW_DURATION_SEC - secondsLeft) / PREVIEW_DURATION_SEC) * 100}%`,
+                }}
               />
             </div>
+            <p className="font-body text-[11px] text-on-surface-muted">
+              Closing early cancels this reward.
+            </p>
             <button
               type="button"
-              onClick={onComplete}
+              onClick={onClose}
               className="mt-1 font-label text-xs font-bold text-on-surface-muted hover:text-on-surface cursor-pointer"
             >
-              No thanks — continue
+              Cancel (no reward)
             </button>
           </div>
         ) : (
@@ -185,7 +191,7 @@ export function RewardedAdModal({
             </button>
             <button
               type="button"
-              onClick={copy.skipCloses ? onClose : onComplete}
+              onClick={onClose}
               className="w-full py-2.5 rounded-full text-on-surface-muted font-label text-xs font-bold hover:text-on-surface cursor-pointer"
             >
               {copy.skipCta}

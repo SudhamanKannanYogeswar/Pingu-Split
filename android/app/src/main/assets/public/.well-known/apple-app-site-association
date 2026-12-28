@@ -1,0 +1,25 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAM_ID.com.pingusplit.app",
+        "appIDs": ["TEAM_ID.com.pingusplit.app"],
+        "paths": ["/trip/*", "/guest/*"],
+        "components": [
+          {
+            "/": "/trip/*",
+            "comment": "Open shared trip links in Pingu when installed; fall back to web otherwise"
+          },
+          {
+            "/": "/guest/*",
+            "comment": "Support legacy guest trip URLs"
+          }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["TEAM_ID.com.pingusplit.app"]
+  }
+}

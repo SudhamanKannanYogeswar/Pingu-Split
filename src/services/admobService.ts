@@ -35,6 +35,9 @@ let initialized = false;
 let lastInterstitialShownAt = 0;
 let completedNaturalTasks = 0;
 let adInFlight = false;
+let activeBannerCount = 0;
+let bannerVisible = false;
+let bannerHideTimer: number | null = null;
 
 function getAdMobPlugin(): CapacitorAdMobPlugin | null {
   if (typeof window === 'undefined') return null;
@@ -65,9 +68,15 @@ export async function initializeAdMob(): Promise<void> {
   }
 }
 
-export async function showNativeBanner(): Promise<boolean> {
+export async function acquireNativeBanner(): Promise<boolean> {
+  activeBannerCount += 1;
+  if (bannerHideTimer !== null) {
+    window.clearTimeout(bannerHideTimer);
+    bannerHideTimer = null;
+  }
   const plugin = getAdMobPlugin();
   if (!plugin || !ADMOB_CONFIG.bannerUnitId) return false;
+  if (bannerVisible) return true;
   try {
     await initializeAdMob();
     await plugin.showBanner({
@@ -77,15 +86,35 @@ export async function showNativeBanner(): Promise<boolean> {
       margin: ADMOB_CONFIG.policy.bannerBottomMarginPx,
       isTesting: isAdMobTestingMode(),
     });
+    bannerVisible = true;
     return true;
   } catch {
     return false;
   }
 }
 
+export function releaseNativeBanner(): void {
+  activeBannerCount = Math.max(0, activeBannerCount - 1);
+  if (activeBannerCount > 0) return;
+  if (bannerHideTimer !== null) {
+    window.clearTimeout(bannerHideTimer);
+  }
+  // Short grace window prevents banner teardown/reload flicker when swapping screens.
+  bannerHideTimer = window.setTimeout(() => {
+    bannerHideTimer = null;
+    if (activeBannerCount > 0) return;
+    void hideNativeBanner();
+  }, 150);
+}
+
+export async function showNativeBanner(): Promise<boolean> {
+  return acquireNativeBanner();
+}
+
 export async function hideNativeBanner(): Promise<void> {
   const plugin = getAdMobPlugin();
   if (!plugin) return;
+  bannerVisible = false;
   try {
     await plugin.removeBanner();
   } catch {
