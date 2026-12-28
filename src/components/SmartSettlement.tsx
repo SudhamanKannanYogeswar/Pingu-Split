@@ -27,7 +27,6 @@ import {
   round2,
   validateUpiId,
 } from '../utils/splitMath';
-import { AdBanner } from './AdBanner';
 import { Avatar } from './Avatar';
 import { GoogleBackupCard } from './GoogleBackupCard';
 import { UpiWaitingRadarModal } from './LoadingScreens';
@@ -1165,7 +1164,6 @@ export function SmartSettlement({
                 })
               )}
             </section>
-            <AdBanner />
           </div>
 
           {/* TAB 2 / Right Column: Theme Selector + Live WhatsApp Card Preview & Share Actions */}

@@ -19,6 +19,6 @@ export const ADMOB_CONFIG = {
     // Enforce >= 3 minutes between interstitials & skip initial warmup actions per Google AdMob policy
     interstitialCooldownMs: 180_000,
     minCompletedTasksBeforeInterstitial: 2,
-    bannerBottomMarginPx: 78,
+    bannerBottomMarginPx: 0,
   },
 } as const;

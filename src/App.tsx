@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AdBanner } from './components/AdBanner';
 import { AddSplitBill } from './components/AddSplitBill';
 import { AppTab, BottomNav } from './components/BottomNav';
 import { ExpenseDetailDashboard } from './components/ExpenseDetailDashboard';
@@ -359,6 +360,14 @@ export default function App() {
   };
 
   const currentTab: AppTab = screen.kind === 'tab' ? screen.tab : 'home';
+  const hasBlockingOverlay =
+    showSplash ||
+    showTutorial ||
+    Boolean(groupModal) ||
+    showAutoSettle ||
+    showTuneModal ||
+    Boolean(pendingDashboardTarget);
+  const showPersistentBanner = screen.kind !== 'add-bill' && !hasBlockingOverlay;
 
   return (
     <div className="h-dvh overflow-hidden bg-surface text-on-surface font-body flex flex-col">
@@ -366,9 +375,7 @@ export default function App() {
 
       <div
         className={`flex-1 min-h-0 max-w-[430px] lg:max-w-5xl w-full mx-auto px-4 sm:px-6 flex flex-col relative overflow-hidden ${
-          screen.kind === 'tab'
-            ? 'pb-[max(5.25rem,calc(4.5rem+env(safe-area-inset-bottom)))]'
-            : 'pb-safe'
+          showPersistentBanner ? 'pb-1' : 'pb-safe'
         }`}
       >
         {screen.kind === 'tab' && screen.tab === 'home' && (
@@ -611,7 +618,7 @@ export default function App() {
         )}
       </div>
 
-      {/* Floating Bottom Navigation Bar on Primary Tabs */}
+      {/* Bottom Navigation Bar on Primary Tabs */}
       {screen.kind === 'tab' && (
         <BottomNav
           activeTab={currentTab}
@@ -619,6 +626,9 @@ export default function App() {
           onOpenAddBill={() => openAddBill('manual')}
         />
       )}
+
+      {/* Single Persistent Sticky Bottom Ad Banner (hidden on Add Bill & overlays) */}
+      {showPersistentBanner && <AdBanner variant="docked" />}
 
       {/* Modals */}
       {groupModal && (

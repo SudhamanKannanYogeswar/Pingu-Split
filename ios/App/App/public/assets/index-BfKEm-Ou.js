@@ -11466,9 +11466,1302 @@ var require_client = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	checkDCE();
 	module.exports = require_react_dom_client_production();
 }));
-// src/utils/splitMath.ts
+// node_modules/@capacitor/core/dist/index.js
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_client = require_client();
+/*! Capacitor: https://capacitorjs.com/ - MIT License */
+var ExceptionCode;
+(function(ExceptionCode) {
+	/**
+	* API is not implemented.
+	*
+	* This usually means the API can't be used because it is not implemented for
+	* the current platform.
+	*/
+	ExceptionCode["Unimplemented"] = "UNIMPLEMENTED";
+	/**
+	* API is not available.
+	*
+	* This means the API can't be used right now because:
+	*   - it is currently missing a prerequisite, such as network connectivity
+	*   - it requires a particular platform or browser version
+	*/
+	ExceptionCode["Unavailable"] = "UNAVAILABLE";
+})(ExceptionCode || (ExceptionCode = {}));
+var CapacitorException = class extends Error {
+	constructor(message, code, data) {
+		super(message);
+		this.message = message;
+		this.code = code;
+		this.data = data;
+	}
+};
+var getPlatformId = (win) => {
+	var _a, _b;
+	if (win === null || win === void 0 ? void 0 : win.androidBridge) return "android";
+	else if ((_b = (_a = win === null || win === void 0 ? void 0 : win.webkit) === null || _a === void 0 ? void 0 : _a.messageHandlers) === null || _b === void 0 ? void 0 : _b.bridge) return "ios";
+	else return "web";
+};
+var createCapacitor = (win) => {
+	const capCustomPlatform = win.CapacitorCustomPlatform || null;
+	const cap = win.Capacitor || {};
+	const Plugins = cap.Plugins = cap.Plugins || {};
+	const getPlatform = () => {
+		return capCustomPlatform !== null ? capCustomPlatform.name : getPlatformId(win);
+	};
+	const isNativePlatform = () => getPlatform() !== "web";
+	const isPluginAvailable = (pluginName) => {
+		const plugin = registeredPlugins.get(pluginName);
+		if (plugin === null || plugin === void 0 ? void 0 : plugin.platforms.has(getPlatform())) return true;
+		if (getPluginHeader(pluginName)) return true;
+		return false;
+	};
+	const getPluginHeader = (pluginName) => {
+		var _a;
+		return (_a = cap.PluginHeaders) === null || _a === void 0 ? void 0 : _a.find((h) => h.name === pluginName);
+	};
+	const handleError = (err) => win.console.error(err);
+	const registeredPlugins = /* @__PURE__ */ new Map();
+	const registerPlugin = (pluginName, jsImplementations = {}) => {
+		const registeredPlugin = registeredPlugins.get(pluginName);
+		if (registeredPlugin) {
+			console.warn(`Capacitor plugin "${pluginName}" already registered. Cannot register plugins twice.`);
+			return registeredPlugin.proxy;
+		}
+		const platform = getPlatform();
+		const pluginHeader = getPluginHeader(pluginName);
+		let jsImplementation;
+		const loadPluginImplementation = async () => {
+			if (!jsImplementation && platform in jsImplementations) jsImplementation = typeof jsImplementations[platform] === "function" ? jsImplementation = await jsImplementations[platform]() : jsImplementation = jsImplementations[platform];
+			else if (capCustomPlatform !== null && !jsImplementation && "web" in jsImplementations) jsImplementation = typeof jsImplementations["web"] === "function" ? jsImplementation = await jsImplementations["web"]() : jsImplementation = jsImplementations["web"];
+			return jsImplementation;
+		};
+		const createPluginMethod = (impl, prop) => {
+			var _a, _b;
+			if (pluginHeader) {
+				const methodHeader = pluginHeader === null || pluginHeader === void 0 ? void 0 : pluginHeader.methods.find((m) => prop === m.name);
+				if (methodHeader) {
+					if (methodHeader.rtype === "promise") return (options) => cap.nativePromise(pluginName, prop.toString(), options);
+					else return (options, callback) => cap.nativeCallback(pluginName, prop.toString(), options, callback);
+				} else if (impl) return (_a = impl[prop]) === null || _a === void 0 ? void 0 : _a.bind(impl);
+			} else if (impl) return (_b = impl[prop]) === null || _b === void 0 ? void 0 : _b.bind(impl);
+			else throw new CapacitorException(`"${pluginName}" plugin is not implemented on ${platform}`, ExceptionCode.Unimplemented);
+		};
+		const createPluginMethodWrapper = (prop) => {
+			let remove;
+			const wrapper = (...args) => {
+				const p = loadPluginImplementation().then((impl) => {
+					const fn = createPluginMethod(impl, prop);
+					if (fn) {
+						const p = fn(...args);
+						remove = p === null || p === void 0 ? void 0 : p.remove;
+						return p;
+					} else throw new CapacitorException(`"${pluginName}.${prop}()" is not implemented on ${platform}`, ExceptionCode.Unimplemented);
+				});
+				if (prop === "addListener") p.remove = async () => remove();
+				return p;
+			};
+			wrapper.toString = () => `${prop.toString()}() { [capacitor code] }`;
+			Object.defineProperty(wrapper, "name", {
+				value: prop,
+				writable: false,
+				configurable: false
+			});
+			return wrapper;
+		};
+		const addListener = createPluginMethodWrapper("addListener");
+		const removeListener = createPluginMethodWrapper("removeListener");
+		const addListenerNative = (eventName, callback) => {
+			const call = addListener({ eventName }, callback).then((callbackId) => callbackId);
+			const remove = async () => {
+				const callbackId = await call;
+				await removeListener({
+					eventName,
+					callbackId
+				});
+			};
+			const p = new Promise((resolve) => call.then(() => resolve({ remove })));
+			p.remove = async () => {
+				console.warn(`Using addListener() without 'await' is deprecated.`);
+				await remove();
+			};
+			return p;
+		};
+		const proxy = new Proxy({}, { get(_, prop) {
+			switch (prop) {
+				case "$$typeof": return;
+				case "toJSON": return () => ({});
+				case "addListener": return pluginHeader ? addListenerNative : addListener;
+				case "removeListener": return removeListener;
+				default: return createPluginMethodWrapper(prop);
+			}
+		} });
+		Plugins[pluginName] = proxy;
+		registeredPlugins.set(pluginName, {
+			name: pluginName,
+			proxy,
+			platforms: /* @__PURE__ */ new Set([...Object.keys(jsImplementations), ...pluginHeader ? [platform] : []])
+		});
+		return proxy;
+	};
+	if (!cap.convertFileSrc) cap.convertFileSrc = (filePath) => filePath;
+	cap.getPlatform = getPlatform;
+	cap.handleError = handleError;
+	cap.isNativePlatform = isNativePlatform;
+	cap.isPluginAvailable = isPluginAvailable;
+	cap.registerPlugin = registerPlugin;
+	cap.Exception = CapacitorException;
+	cap.DEBUG = !!cap.DEBUG;
+	cap.isLoggingEnabled = !!cap.isLoggingEnabled;
+	return cap;
+};
+var initCapacitorGlobal = (win) => win.Capacitor = createCapacitor(win);
+var Capacitor = /*#__PURE__*/ initCapacitorGlobal(typeof globalThis !== "undefined" ? globalThis : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : {});
+var registerPlugin = Capacitor.registerPlugin;
+/**
+* Base class web plugins should extend.
+*/
+var WebPlugin = class {
+	constructor() {
+		this.listeners = {};
+		this.retainedEventArguments = {};
+		this.windowListeners = {};
+	}
+	addListener(eventName, listenerFunc) {
+		let firstListener = false;
+		if (!this.listeners[eventName]) {
+			this.listeners[eventName] = [];
+			firstListener = true;
+		}
+		this.listeners[eventName].push(listenerFunc);
+		const windowListener = this.windowListeners[eventName];
+		if (windowListener && !windowListener.registered) this.addWindowListener(windowListener);
+		if (firstListener) this.sendRetainedArgumentsForEvent(eventName);
+		const remove = async () => this.removeListener(eventName, listenerFunc);
+		return Promise.resolve({ remove });
+	}
+	async removeAllListeners() {
+		this.listeners = {};
+		for (const listener in this.windowListeners) this.removeWindowListener(this.windowListeners[listener]);
+		this.windowListeners = {};
+	}
+	notifyListeners(eventName, data, retainUntilConsumed) {
+		const listeners = this.listeners[eventName];
+		if (!listeners) {
+			if (retainUntilConsumed) {
+				let args = this.retainedEventArguments[eventName];
+				if (!args) args = [];
+				args.push(data);
+				this.retainedEventArguments[eventName] = args;
+			}
+			return;
+		}
+		listeners.forEach((listener) => listener(data));
+	}
+	hasListeners(eventName) {
+		var _a;
+		return !!((_a = this.listeners[eventName]) === null || _a === void 0 ? void 0 : _a.length);
+	}
+	registerWindowListener(windowEventName, pluginEventName) {
+		this.windowListeners[pluginEventName] = {
+			registered: false,
+			windowEventName,
+			pluginEventName,
+			handler: (event) => {
+				this.notifyListeners(pluginEventName, event);
+			}
+		};
+	}
+	unimplemented(msg = "not implemented") {
+		return new Capacitor.Exception(msg, ExceptionCode.Unimplemented);
+	}
+	unavailable(msg = "not available") {
+		return new Capacitor.Exception(msg, ExceptionCode.Unavailable);
+	}
+	async removeListener(eventName, listenerFunc) {
+		const listeners = this.listeners[eventName];
+		if (!listeners) return;
+		const index = listeners.indexOf(listenerFunc);
+		if (index !== -1) this.listeners[eventName].splice(index, 1);
+		if (!this.listeners[eventName].length) this.removeWindowListener(this.windowListeners[eventName]);
+	}
+	addWindowListener(handle) {
+		window.addEventListener(handle.windowEventName, handle.handler);
+		handle.registered = true;
+	}
+	removeWindowListener(handle) {
+		if (!handle) return;
+		window.removeEventListener(handle.windowEventName, handle.handler);
+		handle.registered = false;
+	}
+	sendRetainedArgumentsForEvent(eventName) {
+		const args = this.retainedEventArguments[eventName];
+		if (!args) return;
+		delete this.retainedEventArguments[eventName];
+		args.forEach((arg) => {
+			this.notifyListeners(eventName, arg);
+		});
+	}
+};
+/******** END WEB VIEW PLUGIN ********/
+/******** COOKIES PLUGIN ********/
+/**
+* Safely web encode a string value (inspired by js-cookie)
+* @param str The string value to encode
+*/
+var encode = (str) => encodeURIComponent(str).replace(/%(2[346B]|5E|60|7C)/g, decodeURIComponent).replace(/[()]/g, escape);
+/**
+* Safely web decode a string value (inspired by js-cookie)
+* @param str The string value to decode
+*/
+var decode = (str) => str.replace(/(%[\dA-F]{2})+/gi, decodeURIComponent);
+var CapacitorCookiesPluginWeb = class extends WebPlugin {
+	async getCookies() {
+		const cookies = document.cookie;
+		const cookieMap = {};
+		cookies.split(";").forEach((cookie) => {
+			if (cookie.length <= 0) return;
+			let [key, value] = cookie.replace(/=/, "CAP_COOKIE").split("CAP_COOKIE");
+			key = decode(key).trim();
+			value = decode(value).trim();
+			cookieMap[key] = value;
+		});
+		return cookieMap;
+	}
+	async setCookie(options) {
+		try {
+			const encodedKey = encode(options.key);
+			const encodedValue = encode(options.value);
+			const expires = options.expires ? `; expires=${options.expires.replace("expires=", "")}` : "";
+			const path = (options.path || "/").replace("path=", "");
+			const domain = options.url != null && options.url.length > 0 ? `domain=${options.url}` : "";
+			document.cookie = `${encodedKey}=${encodedValue || ""}${expires}; path=${path}; ${domain};`;
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+	async deleteCookie(options) {
+		try {
+			document.cookie = `${options.key}=; Max-Age=0`;
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+	async clearCookies() {
+		try {
+			const cookies = document.cookie.split(";") || [];
+			for (const cookie of cookies) document.cookie = cookie.replace(/^ +/, "").replace(/=.*/, `=;expires=${(/* @__PURE__ */ new Date()).toUTCString()};path=/`);
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+	async clearAllCookies() {
+		try {
+			await this.clearCookies();
+		} catch (error) {
+			return Promise.reject(error);
+		}
+	}
+};
+registerPlugin("CapacitorCookies", { web: () => new CapacitorCookiesPluginWeb() });
+/**
+* Read in a Blob value and return it as a base64 string
+* @param blob The blob value to convert to a base64 string
+*/
+var readBlobAsBase64 = async (blob) => new Promise((resolve, reject) => {
+	const reader = new FileReader();
+	reader.onload = () => {
+		const base64String = reader.result;
+		resolve(base64String.indexOf(",") >= 0 ? base64String.split(",")[1] : base64String);
+	};
+	reader.onerror = (error) => reject(error);
+	reader.readAsDataURL(blob);
+});
+/**
+* Normalize an HttpHeaders map by lowercasing all of the values
+* @param headers The HttpHeaders object to normalize
+*/
+var normalizeHttpHeaders = (headers = {}) => {
+	const originalKeys = Object.keys(headers);
+	return Object.keys(headers).map((k) => k.toLocaleLowerCase()).reduce((acc, key, index) => {
+		acc[key] = headers[originalKeys[index]];
+		return acc;
+	}, {});
+};
+/**
+* Builds a string of url parameters that
+* @param params A map of url parameters
+* @param shouldEncode true if you should encodeURIComponent() the values (true by default)
+*/
+var buildUrlParams = (params, shouldEncode = true) => {
+	if (!params) return null;
+	return Object.entries(params).reduce((accumulator, entry) => {
+		const [key, value] = entry;
+		let encodedValue;
+		let item;
+		if (Array.isArray(value)) {
+			item = "";
+			value.forEach((str) => {
+				encodedValue = shouldEncode ? encodeURIComponent(str) : str;
+				item += `${key}=${encodedValue}&`;
+			});
+			item.slice(0, -1);
+		} else {
+			encodedValue = shouldEncode ? encodeURIComponent(value) : value;
+			item = `${key}=${encodedValue}`;
+		}
+		return `${accumulator}&${item}`;
+	}, "").substr(1);
+};
+/**
+* Build the RequestInit object based on the options passed into the initial request
+* @param options The Http plugin options
+* @param extra Any extra RequestInit values
+*/
+var buildRequestInit = (options, extra = {}) => {
+	const output = Object.assign({
+		method: options.method || "GET",
+		headers: options.headers
+	}, extra);
+	const type = normalizeHttpHeaders(options.headers)["content-type"] || "";
+	if (typeof options.data === "string") output.body = options.data;
+	else if (type.includes("application/x-www-form-urlencoded")) {
+		const params = new URLSearchParams();
+		for (const [key, value] of Object.entries(options.data || {})) params.set(key, value);
+		output.body = params.toString();
+	} else if (type.includes("multipart/form-data") || options.data instanceof FormData) {
+		const form = new FormData();
+		if (options.data instanceof FormData) options.data.forEach((value, key) => {
+			form.append(key, value);
+		});
+		else for (const key of Object.keys(options.data)) form.append(key, options.data[key]);
+		output.body = form;
+		const headers = new Headers(output.headers);
+		headers.delete("content-type");
+		output.headers = headers;
+	} else if (type.includes("application/json") || typeof options.data === "object") output.body = JSON.stringify(options.data);
+	return output;
+};
+var CapacitorHttpPluginWeb = class extends WebPlugin {
+	/**
+	* Perform an Http request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async request(options) {
+		const requestInit = buildRequestInit(options, options.webFetchExtra);
+		const urlParams = buildUrlParams(options.params, options.shouldEncodeUrlParams);
+		const url = urlParams ? `${options.url}?${urlParams}` : options.url;
+		const response = await fetch(url, requestInit);
+		const contentType = response.headers.get("content-type") || "";
+		let { responseType = "text" } = response.ok ? options : {};
+		if (contentType.includes("application/json")) responseType = "json";
+		let data;
+		let blob;
+		switch (responseType) {
+			case "arraybuffer":
+			case "blob":
+				blob = await response.blob();
+				data = await readBlobAsBase64(blob);
+				break;
+			case "json":
+				data = await response.json();
+				break;
+			default: data = await response.text();
+		}
+		const headers = {};
+		response.headers.forEach((value, key) => {
+			headers[key] = value;
+		});
+		return {
+			data,
+			headers,
+			status: response.status,
+			url: response.url
+		};
+	}
+	/**
+	* Perform an Http GET request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async get(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "GET" }));
+	}
+	/**
+	* Perform an Http POST request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async post(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "POST" }));
+	}
+	/**
+	* Perform an Http PUT request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async put(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "PUT" }));
+	}
+	/**
+	* Perform an Http PATCH request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async patch(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "PATCH" }));
+	}
+	/**
+	* Perform an Http DELETE request given a set of options
+	* @param options Options to build the HTTP request
+	*/
+	async delete(options) {
+		return this.request(Object.assign(Object.assign({}, options), { method: "DELETE" }));
+	}
+};
+registerPlugin("CapacitorHttp", { web: () => new CapacitorHttpPluginWeb() });
+/******** END HTTP PLUGIN ********/
+/******** SYSTEM BARS PLUGIN ********/
+/**
+* Available status bar styles.
+*/
+var SystemBarsStyle;
+(function(SystemBarsStyle) {
+	/**
+	* Light system bar content on a dark background.
+	*
+	* @since 8.0.0
+	*/
+	SystemBarsStyle["Dark"] = "DARK";
+	/**
+	* For dark system bar content on a light background.
+	*
+	* @since 8.0.0
+	*/
+	SystemBarsStyle["Light"] = "LIGHT";
+	/**
+	* The style is based on the device appearance or the underlying content.
+	* If the device is using Dark mode, the system bars content will be light.
+	* If the device is using Light mode, the system bars content will be dark.
+	*
+	* @since 8.0.0
+	*/
+	SystemBarsStyle["Default"] = "DEFAULT";
+})(SystemBarsStyle || (SystemBarsStyle = {}));
+/**
+* Available system bar types.
+*/
+var SystemBarType;
+(function(SystemBarType) {
+	/**
+	* The top status bar on both Android and iOS.
+	*
+	* @since 8.0.0
+	*/
+	SystemBarType["StatusBar"] = "StatusBar";
+	/**
+	* The navigation bar (or gesture bar on iOS) on both Android and iOS.
+	*
+	* @since 8.0.0
+	*/
+	SystemBarType["NavigationBar"] = "NavigationBar";
+})(SystemBarType || (SystemBarType = {}));
+var SystemBarsPluginWeb = class extends WebPlugin {
+	async setStyle() {
+		this.unavailable("not available for web");
+	}
+	async setAnimation() {
+		this.unavailable("not available for web");
+	}
+	async show() {
+		this.unavailable("not available for web");
+	}
+	async hide() {
+		this.unavailable("not available for web");
+	}
+};
+registerPlugin("SystemBars", { web: () => new SystemBarsPluginWeb() });
+// node_modules/@capacitor-community/admob/dist/esm/native-ads/native-ad-template.enum.js
+/**
+* Layouts rendered by the native Google Mobile Ads SDK.
+*
+* The dimensions of a native ad slot must remain stable while it is used by a
+* virtual scroller. `small` is intended for compact rows, while `medium`
+* includes a larger media area.
+*/
+var NativeAdTemplate;
+(function(NativeAdTemplate) {
+	NativeAdTemplate["Small"] = "small";
+	NativeAdTemplate["Medium"] = "medium";
+})(NativeAdTemplate || (NativeAdTemplate = {}));
+// node_modules/@capacitor-community/admob/dist/esm/definitions.js
+var MaxAdContentRating;
+(function(MaxAdContentRating) {
+	/**
+	* Content suitable for general audiences, including families.
+	*/
+	MaxAdContentRating["General"] = "General";
+	/**
+	* Content suitable for most audiences with parental guidance.
+	*/
+	MaxAdContentRating["ParentalGuidance"] = "ParentalGuidance";
+	/**
+	* Content suitable for teen and older audiences.
+	*/
+	MaxAdContentRating["Teen"] = "Teen";
+	/**
+	* Content suitable only for mature audiences.
+	*/
+	MaxAdContentRating["MatureAudience"] = "MatureAudience";
+})(MaxAdContentRating || (MaxAdContentRating = {}));
+// node_modules/@capacitor-community/admob/dist/esm/banner/banner-ad-plugin-events.enum.js
+var BannerAdPluginEvents;
+(function(BannerAdPluginEvents) {
+	/**
+	* Emits when the displayed banner size changes.
+	*/
+	BannerAdPluginEvents["SizeChanged"] = "bannerAdSizeChanged";
+	/**
+	* Emits when a banner ad has loaded.
+	*/
+	BannerAdPluginEvents["Loaded"] = "bannerAdLoaded";
+	/**
+	* Emits when a banner ad fails to load.
+	*/
+	BannerAdPluginEvents["FailedToLoad"] = "bannerAdFailedToLoad";
+	/**
+	* Emits when a banner opens an overlay after the user taps it.
+	*/
+	BannerAdPluginEvents["Opened"] = "bannerAdOpened";
+	/**
+	* Emits when the banner overlay is closed.
+	*/
+	BannerAdPluginEvents["Closed"] = "bannerAdClosed";
+	/**
+	* Emits when an impression is recorded for the banner ad.
+	*/
+	BannerAdPluginEvents["AdImpression"] = "bannerAdImpression";
+	/**
+	* Emits impression-level ad revenue data when a paid event is recorded.
+	*/
+	BannerAdPluginEvents["AdPaid"] = "bannerAdPaid";
+})(BannerAdPluginEvents || (BannerAdPluginEvents = {}));
+// node_modules/@capacitor-community/admob/dist/esm/banner/banner-ad-position.enum.js
+/**
+* @see https://developer.android.com/reference/android/widget/LinearLayout#attr_android:gravity
+*/
+var BannerAdPosition;
+(function(BannerAdPosition) {
+	/**
+	* Positions the banner at the top center of the screen.
+	*/
+	BannerAdPosition["TOP_CENTER"] = "TOP_CENTER";
+	/**
+	* Positions the banner at the center of the screen.
+	*/
+	BannerAdPosition["CENTER"] = "CENTER";
+	/**
+	* Positions the banner at the bottom center of the screen.
+	*/
+	BannerAdPosition["BOTTOM_CENTER"] = "BOTTOM_CENTER";
+})(BannerAdPosition || (BannerAdPosition = {}));
+// node_modules/@capacitor-community/admob/dist/esm/banner/banner-ad-size.enum.js
+/**
+*  For more information:
+*  https://developers.google.com/admob/ios/banner#banner_sizes
+*  https://developers.google.com/android/reference/com/google/android/gms/ads/AdSize
+*
+* */
+var BannerAdSize;
+(function(BannerAdSize) {
+	/**
+	* Mobile Marketing Association (MMA)
+	* banner ad size (320x50 density-independent pixels).
+	*/
+	BannerAdSize["BANNER"] = "BANNER";
+	/**
+	* Interactive Advertising Bureau (IAB)
+	* full banner ad size (468x60 density-independent pixels).
+	*/
+	BannerAdSize["FULL_BANNER"] = "FULL_BANNER";
+	/**
+	* Large banner ad size (320x100 density-independent pixels).
+	*/
+	BannerAdSize["LARGE_BANNER"] = "LARGE_BANNER";
+	/**
+	* Interactive Advertising Bureau (IAB)
+	* medium rectangle ad size (300x250 density-independent pixels).
+	*/
+	BannerAdSize["MEDIUM_RECTANGLE"] = "MEDIUM_RECTANGLE";
+	/**
+	* Interactive Advertising Bureau (IAB)
+	* leaderboard ad size (728x90 density-independent pixels).
+	*/
+	BannerAdSize["LEADERBOARD"] = "LEADERBOARD";
+	/**
+	* A dynamically sized banner that is full-width and auto-height.
+	*/
+	BannerAdSize["ADAPTIVE_BANNER"] = "ADAPTIVE_BANNER";
+	/**
+	* A legacy smart banner sized to the screen width.
+	* Retained for compatibility; use `ADAPTIVE_BANNER` for new integrations.
+	*
+	* @deprecated Use `ADAPTIVE_BANNER` instead.
+	*/
+	BannerAdSize["SMART_BANNER"] = "SMART_BANNER";
+})(BannerAdSize || (BannerAdSize = {}));
+// node_modules/@capacitor-community/admob/dist/esm/interstitial/interstitial-ad-plugin-events.enum.js
+var InterstitialAdPluginEvents;
+(function(InterstitialAdPluginEvents) {
+	/**
+	* Emits when an interstitial ad has loaded and is ready to show.
+	*/
+	InterstitialAdPluginEvents["Loaded"] = "interstitialAdLoaded";
+	/**
+	* Emits when an interstitial ad fails to load.
+	*/
+	InterstitialAdPluginEvents["FailedToLoad"] = "interstitialAdFailedToLoad";
+	/**
+	* Emits when an interstitial ad is shown.
+	*/
+	InterstitialAdPluginEvents["Showed"] = "interstitialAdShowed";
+	/**
+	* Emits when a loaded interstitial ad fails to show.
+	*/
+	InterstitialAdPluginEvents["FailedToShow"] = "interstitialAdFailedToShow";
+	/**
+	* Emits when an interstitial ad is dismissed.
+	*/
+	InterstitialAdPluginEvents["Dismissed"] = "interstitialAdDismissed";
+	/**
+	* Emits impression-level ad revenue data when a paid event is recorded.
+	*/
+	InterstitialAdPluginEvents["AdImpression"] = "interstitialAdImpression";
+})(InterstitialAdPluginEvents || (InterstitialAdPluginEvents = {}));
+// node_modules/@capacitor-community/admob/dist/esm/reward-interstitial/reward-interstitial-ad-plugin-events.enum.js
+var RewardInterstitialAdPluginEvents;
+(function(RewardInterstitialAdPluginEvents) {
+	/**
+	* Emits when a rewarded interstitial ad has loaded and is ready to show.
+	*/
+	RewardInterstitialAdPluginEvents["Loaded"] = "onRewardedInterstitialAdLoaded";
+	/**
+	* Emits when a rewarded interstitial ad fails to load.
+	*/
+	RewardInterstitialAdPluginEvents["FailedToLoad"] = "onRewardedInterstitialAdFailedToLoad";
+	/**
+	* Emits when a rewarded interstitial ad is shown.
+	*/
+	RewardInterstitialAdPluginEvents["Showed"] = "onRewardedInterstitialAdShowed";
+	/**
+	* Emits when a loaded rewarded interstitial ad fails to show.
+	*/
+	RewardInterstitialAdPluginEvents["FailedToShow"] = "onRewardedInterstitialAdFailedToShow";
+	/**
+	* Emits when a rewarded interstitial ad is dismissed.
+	*
+	* This event does not indicate whether the user earned a reward. Listen for
+	* `Rewarded` separately before granting the reward.
+	*/
+	RewardInterstitialAdPluginEvents["Dismissed"] = "onRewardedInterstitialAdDismissed";
+	/**
+	* Emits when the user earns the advertised reward.
+	*/
+	RewardInterstitialAdPluginEvents["Rewarded"] = "onRewardedInterstitialAdReward";
+	/**
+	* Emits impression-level ad revenue data when a paid event is recorded.
+	*/
+	RewardInterstitialAdPluginEvents["AdImpression"] = "onRewardedInterstitialAdImpression";
+})(RewardInterstitialAdPluginEvents || (RewardInterstitialAdPluginEvents = {}));
+// node_modules/@capacitor-community/admob/dist/esm/reward/reward-ad-plugin-events.enum.js
+var RewardAdPluginEvents;
+(function(RewardAdPluginEvents) {
+	/**
+	* Emits when the SDK records a click on a rewarded ad.
+	*/
+	RewardAdPluginEvents["adClicked"] = "onRewardedVideoAdClicked";
+	/**
+	* Emits when a rewarded ad has loaded and is ready to show.
+	*/
+	RewardAdPluginEvents["Loaded"] = "onRewardedVideoAdLoaded";
+	/**
+	* Emits when a rewarded ad fails to load.
+	*/
+	RewardAdPluginEvents["FailedToLoad"] = "onRewardedVideoAdFailedToLoad";
+	/**
+	* Emits when a rewarded ad is shown.
+	*/
+	RewardAdPluginEvents["Showed"] = "onRewardedVideoAdShowed";
+	/**
+	* Emits when a loaded rewarded ad fails to show.
+	*/
+	RewardAdPluginEvents["FailedToShow"] = "onRewardedVideoAdFailedToShow";
+	/**
+	* Emits when a rewarded ad is dismissed.
+	*
+	* This event does not indicate whether the user earned a reward. Listen for
+	* `Rewarded` separately before granting the reward.
+	*/
+	RewardAdPluginEvents["Dismissed"] = "onRewardedVideoAdDismissed";
+	/**
+	* Emits when the user earns the advertised reward.
+	*/
+	RewardAdPluginEvents["Rewarded"] = "onRewardedVideoAdReward";
+	/**
+	* Emits impression-level ad revenue data when a paid event is recorded.
+	*/
+	RewardAdPluginEvents["AdImpression"] = "onRewardedVideoAdImpression";
+})(RewardAdPluginEvents || (RewardAdPluginEvents = {}));
+// node_modules/@capacitor-community/admob/dist/esm/consent/consent-status.enum.js
+/**
+*  For more information:
+*  https://developers.google.com/admob/unity/reference/namespace/google-mobile-ads/ump/api#consentstatus
+*
+* */
+var AdmobConsentStatus;
+(function(AdmobConsentStatus) {
+	/**
+	* User consent not required.
+	*/
+	AdmobConsentStatus["NOT_REQUIRED"] = "NOT_REQUIRED";
+	/**
+	* User consent already obtained.
+	*/
+	AdmobConsentStatus["OBTAINED"] = "OBTAINED";
+	/**
+	* User consent required but not yet obtained.
+	*/
+	AdmobConsentStatus["REQUIRED"] = "REQUIRED";
+	/**
+	* Unknown consent status, AdsConsent.requestInfoUpdate needs to be called to update it.
+	*/
+	AdmobConsentStatus["UNKNOWN"] = "UNKNOWN";
+})(AdmobConsentStatus || (AdmobConsentStatus = {}));
+// node_modules/@capacitor-community/admob/dist/esm/consent/consent-debug-geography.enum.js
+/**
+*  For more information:
+*  https://developers.google.com/admob/unity/reference/namespace/google-mobile-ads/ump/api#debuggeography
+*
+* */
+var AdmobConsentDebugGeography;
+(function(AdmobConsentDebugGeography) {
+	/**
+	* Debug geography disabled.
+	*/
+	AdmobConsentDebugGeography[AdmobConsentDebugGeography["DISABLED"] = 0] = "DISABLED";
+	/**
+	* Geography appears as in EEA for debug devices.
+	*/
+	AdmobConsentDebugGeography[AdmobConsentDebugGeography["EEA"] = 1] = "EEA";
+	/**
+	* Geography appears as not in EEA for debug devices.
+	* @deprecated
+	*/
+	AdmobConsentDebugGeography[AdmobConsentDebugGeography["NOT_EEA"] = 2] = "NOT_EEA";
+	/**
+	* Geography appears as in regulated US state for debug devices.
+	*/
+	AdmobConsentDebugGeography[AdmobConsentDebugGeography["US"] = 3] = "US";
+	/**
+	* Geography appears as OTHER state for debug devices.
+	*/
+	AdmobConsentDebugGeography[AdmobConsentDebugGeography["OTHER"] = 4] = "OTHER";
+})(AdmobConsentDebugGeography || (AdmobConsentDebugGeography = {}));
+// node_modules/@capacitor-community/admob/dist/esm/shared/ad-mob-revenue-data.interface.js
+/**
+* The precision of an impression-level ad value.
+*/
+var AdValuePrecision;
+(function(AdValuePrecision) {
+	/**
+	* The ad value precision is unknown.
+	*/
+	AdValuePrecision[AdValuePrecision["Unknown"] = 0] = "Unknown";
+	/**
+	* The ad value is estimated from aggregated data.
+	*/
+	AdValuePrecision[AdValuePrecision["Estimated"] = 1] = "Estimated";
+	/**
+	* The ad value was provided by the publisher.
+	*/
+	AdValuePrecision[AdValuePrecision["PublisherProvided"] = 2] = "PublisherProvided";
+	/**
+	* The ad value is the precise value paid for this ad.
+	*/
+	AdValuePrecision[AdValuePrecision["Precise"] = 3] = "Precise";
+})(AdValuePrecision || (AdValuePrecision = {}));
+// node_modules/@capacitor-community/admob/dist/esm/app-open/app-open-ad-plugin-events.enum.js
+var AppOpenAdPluginEvents;
+(function(AppOpenAdPluginEvents) {
+	/**
+	* Emits when an App Open ad has loaded.
+	*/
+	AppOpenAdPluginEvents["Loaded"] = "appOpenAdLoaded";
+	/**
+	* Emits when an App Open ad fails to load.
+	*/
+	AppOpenAdPluginEvents["FailedToLoad"] = "appOpenAdFailedToLoad";
+	/**
+	* Emits when an App Open ad is shown.
+	*/
+	AppOpenAdPluginEvents["Opened"] = "appOpenAdOpened";
+	/**
+	* Emits when an App Open ad is dismissed.
+	*/
+	AppOpenAdPluginEvents["Closed"] = "appOpenAdClosed";
+	/**
+	* Emits when a loaded App Open ad fails to show.
+	*/
+	AppOpenAdPluginEvents["FailedToShow"] = "appOpenAdFailedToShow";
+	/**
+	* Emits impression-level ad revenue data when a paid event is recorded.
+	*/
+	AppOpenAdPluginEvents["AdImpression"] = "appOpenAdImpression";
+})(AppOpenAdPluginEvents || (AppOpenAdPluginEvents = {}));
+// node_modules/@capacitor-community/admob/dist/esm/native-ads/native-ad-plugin-events.enum.js
+var NativeAdPluginEvents;
+(function(NativeAdPluginEvents) {
+	NativeAdPluginEvents["Loaded"] = "nativeAdLoaded";
+	NativeAdPluginEvents["FailedToLoad"] = "nativeAdFailedToLoad";
+	NativeAdPluginEvents["Clicked"] = "nativeAdClicked";
+	NativeAdPluginEvents["AdImpression"] = "nativeAdImpression";
+	NativeAdPluginEvents["Opened"] = "nativeAdOpened";
+	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
+	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
+})(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
+// \0vite/preload-helper.js
+var scriptRel = "modulepreload";
+var assetsURL = function(dep) {
+	return "/" + dep;
+};
+var seen = {};
+var failedCssLinks = {};
+var isCssPreloadUrl = function isCssPreloadUrl(url) {
+	return url.pathname.endsWith(".css");
+};
+var preloadOnce = function preloadOnce(seen, href, preload) {
+	if (href in seen) return seen[href];
+	const promise = preload();
+	if (!promise) {
+		seen[href] = void 0;
+		return;
+	}
+	const preloadPromise = promise.then(() => {
+		seen[href] = void 0;
+	}, (err) => {
+		delete seen[href];
+		throw err;
+	});
+	seen[href] = preloadPromise;
+	return preloadPromise;
+};
+var __vitePreload = function preload(baseModule, deps, importerUrl) {
+	let promise = Promise.resolve();
+	if (deps && deps.length > 0) {
+		let preloadedHrefs;
+		const cspNonceMeta = document.querySelector("meta[property=csp-nonce]");
+		const cspNonce = cspNonceMeta?.nonce || cspNonceMeta?.getAttribute("nonce");
+		function allSettled(promises) {
+			return Promise.all(promises.map((p) => Promise.resolve(p).then((value) => ({
+				status: "fulfilled",
+				value
+			}), (reason) => ({
+				status: "rejected",
+				reason
+			}))));
+		}
+		function importMetaResolve(specifier) {
+			if (import.meta.resolve) return new URL(import.meta.resolve(specifier));
+			return new URL(
+				specifier,
+				/** #__KEEP__ */
+				import.meta.url
+			);
+		}
+		promise = allSettled(deps.map((depString) => {
+			depString = assetsURL(depString, importerUrl);
+			const dep = importMetaResolve(depString);
+			const isCss = isCssPreloadUrl(dep);
+			return preloadOnce(seen, dep.href, () => {
+				if (preloadedHrefs === void 0) {
+					preloadedHrefs = {
+						all: /* @__PURE__ */ new Set(),
+						styles: /* @__PURE__ */ new Set()
+					};
+					const links = document.getElementsByTagName("link");
+					for (let i = links.length - 1; i >= 0; i--) {
+						const link = links[i];
+						preloadedHrefs.all.add(link.href);
+						if (link.rel === "stylesheet") preloadedHrefs.styles.add(link.href);
+					}
+				}
+				const preloadedHrefSet = isCss ? preloadedHrefs.styles : preloadedHrefs.all;
+				const failedCssLink = isCss ? failedCssLinks[dep.href] : void 0;
+				if (!failedCssLink && preloadedHrefSet.has(dep.href)) return;
+				const link = document.createElement("link");
+				link.rel = isCss ? "stylesheet" : scriptRel;
+				if (!isCss) link.as = "script";
+				link.crossOrigin = "";
+				link.href = dep.href;
+				if (cspNonce) link.setAttribute("nonce", cspNonce);
+				if (failedCssLink) delete failedCssLinks[dep.href];
+				if (failedCssLink?.isConnected) failedCssLink.replaceWith(link);
+				else document.head.appendChild(link);
+				if (isCss) return new Promise((res, rej) => {
+					const handleSettle = (e) => {
+						link.removeEventListener("load", handleSettle);
+						link.removeEventListener("error", handleSettle);
+						if (e.type === "error") {
+							failedCssLinks[dep.href] = link;
+							rej(/* @__PURE__ */ new Error(`Unable to preload CSS for ${dep}`));
+						} else res(e);
+					};
+					link.addEventListener("load", handleSettle);
+					link.addEventListener("error", handleSettle);
+				});
+			});
+		}).filter((p) => p !== void 0));
+	}
+	function handlePreloadError(err) {
+		const e = new Event("vite:preloadError", { cancelable: true });
+		e.payload = err;
+		window.dispatchEvent(e);
+		if (!e.defaultPrevented) throw err;
+	}
+	return promise.then((res) => {
+		for (const item of res || []) {
+			if (item.status !== "rejected") continue;
+			handlePreloadError(item.reason);
+		}
+		return baseModule().catch(handlePreloadError);
+	});
+};
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-BcRwg0eF.js").then((m) => new m.AdMobWeb()), []) });
+// src/config/admobConfig.ts
+/**
+* Google AdMob Configuration — Pingu: Easy Bill & UPI Split
+*
+* Package ID: com.pingusplit.app
+* Configured from Google AdMob Console with policy-safe placement & cooldown rules.
+*/
+var ADMOB_CONFIG = {
+	appId: "ca-app-pub-7279678697929131~9542340601",
+	bannerUnitId: "ca-app-pub-7279678697929131/3990631026",
+	interstitialUnitId: "ca-app-pub-7279678697929131/5083688017",
+	rewardedUnitId: "ca-app-pub-7279678697929131/6068311676",
+	rewardedInterstitialUnitId: "ca-app-pub-7279678697929131/9921081726",
+	policy: {
+		interstitialCooldownMs: 18e4,
+		minCompletedTasksBeforeInterstitial: 2,
+		bannerBottomMarginPx: 0
+	}
+};
+// src/services/admobService.ts
+var initialized = false;
+var initializingPromise = null;
+var lastInterstitialShownAt = 0;
+var completedNaturalTasks = 0;
+var adInFlight = false;
+var activeBannerCount = 0;
+var bannerVisible = false;
+var bannerHideTimer = null;
+function isNativeAdMobAvailable() {
+	if (typeof window === "undefined") return false;
+	return Capacitor.isNativePlatform();
+}
+function isAdMobTestingMode() {
+	return Boolean(false);
+}
+async function initializeAdMob() {
+	if (!isNativeAdMobAvailable() || initialized) return;
+	if (initializingPromise) {
+		await initializingPromise;
+		return;
+	}
+	initializingPromise = (async () => {
+		try {
+			await AdMob.initialize({ initializeForTesting: isAdMobTestingMode() });
+			try {
+				await AdMob.requestTrackingAuthorization();
+			} catch {}
+			initialized = true;
+		} catch {} finally {
+			initializingPromise = null;
+		}
+	})();
+	await initializingPromise;
+}
+async function acquireNativeBanner() {
+	activeBannerCount += 1;
+	if (bannerHideTimer !== null) {
+		window.clearTimeout(bannerHideTimer);
+		bannerHideTimer = null;
+	}
+	if (!isNativeAdMobAvailable() || !ADMOB_CONFIG.bannerUnitId) return false;
+	if (bannerVisible) return true;
+	try {
+		await initializeAdMob();
+		if (!initialized) return false;
+		await AdMob.showBanner({
+			adId: ADMOB_CONFIG.bannerUnitId,
+			adSize: BannerAdSize.ADAPTIVE_BANNER,
+			position: BannerAdPosition.BOTTOM_CENTER,
+			margin: ADMOB_CONFIG.policy.bannerBottomMarginPx,
+			isTesting: isAdMobTestingMode()
+		});
+		bannerVisible = true;
+		return true;
+	} catch {
+		return false;
+	}
+}
+function releaseNativeBanner() {
+	activeBannerCount = Math.max(0, activeBannerCount - 1);
+	if (activeBannerCount > 0) return;
+	if (bannerHideTimer !== null) window.clearTimeout(bannerHideTimer);
+	bannerHideTimer = window.setTimeout(() => {
+		bannerHideTimer = null;
+		if (activeBannerCount > 0) return;
+		hideNativeBanner();
+	}, 150);
+}
+async function hideNativeBanner() {
+	if (!isNativeAdMobAvailable()) return;
+	bannerVisible = false;
+	try {
+		await AdMob.removeBanner();
+	} catch {
+		try {
+			await AdMob.hideBanner();
+		} catch {}
+	}
+}
+/**
+* Policy-safe Interstitial Ad trigger (`ca-app-pub-7279678697929131/5083688017`).
+* Strictly follows Google AdMob Interstitial rules:
+* - Never triggered on app launch, app exit, or mid-action typing.
+* - Requires >= 2 completed task transitions in the session before eligibility.
+* - Enforces a minimum 3-minute cooldown between displays.
+*/
+async function maybeShowPolicySafeInterstitial(_breakpointReason) {
+	completedNaturalTasks += 1;
+	if (completedNaturalTasks < ADMOB_CONFIG.policy.minCompletedTasksBeforeInterstitial) return "skipped";
+	if (Date.now() - lastInterstitialShownAt < ADMOB_CONFIG.policy.interstitialCooldownMs) return "skipped";
+	if (!isNativeAdMobAvailable() || !ADMOB_CONFIG.interstitialUnitId) return "skipped";
+	if (adInFlight) return "skipped";
+	adInFlight = true;
+	try {
+		await initializeAdMob();
+		if (!initialized) return "skipped";
+		await AdMob.prepareInterstitial({
+			adId: ADMOB_CONFIG.interstitialUnitId,
+			isTesting: isAdMobTestingMode(),
+			immersiveMode: true
+		});
+		await AdMob.showInterstitial({ adId: ADMOB_CONFIG.interstitialUnitId });
+		lastInterstitialShownAt = Date.now();
+		return "shown";
+	} catch {
+		return "skipped";
+	} finally {
+		adInFlight = false;
+	}
+}
+/**
+* Opt-in Rewarded Ad (`ca-app-pub-7279678697929131/6068311676`).
+* Listens for explicit Rewarded + Dismissed events so closing early never grants a free reward.
+*/
+async function showNativeRewardedAd() {
+	if (!isNativeAdMobAvailable() || !ADMOB_CONFIG.rewardedUnitId || adInFlight) return "unavailable";
+	adInFlight = true;
+	const handles = [];
+	try {
+		await initializeAdMob();
+		if (!initialized) return "unavailable";
+		let earned = false;
+		let settled = false;
+		let resolveOutcome = () => {};
+		const outcomePromise = new Promise((resolve) => {
+			resolveOutcome = resolve;
+		});
+		const finish = (value) => {
+			if (settled) return;
+			settled = true;
+			resolveOutcome(value);
+		};
+		handles.push(await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
+			earned = true;
+		}), await AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
+			finish(earned ? "rewarded" : "dismissed");
+		}), await AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => {
+			finish("unavailable");
+		}));
+		await AdMob.prepareRewardVideoAd({
+			adId: ADMOB_CONFIG.rewardedUnitId,
+			isTesting: isAdMobTestingMode(),
+			immersiveMode: true
+		});
+		const rewardItem = await AdMob.showRewardVideoAd({ adId: ADMOB_CONFIG.rewardedUnitId });
+		if (rewardItem && Number(rewardItem.amount ?? 0) > 0) earned = true;
+		const fallbackTimer = window.setTimeout(() => {
+			finish(earned ? "rewarded" : "dismissed");
+		}, 1500);
+		const outcome = await outcomePromise;
+		window.clearTimeout(fallbackTimer);
+		return outcome;
+	} catch {
+		return "unavailable";
+	} finally {
+		await Promise.allSettled(handles.map((h) => h.remove()));
+		adInFlight = false;
+	}
+}
+/**
+* Policy-compliant Rewarded Interstitial Ad (`ca-app-pub-7279678697929131/9921081726`).
+* Must ONLY be called after showing the user an explicit introductory opt-out dialog
+* disclosing the reward and giving a clear skip option.
+*/
+async function showNativeRewardedInterstitial() {
+	if (!isNativeAdMobAvailable() || !ADMOB_CONFIG.rewardedInterstitialUnitId || adInFlight) return "unavailable";
+	adInFlight = true;
+	const handles = [];
+	try {
+		await initializeAdMob();
+		if (!initialized) return "unavailable";
+		let earned = false;
+		let settled = false;
+		let resolveOutcome = () => {};
+		const outcomePromise = new Promise((resolve) => {
+			resolveOutcome = resolve;
+		});
+		const finish = (value) => {
+			if (settled) return;
+			settled = true;
+			resolveOutcome(value);
+		};
+		handles.push(await AdMob.addListener(RewardInterstitialAdPluginEvents.Rewarded, () => {
+			earned = true;
+		}), await AdMob.addListener(RewardInterstitialAdPluginEvents.Dismissed, () => {
+			finish(earned ? "rewarded" : "dismissed");
+		}), await AdMob.addListener(RewardInterstitialAdPluginEvents.FailedToShow, () => {
+			finish("unavailable");
+		}));
+		await AdMob.prepareRewardInterstitialAd({
+			adId: ADMOB_CONFIG.rewardedInterstitialUnitId,
+			isTesting: isAdMobTestingMode(),
+			immersiveMode: true
+		});
+		const rewardItem = await AdMob.showRewardInterstitialAd({ adId: ADMOB_CONFIG.rewardedInterstitialUnitId });
+		if (rewardItem && Number(rewardItem.amount ?? 0) > 0) earned = true;
+		const fallbackTimer = window.setTimeout(() => {
+			finish(earned ? "rewarded" : "dismissed");
+		}, 1500);
+		const outcome = await outcomePromise;
+		window.clearTimeout(fallbackTimer);
+		return outcome;
+	} catch {
+		return "unavailable";
+	} finally {
+		await Promise.allSettled(handles.map((h) => h.remove()));
+		adInFlight = false;
+	}
+}
+// node_modules/react/cjs/react-jsx-runtime.production.js
+/**
+* @license React
+* react-jsx-runtime.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((exports) => {
+	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
+	function jsxProd(type, config, maybeKey) {
+		var key = null;
+		void 0 !== maybeKey && (key = "" + maybeKey);
+		void 0 !== config.key && (key = "" + config.key);
+		if ("key" in config) {
+			maybeKey = {};
+			for (var propName in config) "key" !== propName && (maybeKey[propName] = config[propName]);
+		} else maybeKey = config;
+		config = maybeKey.ref;
+		return {
+			$$typeof: REACT_ELEMENT_TYPE,
+			type,
+			key,
+			ref: void 0 !== config ? config : null,
+			props: maybeKey
+		};
+	}
+	exports.Fragment = Symbol.for("react.fragment");
+	exports.jsx = jsxProd;
+	exports.jsxs = jsxProd;
+}));
+// src/components/AdBanner.tsx
+var import_jsx_runtime = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
+	module.exports = require_react_jsx_runtime_production();
+})))();
+function AdBanner({ className = "", variant = "docked" }) {
+	const [nativeActive, setNativeActive] = import_react.useState(false);
+	import_react.useEffect(() => {
+		let mounted = true;
+		const available = isNativeAdMobAvailable();
+		if (available) acquireNativeBanner().then((ok) => {
+			if (mounted && ok) setNativeActive(true);
+		});
+		return () => {
+			mounted = false;
+			if (available) releaseNativeBanner();
+		};
+	}, []);
+	if (variant === "docked") {
+		if (nativeActive) return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+			className: `w-full shrink-0 bg-surface border-t border-outline/60 pb-[env(safe-area-inset-bottom)] ${className}`,
+			"aria-hidden": "true",
+			children: /* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "h-[58px] w-full" })
+		});
+		return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+			className: `w-full shrink-0 bg-surface border-t border-outline/80 px-3 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] ${className}`,
+			children: /* @__PURE__ */ import_jsx_runtime.jsxs("aside", {
+				"aria-label": "Sponsored banner",
+				className: "h-[46px] max-w-[430px] lg:max-w-5xl mx-auto rounded-[12px] border border-outline bg-surface-container/60 px-3 flex items-center justify-between gap-2 text-[11px] text-on-surface-muted",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center gap-1.5 min-w-0",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "px-1.5 py-0.5 rounded bg-surface-card border border-outline font-label text-[10px] font-bold text-on-surface",
+						children: "Ad"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "truncate font-body",
+						children: "Sponsored • Keeps Pingu 100% free"
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "font-label font-bold text-on-surface-container shrink-0",
+					children: "Zero Paywalls"
+				})]
+			})
+		});
+	}
+	if (nativeActive) return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		className: `h-[52px] w-full shrink-0 ${className}`,
+		"aria-hidden": "true"
+	});
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("aside", {
+		"aria-label": "Sponsored banner",
+		className: `h-[50px] shrink-0 rounded-[16px] border border-outline bg-surface-container/60 px-3.5 flex items-center justify-between gap-2 text-[11px] text-on-surface-muted ${className}`,
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "flex items-center gap-1.5 min-w-0",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+				className: "px-1.5 py-0.5 rounded bg-surface-card border border-outline font-label text-[10px] font-bold text-on-surface",
+				children: "Ad"
+			}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+				className: "truncate font-body",
+				children: "Sponsored • Keeps Pingu 100% free"
+			})]
+		}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+			className: "font-label font-bold text-on-surface-container shrink-0",
+			children: "Zero Paywalls"
+		})]
+	});
+}
+// src/utils/splitMath.ts
 function formatINR(amount, showDecimals = false) {
 	const safe = Number.isFinite(amount) ? amount : 0;
 	return new Intl.NumberFormat("en-IN", {
@@ -11855,113 +13148,6 @@ function extractTripIdFromInput(raw) {
 	} catch {}
 	return trimmed.match(/(?:\/trip\/|[?&]trip=)([a-zA-Z0-9_-]{6,64})/)?.[1] || null;
 }
-// \0vite/preload-helper.js
-var scriptRel = "modulepreload";
-var assetsURL = function(dep) {
-	return "/" + dep;
-};
-var seen = {};
-var failedCssLinks = {};
-var isCssPreloadUrl = function isCssPreloadUrl(url) {
-	return url.pathname.endsWith(".css");
-};
-var preloadOnce = function preloadOnce(seen, href, preload) {
-	if (href in seen) return seen[href];
-	const promise = preload();
-	if (!promise) {
-		seen[href] = void 0;
-		return;
-	}
-	const preloadPromise = promise.then(() => {
-		seen[href] = void 0;
-	}, (err) => {
-		delete seen[href];
-		throw err;
-	});
-	seen[href] = preloadPromise;
-	return preloadPromise;
-};
-var __vitePreload = function preload(baseModule, deps, importerUrl) {
-	let promise = Promise.resolve();
-	if (deps && deps.length > 0) {
-		let preloadedHrefs;
-		const cspNonceMeta = document.querySelector("meta[property=csp-nonce]");
-		const cspNonce = cspNonceMeta?.nonce || cspNonceMeta?.getAttribute("nonce");
-		function allSettled(promises) {
-			return Promise.all(promises.map((p) => Promise.resolve(p).then((value) => ({
-				status: "fulfilled",
-				value
-			}), (reason) => ({
-				status: "rejected",
-				reason
-			}))));
-		}
-		function importMetaResolve(specifier) {
-			if (import.meta.resolve) return new URL(import.meta.resolve(specifier));
-			return new URL(
-				specifier,
-				/** #__KEEP__ */
-				import.meta.url
-			);
-		}
-		promise = allSettled(deps.map((depString) => {
-			depString = assetsURL(depString, importerUrl);
-			const dep = importMetaResolve(depString);
-			const isCss = isCssPreloadUrl(dep);
-			return preloadOnce(seen, dep.href, () => {
-				if (preloadedHrefs === void 0) {
-					preloadedHrefs = {
-						all: /* @__PURE__ */ new Set(),
-						styles: /* @__PURE__ */ new Set()
-					};
-					const links = document.getElementsByTagName("link");
-					for (let i = links.length - 1; i >= 0; i--) {
-						const link = links[i];
-						preloadedHrefs.all.add(link.href);
-						if (link.rel === "stylesheet") preloadedHrefs.styles.add(link.href);
-					}
-				}
-				const preloadedHrefSet = isCss ? preloadedHrefs.styles : preloadedHrefs.all;
-				const failedCssLink = isCss ? failedCssLinks[dep.href] : void 0;
-				if (!failedCssLink && preloadedHrefSet.has(dep.href)) return;
-				const link = document.createElement("link");
-				link.rel = isCss ? "stylesheet" : scriptRel;
-				if (!isCss) link.as = "script";
-				link.crossOrigin = "";
-				link.href = dep.href;
-				if (cspNonce) link.setAttribute("nonce", cspNonce);
-				if (failedCssLink) delete failedCssLinks[dep.href];
-				if (failedCssLink?.isConnected) failedCssLink.replaceWith(link);
-				else document.head.appendChild(link);
-				if (isCss) return new Promise((res, rej) => {
-					const handleSettle = (e) => {
-						link.removeEventListener("load", handleSettle);
-						link.removeEventListener("error", handleSettle);
-						if (e.type === "error") {
-							failedCssLinks[dep.href] = link;
-							rej(/* @__PURE__ */ new Error(`Unable to preload CSS for ${dep}`));
-						} else res(e);
-					};
-					link.addEventListener("load", handleSettle);
-					link.addEventListener("error", handleSettle);
-				});
-			});
-		}).filter((p) => p !== void 0));
-	}
-	function handlePreloadError(err) {
-		const e = new Event("vite:preloadError", { cancelable: true });
-		e.payload = err;
-		window.dispatchEvent(e);
-		if (!e.defaultPrevented) throw err;
-	}
-	return promise.then((res) => {
-		for (const item of res || []) {
-			if (item.status !== "rejected") continue;
-			handlePreloadError(item.reason);
-		}
-		return baseModule().catch(handlePreloadError);
-	});
-};
 // src/utils/localOcr.ts
 var SKIP_TOTAL_REGEX = /\b(sub\s*total|subtotal|grand\s*total|total\s*payable|net\s*amount|amount\s*due|round\s*off|rounding|paid|cash|upi|card|change|balance|bill\s*no|invoice|order\s*id|date|time|table)\b/i;
 var TAX_REGEX = /\b(gst|cgst|sgst|igst|vat|tax|service\s*charge|delivery|packaging|packing|platform\s*fee|handling)\b/i;
@@ -12011,7 +13197,7 @@ async function scanReceiptImageLocally(imageFile) {
 	const timeoutMs = 14e3;
 	let worker = null;
 	try {
-		const createWorker = (await __vitePreload(() => import("./src-DDglF4iK.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1)), [])).createWorker;
+		const createWorker = (await __vitePreload(() => import("./src-Cy_a5EKF.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1)), [])).createWorker;
 		const ocrPromise = (async () => {
 			worker = await createWorker("eng");
 			const result = await worker.recognize(imageFile);
@@ -12142,43 +13328,7 @@ async function pickDeviceContacts() {
 		};
 	}
 }
-// node_modules/react/cjs/react-jsx-runtime.production.js
-/**
-* @license React
-* react-jsx-runtime.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
-	function jsxProd(type, config, maybeKey) {
-		var key = null;
-		void 0 !== maybeKey && (key = "" + maybeKey);
-		void 0 !== config.key && (key = "" + config.key);
-		if ("key" in config) {
-			maybeKey = {};
-			for (var propName in config) "key" !== propName && (maybeKey[propName] = config[propName]);
-		} else maybeKey = config;
-		config = maybeKey.ref;
-		return {
-			$$typeof: REACT_ELEMENT_TYPE,
-			type,
-			key,
-			ref: void 0 !== config ? config : null,
-			props: maybeKey
-		};
-	}
-	exports.Fragment = Symbol.for("react.fragment");
-	exports.jsx = jsxProd;
-	exports.jsxs = jsxProd;
-}));
 // src/components/Avatar.tsx
-var import_jsx_runtime = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = require_react_jsx_runtime_production();
-})))();
 function Avatar({ friend, src, alt, sizeClass = "w-8 h-8", className = "" }) {
 	const [failed, setFailed] = import_react.useState(false);
 	const imageSrc = src || friend?.avatarUrl;
@@ -13235,185 +14385,6 @@ function PinguMascot({ mood, sizeClass = "w-10 h-10", roundedClass = "rounded-fu
 		}, `bubble-${popCycle}`)]
 	});
 }
-// src/config/admobConfig.ts
-/**
-* Google AdMob Configuration — Pingu: Easy Bill & UPI Split
-*
-* Package ID: com.pingusplit.app
-* Configured from Google AdMob Console with policy-safe placement & cooldown rules.
-*/
-var ADMOB_CONFIG = {
-	appId: "ca-app-pub-7279678697929131~9542340601",
-	bannerUnitId: "ca-app-pub-7279678697929131/3990631026",
-	interstitialUnitId: "ca-app-pub-7279678697929131/5083688017",
-	rewardedUnitId: "ca-app-pub-7279678697929131/6068311676",
-	rewardedInterstitialUnitId: "ca-app-pub-7279678697929131/9921081726",
-	policy: {
-		interstitialCooldownMs: 18e4,
-		minCompletedTasksBeforeInterstitial: 2,
-		bannerBottomMarginPx: 78
-	}
-};
-// src/services/admobService.ts
-var initialized = false;
-var lastInterstitialShownAt = 0;
-var completedNaturalTasks = 0;
-var adInFlight = false;
-var activeBannerCount = 0;
-var bannerVisible = false;
-var bannerHideTimer = null;
-function getAdMobPlugin() {
-	if (typeof window === "undefined") return null;
-	const cap = window.Capacitor;
-	if (!cap?.isNativePlatform?.()) return null;
-	return cap.Plugins?.AdMob || null;
-}
-function isNativeAdMobAvailable() {
-	return Boolean(getAdMobPlugin());
-}
-function isAdMobTestingMode() {
-	return Boolean(false);
-}
-async function initializeAdMob() {
-	const plugin = getAdMobPlugin();
-	if (!plugin || initialized) return;
-	try {
-		await plugin.initialize({
-			requestTrackingAuthorization: true,
-			initializeForTesting: isAdMobTestingMode()
-		});
-		initialized = true;
-	} catch {}
-}
-async function acquireNativeBanner() {
-	activeBannerCount += 1;
-	if (bannerHideTimer !== null) {
-		window.clearTimeout(bannerHideTimer);
-		bannerHideTimer = null;
-	}
-	const plugin = getAdMobPlugin();
-	if (!plugin || !ADMOB_CONFIG.bannerUnitId) return false;
-	if (bannerVisible) return true;
-	try {
-		await initializeAdMob();
-		await plugin.showBanner({
-			adId: ADMOB_CONFIG.bannerUnitId,
-			adSize: "ADAPTIVE_BANNER",
-			position: "BOTTOM_CENTER",
-			margin: ADMOB_CONFIG.policy.bannerBottomMarginPx,
-			isTesting: isAdMobTestingMode()
-		});
-		bannerVisible = true;
-		return true;
-	} catch {
-		return false;
-	}
-}
-function releaseNativeBanner() {
-	activeBannerCount = Math.max(0, activeBannerCount - 1);
-	if (activeBannerCount > 0) return;
-	if (bannerHideTimer !== null) window.clearTimeout(bannerHideTimer);
-	bannerHideTimer = window.setTimeout(() => {
-		bannerHideTimer = null;
-		if (activeBannerCount > 0) return;
-		hideNativeBanner();
-	}, 150);
-}
-async function hideNativeBanner() {
-	const plugin = getAdMobPlugin();
-	if (!plugin) return;
-	bannerVisible = false;
-	try {
-		await plugin.removeBanner();
-	} catch {
-		try {
-			await plugin.hideBanner();
-		} catch {}
-	}
-}
-/**
-* Policy-safe Interstitial Ad trigger (`ca-app-pub-7279678697929131/5083688017`).
-* Strictly follows Google AdMob Interstitial rules:
-* - Never triggered on app launch, app exit, or mid-action typing.
-* - Requires >= 2 completed task transitions in the session before eligibility.
-* - Enforces a minimum 3-minute cooldown between displays.
-*/
-async function maybeShowPolicySafeInterstitial(_breakpointReason) {
-	completedNaturalTasks += 1;
-	if (completedNaturalTasks < ADMOB_CONFIG.policy.minCompletedTasksBeforeInterstitial) return "skipped";
-	if (Date.now() - lastInterstitialShownAt < ADMOB_CONFIG.policy.interstitialCooldownMs) return "skipped";
-	const plugin = getAdMobPlugin();
-	if (!plugin || !ADMOB_CONFIG.interstitialUnitId || !plugin.prepareInterstitial || !plugin.showInterstitial) return "skipped";
-	if (adInFlight) return "skipped";
-	adInFlight = true;
-	try {
-		await initializeAdMob();
-		await plugin.prepareInterstitial({
-			adId: ADMOB_CONFIG.interstitialUnitId,
-			isTesting: isAdMobTestingMode()
-		});
-		await plugin.showInterstitial();
-		lastInterstitialShownAt = Date.now();
-		return "shown";
-	} catch {
-		return "skipped";
-	} finally {
-		adInFlight = false;
-	}
-}
-/**
-* Opt-in Rewarded Ad (`ca-app-pub-7279678697929131/6068311676`).
-* Used strictly when user explicitly selects to watch for a reward (e.g. OCR scan / custom card themes).
-*/
-async function showNativeRewardedAd() {
-	const plugin = getAdMobPlugin();
-	if (!plugin || !ADMOB_CONFIG.rewardedUnitId || adInFlight) return "unavailable";
-	adInFlight = true;
-	try {
-		await initializeAdMob();
-		await plugin.prepareRewardVideoAd({
-			adId: ADMOB_CONFIG.rewardedUnitId,
-			isTesting: isAdMobTestingMode()
-		});
-		await plugin.showRewardVideoAd();
-		return "rewarded";
-	} catch {
-		return "unavailable";
-	} finally {
-		adInFlight = false;
-	}
-}
-/**
-* Policy-compliant Rewarded Interstitial Ad (`ca-app-pub-7279678697929131/9921081726`).
-* Must ONLY be called after showing the user an explicit introductory opt-out dialog
-* disclosing the reward and giving a clear skip option.
-*/
-async function showNativeRewardedInterstitial() {
-	const plugin = getAdMobPlugin();
-	if (!plugin || !ADMOB_CONFIG.rewardedInterstitialUnitId || adInFlight) return "unavailable";
-	adInFlight = true;
-	try {
-		await initializeAdMob();
-		if (plugin.prepareRewardInterstitialAd && plugin.showRewardInterstitialAd) {
-			await plugin.prepareRewardInterstitialAd({
-				adId: ADMOB_CONFIG.rewardedInterstitialUnitId,
-				isTesting: isAdMobTestingMode()
-			});
-			await plugin.showRewardInterstitialAd();
-			return "rewarded";
-		}
-		await plugin.prepareRewardVideoAd({
-			adId: ADMOB_CONFIG.rewardedInterstitialUnitId,
-			isTesting: isAdMobTestingMode()
-		});
-		await plugin.showRewardVideoAd();
-		return "rewarded";
-	} catch {
-		return "unavailable";
-	} finally {
-		adInFlight = false;
-	}
-}
 // src/components/RewardedAdModal.tsx
 var COPY_BY_KIND = {
 	ocr: {
@@ -13457,6 +14428,8 @@ var PREVIEW_DURATION_SEC = 5;
 function RewardedAdModal({ kind, rewardLabel, onComplete, onClose }) {
 	const [secondsLeft, setSecondsLeft] = import_react.useState(PREVIEW_DURATION_SEC);
 	const [playing, setPlaying] = import_react.useState(false);
+	const [loadingAd, setLoadingAd] = import_react.useState(false);
+	const [adNotice, setAdNotice] = import_react.useState(null);
 	const copy = COPY_BY_KIND[kind];
 	import_react.useEffect(() => {
 		if (!playing) return;
@@ -13472,8 +14445,20 @@ function RewardedAdModal({ kind, rewardLabel, onComplete, onClose }) {
 		onComplete
 	]);
 	const handleStartReward = async () => {
-		if ((copy.usesRewardedInterstitial ? await showNativeRewardedInterstitial() : await showNativeRewardedAd()) === "rewarded") {
-			onComplete();
+		setAdNotice(null);
+		if (isNativeAdMobAvailable()) {
+			setLoadingAd(true);
+			const result = copy.usesRewardedInterstitial ? await showNativeRewardedInterstitial() : await showNativeRewardedAd();
+			setLoadingAd(false);
+			if (result === "rewarded") {
+				onComplete();
+				return;
+			}
+			if (result === "dismissed") {
+				onClose();
+				return;
+			}
+			setAdNotice("Ad is not available right now. Please check your internet and try again in a moment.");
 			return;
 		}
 		setSecondsLeft(PREVIEW_DURATION_SEC);
@@ -13562,20 +14547,28 @@ function RewardedAdModal({ kind, rewardLabel, onComplete, onClose }) {
 					]
 				}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex flex-col gap-2",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						onClick: () => void handleStartReward(),
-						className: "w-full py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-md hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer inline-flex items-center justify-center gap-2",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "material-symbols-outlined text-xl",
-							children: "play_circle"
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: copy.cta })]
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: onClose,
-						className: "w-full py-2.5 rounded-full text-on-surface-muted font-label text-xs font-bold hover:text-on-surface cursor-pointer",
-						children: copy.skipCta
-					})]
+					children: [
+						adNotice && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-body text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center",
+							children: adNotice
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							disabled: loadingAd,
+							onClick: () => void handleStartReward(),
+							className: "w-full py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-md hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "material-symbols-outlined text-xl",
+								children: loadingAd ? "hourglass_top" : "play_circle"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: loadingAd ? "Loading sponsor video…" : copy.cta })]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: onClose,
+							className: "w-full py-2.5 rounded-full text-on-surface-muted font-label text-xs font-bold hover:text-on-surface cursor-pointer",
+							children: copy.skipCta
+						})
+					]
 				})
 			]
 		})
@@ -15287,7 +16280,7 @@ function AddSplitBill({ state, initialEntryMode, initialGroupId, editingBill, on
 function BottomNav({ activeTab, onSelectTab, onOpenAddBill }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsx("nav", {
 		"aria-label": "Primary navigation",
-		className: "fixed bottom-nav-safe left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30 select-none",
+		className: "w-[calc(100%-32px)] max-w-[358px] mx-auto pt-4 pb-2 shrink-0 z-30 select-none",
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "bg-charcoal text-on-charcoal rounded-full px-4 py-1.5 shadow-lg flex items-center justify-between relative",
 			children: [
@@ -15729,42 +16722,6 @@ function computeExpenseBreakdownMetrics(bill, group, friends, paidTransferKeys, 
 		itemsSubtotal: round2(bill.items.length > 0 ? bill.items.reduce((s, i) => s + i.price, 0) : bill.subtotal)
 	};
 }
-// src/components/AdBanner.tsx
-function AdBanner({ className = "" }) {
-	const [nativeActive, setNativeActive] = import_react.useState(false);
-	import_react.useEffect(() => {
-		let mounted = true;
-		const available = isNativeAdMobAvailable();
-		if (available) acquireNativeBanner().then((ok) => {
-			if (mounted && ok) setNativeActive(true);
-		});
-		return () => {
-			mounted = false;
-			if (available) releaseNativeBanner();
-		};
-	}, []);
-	if (nativeActive) return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-		className: `h-[52px] w-full shrink-0 ${className}`,
-		"aria-hidden": "true"
-	});
-	return /* @__PURE__ */ import_jsx_runtime.jsxs("aside", {
-		"aria-label": "Sponsored banner",
-		className: `h-[50px] shrink-0 rounded-[16px] border border-outline bg-surface-container/60 px-3.5 flex items-center justify-between gap-2 text-[11px] text-on-surface-muted ${className}`,
-		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "flex items-center gap-1.5 min-w-0",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-				className: "px-1.5 py-0.5 rounded bg-surface-card border border-outline font-label text-[10px] font-bold text-on-surface",
-				children: "Ad"
-			}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-				className: "truncate font-body",
-				children: "Sponsored • Keeps Pingu 100% free"
-			})]
-		}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-			className: "font-label font-bold text-on-surface-container shrink-0",
-			children: "Zero Paywalls"
-		})]
-	});
-}
 // src/components/ExpenseDetailDashboard.tsx
 function ExpenseDetailDashboard({ state, billId, onBack, onEditBill, onTogglePaid, onOpenGroupSettlement, onNotify }) {
 	const bill = state.bills.find((b) => b.id === billId);
@@ -15889,324 +16846,320 @@ function ExpenseDetailDashboard({ state, billId, onBack, onEditBill, onTogglePai
 				className: "flex-1 min-h-0 overflow-y-auto no-scrollbar pb-4",
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex flex-col gap-4",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("section", {
-								"aria-label": "Expense summary",
-								className: "lg:col-span-5 flex",
-								children: /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
-									className: "w-full bg-charcoal text-on-charcoal rounded-[24px] p-5 shadow-md flex flex-col justify-between gap-4",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center justify-between gap-3",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "flex items-center gap-3 min-w-0",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-												className: `w-12 h-12 rounded-[14px] ${metrics.categoryMeta.clayClass} flex items-center justify-center shrink-0`,
-												children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-													className: `material-symbols-outlined text-2xl ${metrics.categoryMeta.iconTextClass}`,
-													"aria-hidden": "true",
-													children: metrics.categoryMeta.icon
-												})
-											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-												className: "min-w-0",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-													className: "font-title text-base font-bold text-on-charcoal truncate",
-													children: bill.merchant || bill.title
-												}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-													className: "font-body text-xs text-outline truncate",
-													children: [
-														bill.date,
-														" · Paid by ",
-														payerName
-													]
-												})]
-											})]
-										}), /* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
-											mood: mascotMood,
-											sizeClass: "w-14 h-14",
-											roundedClass: "rounded-[14px]",
-											className: "border border-electric-lime/40 shrink-0",
-											bubblePlacement: "left"
-										})]
-									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-baseline justify-between border-t border-white/10 pt-3 gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "font-body text-xs text-electric-lime block",
-											children: "Total Bill"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-											className: "font-display text-[30px] leading-9 font-extrabold text-on-charcoal tabular-nums",
-											children: formatINR(metrics.total, !Number.isInteger(metrics.total))
-										})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "text-right",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "font-body text-xs text-outline block",
-												children: "Split Method"
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-												className: "font-label text-sm font-bold text-electric-lime",
-												children: splitMethodLabel
-											})]
-										})]
-									})]
-								})
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-								"aria-label": "Share visualization",
-								className: "lg:col-span-7 bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col justify-between gap-3",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("section", {
+							"aria-label": "Expense summary",
+							className: "lg:col-span-5 flex",
+							children: /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
+								className: "w-full bg-charcoal text-on-charcoal rounded-[24px] p-5 shadow-md flex flex-col justify-between gap-4",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center justify-between gap-2",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-										className: "font-title text-base font-bold text-on-surface",
-										children: "Share Visualization"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => setSelectedFriendId(null),
-										className: "px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold tabular-nums cursor-pointer",
-										children: selectedSegment ? `${selectedSegment.name.replace(" (You)", "")} ${selectedSegment.pct}%` : "Tap a slice"
+									className: "flex items-center justify-between gap-3",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-3 min-w-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: `w-12 h-12 rounded-[14px] ${metrics.categoryMeta.clayClass} flex items-center justify-center shrink-0`,
+											children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: `material-symbols-outlined text-2xl ${metrics.categoryMeta.iconTextClass}`,
+												"aria-hidden": "true",
+												children: metrics.categoryMeta.icon
+											})
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+												className: "font-title text-base font-bold text-on-charcoal truncate",
+												children: bill.merchant || bill.title
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+												className: "font-body text-xs text-outline truncate",
+												children: [
+													bill.date,
+													" · Paid by ",
+													payerName
+												]
+											})]
+										})]
+									}), /* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
+										mood: mascotMood,
+										sizeClass: "w-14 h-14",
+										roundedClass: "rounded-[14px]",
+										className: "border border-electric-lime/40 shrink-0",
+										bubblePlacement: "left"
 									})]
 								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex flex-col sm:flex-row items-center gap-4",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "relative w-32 h-32 shrink-0 flex items-center justify-center",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-											viewBox: "0 0 120 120",
-											className: "w-32 h-32 -rotate-90",
-											"aria-label": "Expense share donut chart",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+									className: "flex items-baseline justify-between border-t border-white/10 pt-3 gap-2",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "font-body text-xs text-electric-lime block",
+										children: "Total Bill"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "font-display text-[30px] leading-9 font-extrabold text-on-charcoal tabular-nums",
+										children: formatINR(metrics.total, !Number.isInteger(metrics.total))
+									})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "text-right",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "font-body text-xs text-outline block",
+											children: "Split Method"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+											className: "font-label text-sm font-bold text-electric-lime",
+											children: splitMethodLabel
+										})]
+									})]
+								})]
+							})
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+							"aria-label": "Share visualization",
+							className: "lg:col-span-7 bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col justify-between gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+									className: "font-title text-base font-bold text-on-surface",
+									children: "Share Visualization"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => setSelectedFriendId(null),
+									className: "px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold tabular-nums cursor-pointer",
+									children: selectedSegment ? `${selectedSegment.name.replace(" (You)", "")} ${selectedSegment.pct}%` : "Tap a slice"
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex flex-col sm:flex-row items-center gap-4",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "relative w-32 h-32 shrink-0 flex items-center justify-center",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+										viewBox: "0 0 120 120",
+										className: "w-32 h-32 -rotate-90",
+										"aria-label": "Expense share donut chart",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+											cx: "60",
+											cy: "60",
+											r: "46",
+											fill: "none",
+											stroke: "#EEF3E0",
+											strokeWidth: "16"
+										}), metrics.donutSegments.map((seg) => {
+											const active = selectedFriendId === seg.friendId;
+											const dimmed = selectedFriendId !== null && selectedFriendId !== seg.friendId;
+											return /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
 												cx: "60",
 												cy: "60",
 												r: "46",
 												fill: "none",
-												stroke: "#EEF3E0",
-												strokeWidth: "16"
-											}), metrics.donutSegments.map((seg) => {
-												const active = selectedFriendId === seg.friendId;
-												const dimmed = selectedFriendId !== null && selectedFriendId !== seg.friendId;
-												return /* @__PURE__ */ import_jsx_runtime.jsx("circle", {
-													cx: "60",
-													cy: "60",
-													r: "46",
-													fill: "none",
-													stroke: seg.colorHex,
-													strokeWidth: active ? "19" : "16",
-													strokeDasharray: seg.strokeDasharray || `0 ${DONUT_CIRCUMFERENCE}`,
-													strokeDashoffset: seg.strokeDashoffset,
-													role: "button",
-													tabIndex: 0,
-													"aria-label": `${seg.name}: ${formatINR(seg.amount, true)} (${seg.pct}%)`,
-													onClick: () => {
-														triggerHaptic("light");
-														setSelectedFriendId((prev) => prev === seg.friendId ? null : seg.friendId);
-													},
-													onKeyDown: (e) => {
-														if (e.key === "Enter" || e.key === " ") {
-															e.preventDefault();
-															setSelectedFriendId((prev) => prev === seg.friendId ? null : seg.friendId);
-														}
-													},
-													className: `cursor-pointer transition-all duration-200 focus:outline-none ${dimmed ? "opacity-35" : "opacity-100"}`
-												}, seg.friendId);
-											})]
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "font-title text-sm font-extrabold text-on-surface tabular-nums truncate max-w-full",
-												children: selectedSegment ? formatINR(selectedSegment.amount, !Number.isInteger(selectedSegment.amount)) : formatINR(metrics.total, !Number.isInteger(metrics.total))
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "font-body text-[11px] text-on-surface-muted truncate max-w-full",
-												children: selectedSegment ? `${selectedSegment.name.replace(" (You)", "")} · ${selectedSegment.pct}%` : `${metrics.donutSegments.length} shares`
-											})]
-										})]
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "flex-1 w-full flex flex-col gap-1.5",
-										children: metrics.donutSegments.map((seg) => {
-											const active = selectedFriendId === seg.friendId;
-											return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-												type: "button",
+												stroke: seg.colorHex,
+												strokeWidth: active ? "19" : "16",
+												strokeDasharray: seg.strokeDasharray || `0 ${DONUT_CIRCUMFERENCE}`,
+												strokeDashoffset: seg.strokeDashoffset,
+												role: "button",
+												tabIndex: 0,
+												"aria-label": `${seg.name}: ${formatINR(seg.amount, true)} (${seg.pct}%)`,
 												onClick: () => {
 													triggerHaptic("light");
 													setSelectedFriendId((prev) => prev === seg.friendId ? null : seg.friendId);
 												},
-												className: `w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer ${active ? "bg-surface-container ring-1 ring-lime-deep" : "hover:bg-surface-container/70"}`,
-												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-													className: "flex items-center gap-2 min-w-0",
-													children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `w-2.5 h-2.5 rounded-full ${seg.dotClass} shrink-0` }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-														className: "font-label text-xs font-bold text-on-surface truncate",
-														children: seg.name
-													})]
-												}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-													className: "font-label text-xs font-bold text-on-surface-muted tabular-nums shrink-0",
-													children: [
-														formatINR(seg.amount, !Number.isInteger(seg.amount)),
-														" (",
-														seg.pct,
-														"%)"
-													]
-												})]
+												onKeyDown: (e) => {
+													if (e.key === "Enter" || e.key === " ") {
+														e.preventDefault();
+														setSelectedFriendId((prev) => prev === seg.friendId ? null : seg.friendId);
+													}
+												},
+												className: `cursor-pointer transition-all duration-200 focus:outline-none ${dimmed ? "opacity-35" : "opacity-100"}`
 											}, seg.friendId);
-										})
+										})]
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "font-title text-sm font-extrabold text-on-surface tabular-nums truncate max-w-full",
+											children: selectedSegment ? formatINR(selectedSegment.amount, !Number.isInteger(selectedSegment.amount)) : formatINR(metrics.total, !Number.isInteger(metrics.total))
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "font-body text-[11px] text-on-surface-muted truncate max-w-full",
+											children: selectedSegment ? `${selectedSegment.name.replace(" (You)", "")} · ${selectedSegment.pct}%` : `${metrics.donutSegments.length} shares`
+										})]
 									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "flex-1 w-full flex flex-col gap-1.5",
+									children: metrics.donutSegments.map((seg) => {
+										const active = selectedFriendId === seg.friendId;
+										return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => {
+												triggerHaptic("light");
+												setSelectedFriendId((prev) => prev === seg.friendId ? null : seg.friendId);
+											},
+											className: `w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer ${active ? "bg-surface-container ring-1 ring-lime-deep" : "hover:bg-surface-container/70"}`,
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "flex items-center gap-2 min-w-0",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `w-2.5 h-2.5 rounded-full ${seg.dotClass} shrink-0` }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "font-label text-xs font-bold text-on-surface truncate",
+													children: seg.name
+												})]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "font-label text-xs font-bold text-on-surface-muted tabular-nums shrink-0",
+												children: [
+													formatINR(seg.amount, !Number.isInteger(seg.amount)),
+													" (",
+													seg.pct,
+													"%)"
+												]
+											})]
+										}, seg.friendId);
+									})
 								})]
 							})]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "grid grid-cols-1 lg:grid-cols-12 gap-4 items-start",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-								"aria-label": "Receipt items",
-								className: "lg:col-span-6 bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-2",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center justify-between gap-2",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-										className: "font-title text-base font-bold text-on-surface",
-										children: bill.items.length > 0 ? "Receipt Items" : "Cost Breakdown"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "font-mono text-[11px] font-semibold text-on-surface-muted",
-										children: bill.entryMode === "ocr" ? `OCR ${bill.ocrConfidence || 98}% MATCH` : "MANUAL ENTRY"
-									})]
-								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "divide-y divide-outline",
-									children: [bill.items.length > 0 ? bill.items.map((item) => {
-										const assigneeNames = item.assignedTo.length === bill.participantIds.length ? `Shared by all ${item.assignedTo.length}` : item.assignedTo.map((id) => {
-											const f = friendsById.get(id);
-											return f?.isSelf ? "You" : f?.name || "Member";
-										}).join(", ") || "Everyone";
-										return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "py-2.5 flex items-center justify-between gap-2",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-												className: "min-w-0",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-													className: "font-label text-sm font-bold text-on-surface truncate",
-													children: item.name
-												}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-													className: "font-body text-xs text-on-surface-muted truncate",
-													children: assigneeNames
-												})]
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "font-title text-sm font-bold text-on-surface tabular-nums shrink-0",
-												children: formatINR(item.price, !Number.isInteger(item.price))
-											})]
-										}, item.id);
-									}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "py-2.5 flex items-center justify-between gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-											className: "font-label text-sm font-bold text-on-surface",
-											children: [bill.title, " Subtotal"]
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-											className: "font-body text-xs text-on-surface-muted",
-											children: [
-												"Split ",
-												bill.splitMode,
-												" across ",
-												bill.participantIds.length,
-												" member",
-												bill.participantIds.length === 1 ? "" : "s"
-											]
-										})] }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "font-title text-sm font-bold text-on-surface tabular-nums shrink-0",
-											children: formatINR(metrics.itemsSubtotal, true)
-										})]
-									}), bill.taxAndFee > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "py-2.5 flex items-center justify-between gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-											className: "font-label text-sm font-bold text-on-surface",
-											children: "Tax & Delivery Fee"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-											className: "font-body text-xs text-on-surface-muted",
-											children: "Tax, GST & delivery charges"
-										})] }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "font-title text-sm font-bold text-on-surface tabular-nums shrink-0",
-											children: formatINR(bill.taxAndFee, !Number.isInteger(bill.taxAndFee))
-										})]
-									})]
+						})]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "grid grid-cols-1 lg:grid-cols-12 gap-4 items-start",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+							"aria-label": "Receipt items",
+							className: "lg:col-span-6 bg-surface-card rounded-[24px] p-4 border border-outline shadow-sm flex flex-col gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+									className: "font-title text-base font-bold text-on-surface",
+									children: bill.items.length > 0 ? "Receipt Items" : "Cost Breakdown"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "font-mono text-[11px] font-semibold text-on-surface-muted",
+									children: bill.entryMode === "ocr" ? `OCR ${bill.ocrConfidence || 98}% MATCH` : "MANUAL ENTRY"
 								})]
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-								"aria-label": "Payment status per person",
-								className: "lg:col-span-6 flex flex-col gap-2.5",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center justify-between",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-										className: "font-headline text-base font-bold text-on-surface",
-										children: "Payment Status"
-									}), group && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => onOpenGroupSettlement(group.id),
-										className: "font-label text-xs font-bold text-success hover:underline cursor-pointer",
-										children: "Open Full Group Settle →"
-									})]
-								}), metrics.participantRows.map((row) => {
-									const displayName = row.friend.isSelf ? "You" : row.friend.name;
-									const collectorName = row.collectorFriend?.isSelf ? "You" : row.collectorFriend?.name || payerName;
-									const collectorUpi = row.collectorFriend?.upiId || "";
-									const payHref = row.status === "pending" && collectorUpi ? buildUpiUri({
-										upiId: collectorUpi,
-										name: collectorName,
-										amount: row.pendingTransferAmount || row.shareAmount,
-										note: `${bill.title} (${group?.name || "Pingu"})`
-									}) : "";
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "divide-y divide-outline",
+								children: [bill.items.length > 0 ? bill.items.map((item) => {
+									const assigneeNames = item.assignedTo.length === bill.participantIds.length ? `Shared by all ${item.assignedTo.length}` : item.assignedTo.map((id) => {
+										const f = friendsById.get(id);
+										return f?.isSelf ? "You" : f?.name || "Member";
+									}).join(", ") || "Everyone";
 									return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "bg-surface-card rounded-[20px] p-3.5 border border-outline flex flex-wrap items-center justify-between gap-2",
+										className: "py-2.5 flex items-center justify-between gap-2",
 										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "flex items-center gap-2.5 min-w-0 flex-1",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
-												friend: row.friend,
-												sizeClass: "w-10 h-10"
-											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-												className: "min-w-0",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-													className: "font-title text-sm font-bold text-on-surface truncate",
-													children: row.isPayer ? `${displayName} paid bill (${formatINR(metrics.total)})` : row.status === "settled" ? `${displayName} paid ${formatINR(row.shareAmount)}` : `${displayName} owes ${formatINR(row.pendingTransferAmount || row.shareAmount)}`
-												}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-													className: `font-body text-xs truncate ${row.status === "pending" ? "text-on-warning-soft" : row.status === "awaiting-approval" ? "text-on-frost-blue" : "text-success"}`,
-													children: row.isPayer ? `Fair share ${formatINR(row.shareAmount)}` : row.status === "settled" ? "Settled via UPI" : row.status === "awaiting-approval" ? "Guest tapped \"I Paid\"" : `Pending to ${collectorName}`
-												})]
+											className: "min-w-0",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+												className: "font-label text-sm font-bold text-on-surface truncate",
+												children: item.name
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+												className: "font-body text-xs text-on-surface-muted truncate",
+												children: assigneeNames
 											})]
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-											className: "flex items-center gap-1.5 shrink-0",
-											children: row.isPayer ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "px-3 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold",
-												children: "Payer"
-											}) : row.status === "settled" ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold",
-												children: "Settled"
-											}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
-												payHref && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-													type: "button",
-													onClick: () => {
-														triggerHaptic("light");
-														setUpiChooserTarget({
-															payerName: displayName,
-															collectorName,
-															collectorUpi,
-															amount: row.pendingTransferAmount || row.shareAmount,
-															note: `${bill.title} (${group?.name || "Pingu"})`
-														});
-													},
-													className: "px-3 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold hover:bg-lime-deep cursor-pointer",
-													children: "Pay UPI"
-												}),
-												/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-													type: "button",
-													onClick: () => void handleNudge(displayName, row.pendingTransferAmount || row.shareAmount, collectorName, collectorUpi),
-													className: "px-3.5 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold active:scale-95 transition-transform cursor-pointer",
-													children: "Nudge"
-												}),
-												group && row.collectorFriend && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-													type: "button",
-													onClick: () => {
-														onTogglePaid(group.id, row.friend.id, row.collectorFriend.id, row.pendingTransferAmount || row.shareAmount);
-														triggerHaptic("success");
-														onNotify(`Marked ${displayName}'s share as settled!`);
-													},
-													className: "px-3 py-1.5 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer",
-													children: "Mark Paid"
-												})
-											] })
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "font-title text-sm font-bold text-on-surface tabular-nums shrink-0",
+											children: formatINR(item.price, !Number.isInteger(item.price))
 										})]
-									}, row.friend.id);
+									}, item.id);
+								}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "py-2.5 flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+										className: "font-label text-sm font-bold text-on-surface",
+										children: [bill.title, " Subtotal"]
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+										className: "font-body text-xs text-on-surface-muted",
+										children: [
+											"Split ",
+											bill.splitMode,
+											" across ",
+											bill.participantIds.length,
+											" member",
+											bill.participantIds.length === 1 ? "" : "s"
+										]
+									})] }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "font-title text-sm font-bold text-on-surface tabular-nums shrink-0",
+										children: formatINR(metrics.itemsSubtotal, true)
+									})]
+								}), bill.taxAndFee > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "py-2.5 flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "font-label text-sm font-bold text-on-surface",
+										children: "Tax & Delivery Fee"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "font-body text-xs text-on-surface-muted",
+										children: "Tax, GST & delivery charges"
+									})] }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "font-title text-sm font-bold text-on-surface tabular-nums shrink-0",
+										children: formatINR(bill.taxAndFee, !Number.isInteger(bill.taxAndFee))
+									})]
 								})]
 							})]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx(AdBanner, {})
-					]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+							"aria-label": "Payment status per person",
+							className: "lg:col-span-6 flex flex-col gap-2.5",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+									className: "font-headline text-base font-bold text-on-surface",
+									children: "Payment Status"
+								}), group && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => onOpenGroupSettlement(group.id),
+									className: "font-label text-xs font-bold text-success hover:underline cursor-pointer",
+									children: "Open Full Group Settle →"
+								})]
+							}), metrics.participantRows.map((row) => {
+								const displayName = row.friend.isSelf ? "You" : row.friend.name;
+								const collectorName = row.collectorFriend?.isSelf ? "You" : row.collectorFriend?.name || payerName;
+								const collectorUpi = row.collectorFriend?.upiId || "";
+								const payHref = row.status === "pending" && collectorUpi ? buildUpiUri({
+									upiId: collectorUpi,
+									name: collectorName,
+									amount: row.pendingTransferAmount || row.shareAmount,
+									note: `${bill.title} (${group?.name || "Pingu"})`
+								}) : "";
+								return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "bg-surface-card rounded-[20px] p-3.5 border border-outline flex flex-wrap items-center justify-between gap-2",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-2.5 min-w-0 flex-1",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
+											friend: row.friend,
+											sizeClass: "w-10 h-10"
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+												className: "font-title text-sm font-bold text-on-surface truncate",
+												children: row.isPayer ? `${displayName} paid bill (${formatINR(metrics.total)})` : row.status === "settled" ? `${displayName} paid ${formatINR(row.shareAmount)}` : `${displayName} owes ${formatINR(row.pendingTransferAmount || row.shareAmount)}`
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+												className: `font-body text-xs truncate ${row.status === "pending" ? "text-on-warning-soft" : row.status === "awaiting-approval" ? "text-on-frost-blue" : "text-success"}`,
+												children: row.isPayer ? `Fair share ${formatINR(row.shareAmount)}` : row.status === "settled" ? "Settled via UPI" : row.status === "awaiting-approval" ? "Guest tapped \"I Paid\"" : `Pending to ${collectorName}`
+											})]
+										})]
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "flex items-center gap-1.5 shrink-0",
+										children: row.isPayer ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "px-3 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold",
+											children: "Payer"
+										}) : row.status === "settled" ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "px-3 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold",
+											children: "Settled"
+										}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+											payHref && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: () => {
+													triggerHaptic("light");
+													setUpiChooserTarget({
+														payerName: displayName,
+														collectorName,
+														collectorUpi,
+														amount: row.pendingTransferAmount || row.shareAmount,
+														note: `${bill.title} (${group?.name || "Pingu"})`
+													});
+												},
+												className: "px-3 py-1.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold hover:bg-lime-deep cursor-pointer",
+												children: "Pay UPI"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: () => void handleNudge(displayName, row.pendingTransferAmount || row.shareAmount, collectorName, collectorUpi),
+												className: "px-3.5 py-1.5 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold active:scale-95 transition-transform cursor-pointer",
+												children: "Nudge"
+											}),
+											group && row.collectorFriend && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: () => {
+													onTogglePaid(group.id, row.friend.id, row.collectorFriend.id, row.pendingTransferAmount || row.shareAmount);
+													triggerHaptic("success");
+													onNotify(`Marked ${displayName}'s share as settled!`);
+												},
+												className: "px-3 py-1.5 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer",
+												children: "Mark Paid"
+											})
+										] })
+									})]
+								}, row.friend.id);
+							})]
+						})]
+					})]
 				})
 			}),
 			upiChooserTarget && activeUpiLinks && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -28243,155 +29196,151 @@ function HomeDashboard({ state, authUser, onOpenAddBill, onOpenGroupSettlement, 
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 				"aria-label": "Active groups and trips",
 				className: "lg:col-span-7 flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex-1 min-h-0 flex flex-col gap-2 overflow-hidden",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-center justify-between shrink-0",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-								className: "font-headline text-base font-bold tracking-tight text-on-surface",
-								children: "Active Groups"
-							}), state.groups.length > 2 ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: onOpenGroupsTab,
-								className: "font-label text-xs font-bold text-success hover:underline cursor-pointer",
-								children: [
-									"View all (",
-									state.groups.length,
-									") →"
-								]
-							}) : /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-								className: "font-label text-xs font-bold text-on-surface-muted",
-								children: [
-									state.groups.length,
-									" group",
-									state.groups.length === 1 ? "" : "s"
-								]
-							})]
-						}), state.groups.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex-1 min-h-0 bg-surface-card rounded-[22px] p-4 border border-outline flex flex-col items-center justify-center text-center gap-2.5",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex-1 min-h-0 flex flex-col gap-2 overflow-hidden",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-center justify-between shrink-0",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+							className: "font-headline text-base font-bold tracking-tight text-on-surface",
+							children: "Active Groups"
+						}), state.groups.length > 2 ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: onOpenGroupsTab,
+							className: "font-label text-xs font-bold text-success hover:underline cursor-pointer",
 							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
-									mood: "sleepy",
-									sizeClass: "w-16 h-16",
-									roundedClass: "rounded-[18px]",
-									className: "bg-frost-lilac border border-outline",
-									bubblePlacement: "top",
-									fallbackIcon: "group_add"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex flex-col gap-0.5 max-w-xs",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
-										className: "font-title text-sm font-bold text-on-surface",
-										children: "No active trips or splits yet"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "font-body text-xs text-on-surface-muted leading-snug",
-										children: "Split bills freely. Only you need the app—friends join via web link with zero login."
-									})]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center gap-2 pt-0.5",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: onOpenNewTrip,
-										className: "px-4 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer",
-										children: "+ New Group"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => onOpenAddBill("manual"),
-										className: "px-4 py-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold active:scale-95 transition-transform cursor-pointer",
-										children: "Split a Bill"
-									})]
-								})
+								"View all (",
+								state.groups.length,
+								") →"
 							]
-						}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "flex-1 min-h-0 flex flex-col gap-2 overflow-hidden",
-							children: visibleGroups.map(({ group, settlement }) => {
-								const clayStyle = CLAY_CLASSES[group.clay] || CLAY_CLASSES.blue;
-								const isSettled = settlement.isSettled;
-								const visibleMembers = group.memberIds.slice(0, 4);
-								const isLive = state.liveSyncGroupIds.includes(group.id);
-								return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						}) : /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+							className: "font-label text-xs font-bold text-on-surface-muted",
+							children: [
+								state.groups.length,
+								" group",
+								state.groups.length === 1 ? "" : "s"
+							]
+						})]
+					}), state.groups.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex-1 min-h-0 bg-surface-card rounded-[22px] p-4 border border-outline flex flex-col items-center justify-center text-center gap-2.5",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
+								mood: "sleepy",
+								sizeClass: "w-16 h-16",
+								roundedClass: "rounded-[18px]",
+								className: "bg-frost-lilac border border-outline",
+								bubblePlacement: "top",
+								fallbackIcon: "group_add"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex flex-col gap-0.5 max-w-xs",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+									className: "font-title text-sm font-bold text-on-surface",
+									children: "No active trips or splits yet"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "font-body text-xs text-on-surface-muted leading-snug",
+									children: "Split bills freely. Only you need the app—friends join via web link with zero login."
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2 pt-0.5",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
-									onClick: () => onOpenGroupSettlement(group.id),
-									className: "w-full text-left block bg-surface-card text-on-surface-card rounded-[20px] p-3 border border-outline shadow-sm transition-transform duration-150 active:scale-[0.98] hover:border-lime-deep cursor-pointer",
+									onClick: onOpenNewTrip,
+									className: "px-4 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer",
+									children: "+ New Group"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => onOpenAddBill("manual"),
+									className: "px-4 py-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold active:scale-95 transition-transform cursor-pointer",
+									children: "Split a Bill"
+								})]
+							})
+						]
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "flex-1 min-h-0 flex flex-col gap-2 overflow-hidden",
+						children: visibleGroups.map(({ group, settlement }) => {
+							const clayStyle = CLAY_CLASSES[group.clay] || CLAY_CLASSES.blue;
+							const isSettled = settlement.isSettled;
+							const visibleMembers = group.memberIds.slice(0, 4);
+							const isLive = state.liveSyncGroupIds.includes(group.id);
+							return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => onOpenGroupSettlement(group.id),
+								className: "w-full text-left block bg-surface-card text-on-surface-card rounded-[20px] p-3 border border-outline shadow-sm transition-transform duration-150 active:scale-[0.98] hover:border-lime-deep cursor-pointer",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center justify-between gap-2 mb-2",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center justify-between gap-2 mb-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "flex items-center gap-2.5 min-w-0",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-												className: `w-10 h-10 rounded-[14px] ${clayStyle.bg} flex items-center justify-center shrink-0`,
-												children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-													className: `material-symbols-outlined text-lg ${clayStyle.iconText}`,
-													"aria-hidden": "true",
-													children: group.icon
-												})
-											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-												className: "min-w-0",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
-													className: "font-title text-sm font-bold text-on-surface-card truncate",
-													children: group.name
-												}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-													className: "font-body text-[11px] text-on-surface-muted truncate",
-													children: [
-														group.memberIds.length,
-														" member",
-														group.memberIds.length === 1 ? "" : "s",
-														" • ",
-														group.updatedAtLabel,
-														isLive ? " • Live link" : ""
-													]
-												})]
-											})]
-										}), isSettled ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-											role: "status",
-											className: "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold shrink-0",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "material-symbols-outlined text-xs",
+										className: "flex items-center gap-2.5 min-w-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: `w-10 h-10 rounded-[14px] ${clayStyle.bg} flex items-center justify-center shrink-0`,
+											children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: `material-symbols-outlined text-lg ${clayStyle.iconText}`,
 												"aria-hidden": "true",
-												children: "check_circle"
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Settled" })]
-										}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											role: "status",
-											className: "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-[11px] font-bold shrink-0",
-											children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Pending" })
+												children: group.icon
+											})
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+												className: "font-title text-sm font-bold text-on-surface-card truncate",
+												children: group.name
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+												className: "font-body text-[11px] text-on-surface-muted truncate",
+												children: [
+													group.memberIds.length,
+													" member",
+													group.memberIds.length === 1 ? "" : "s",
+													" • ",
+													group.updatedAtLabel,
+													isLive ? " • Live link" : ""
+												]
+											})]
+										})]
+									}), isSettled ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+										role: "status",
+										className: "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold shrink-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "material-symbols-outlined text-xs",
+											"aria-hidden": "true",
+											children: "check_circle"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Settled" })]
+									}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										role: "status",
+										className: "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-[11px] font-bold shrink-0",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Pending" })
+									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center justify-between pt-1.5 border-t border-outline",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex -space-x-2",
+										children: [visibleMembers.map((memberId) => /* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
+											friend: friendLookup(memberId),
+											sizeClass: "w-6 h-6",
+											className: "border-2 border-surface-card"
+										}, memberId)), group.memberIds.length > 4 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "w-6 h-6 rounded-full bg-surface-container text-on-surface-container border-2 border-surface-card text-[10px] font-bold flex items-center justify-center",
+											children: ["+", group.memberIds.length - 4]
 										})]
 									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center justify-between pt-1.5 border-t border-outline",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "flex -space-x-2",
-											children: [visibleMembers.map((memberId) => /* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
-												friend: friendLookup(memberId),
-												sizeClass: "w-6 h-6",
-												className: "border-2 border-surface-card"
-											}, memberId)), group.memberIds.length > 4 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-												className: "w-6 h-6 rounded-full bg-surface-container text-on-surface-container border-2 border-surface-card text-[10px] font-bold flex items-center justify-center",
-												children: ["+", group.memberIds.length - 4]
-											})]
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "text-right flex items-center gap-2",
-											children: [!isSettled && settlement.pendingAmount > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-												className: "font-body text-[11px] text-on-surface-muted tabular-nums",
-												children: [formatINR(settlement.pendingAmount), " due"]
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "font-headline text-base font-bold text-on-surface-card tabular-nums",
-												children: formatINR(settlement.totalSpent)
-											})]
+										className: "text-right flex items-center gap-2",
+										children: [!isSettled && settlement.pendingAmount > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "font-body text-[11px] text-on-surface-muted tabular-nums",
+											children: [formatINR(settlement.pendingAmount), " due"]
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "font-headline text-base font-bold text-on-surface-card tabular-nums",
+											children: formatINR(settlement.totalSpent)
 										})]
 									})]
-								}, group.id);
-							})
-						})]
-					}),
-					showPostSettlementNudge && /* @__PURE__ */ import_jsx_runtime.jsx(GoogleBackupCard, {
-						authUser,
-						onSyncNow: onSyncCloudTrips,
-						onNotify,
-						variant: "nudge",
-						onDismissNudge: onDismissBackupNudge
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx(AdBanner, {})
-				]
+								})]
+							}, group.id);
+						})
+					})]
+				}), showPostSettlementNudge && /* @__PURE__ */ import_jsx_runtime.jsx(GoogleBackupCard, {
+					authUser,
+					onSyncNow: onSyncCloudTrips,
+					onNotify,
+					variant: "nudge",
+					onDismissNudge: onDismissBackupNudge
+				})]
 			})]
 		})]
 	});
@@ -30098,7 +31047,6 @@ function GroupsView({ state, onOpenGroupSettlement, onOpenDashboard, dashboardUn
 					}, group.id))
 				})
 			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx(AdBanner, {}),
 			showJoinModal && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "fixed inset-0 z-50 bg-charcoal/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4",
 				role: "dialog",
@@ -30213,86 +31161,82 @@ function GroupsView({ state, onOpenGroupSettlement, onOpenDashboard, dashboardUn
 function ActivityView({ state, onOpenGroupSettlement, onOpenDashboard, dashboardUnlocked }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "h-full flex flex-col gap-3 overflow-hidden",
-		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-				className: "pt-safe flex items-center justify-between gap-2 shrink-0",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-					className: "font-headline text-xl font-bold tracking-tight text-on-surface",
-					children: "Activity"
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "font-body text-xs text-on-surface-muted",
-					children: "Recent scans, itemized splits, and UPI settlements"
-				})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-					type: "button",
-					onClick: onOpenDashboard,
-					className: "inline-flex items-center gap-1 px-3 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform cursor-pointer shrink-0",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "material-symbols-outlined text-sm",
-						"aria-hidden": "true",
-						children: "analytics"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "My Insights" })]
-				})]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "flex-1 min-h-0 overflow-y-auto no-scrollbar",
-				children: state.activities.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-2",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
-							mood: "sleepy",
-							sizeClass: "w-16 h-16",
-							roundedClass: "rounded-2xl",
-							className: "bg-frost-lilac border border-outline",
-							bubblePlacement: "top",
-							fallbackIcon: "bolt"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "font-title text-sm font-bold text-on-surface",
-							children: "No activity yet"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "font-body text-xs text-on-surface-muted max-w-xs",
-							children: "Add a bill or scan a receipt to see every split and UPI settlement logged here."
-						})
-					]
-				}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "flex flex-col gap-2",
-					children: state.activities.map((act) => {
-						const group = state.groups.find((g) => g.id === act.groupId);
-						const icon = act.type === "settlement_paid" ? "verified" : act.type === "group_created" ? "group_add" : act.type === "group_renamed" ? "drive_file_rename_outline" : act.type === "bill_updated" ? "edit_note" : act.type === "bill_deleted" ? "delete_outline" : act.type === "guest_flagged" ? "notifications_active" : act.type === "trip_joined" ? "link" : "receipt_long";
-						const clay = act.type === "settlement_paid" ? "clay-lime text-on-electric-lime" : act.type === "group_created" || act.type === "group_renamed" || act.type === "trip_joined" ? "clay-lilac text-on-frost-lilac" : act.type === "bill_deleted" ? "bg-warning-soft text-on-warning-soft" : "clay-blue text-on-frost-blue";
-						return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: () => group && onOpenGroupSettlement(group.id),
-							className: "w-full text-left bg-surface-card rounded-[18px] p-3.5 border border-outline flex items-center justify-between gap-3 hover:border-lime-deep transition-colors cursor-pointer",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center gap-2.5 min-w-0",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: `w-9 h-9 rounded-[12px] ${clay} flex items-center justify-center shrink-0`,
-									children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "material-symbols-outlined text-lg",
-										children: icon
-									})
-								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "min-w-0",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "font-title text-sm font-bold text-on-surface truncate",
-										children: act.title
-									}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-										className: "font-body text-xs text-on-surface-muted truncate",
-										children: [group ? `${group.name} • ` : "", act.detail]
-									})]
-								})]
-							}), typeof act.amount === "number" && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "font-title text-sm font-bold tabular-nums text-on-surface shrink-0",
-								children: formatINR(act.amount)
-							})]
-						}, act.id);
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
+			className: "pt-safe flex items-center justify-between gap-2 shrink-0",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+				className: "font-headline text-xl font-bold tracking-tight text-on-surface",
+				children: "Activity"
+			}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				className: "font-body text-xs text-on-surface-muted",
+				children: "Recent scans, itemized splits, and UPI settlements"
+			})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				type: "button",
+				onClick: onOpenDashboard,
+				className: "inline-flex items-center gap-1 px-3 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform cursor-pointer shrink-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "material-symbols-outlined text-sm",
+					"aria-hidden": "true",
+					children: "analytics"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "My Insights" })]
+			})]
+		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+			className: "flex-1 min-h-0 overflow-y-auto no-scrollbar",
+			children: state.activities.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-2",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
+						mood: "sleepy",
+						sizeClass: "w-16 h-16",
+						roundedClass: "rounded-2xl",
+						className: "bg-frost-lilac border border-outline",
+						bubblePlacement: "top",
+						fallbackIcon: "bolt"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "font-title text-sm font-bold text-on-surface",
+						children: "No activity yet"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "font-body text-xs text-on-surface-muted max-w-xs",
+						children: "Add a bill or scan a receipt to see every split and UPI settlement logged here."
 					})
+				]
+			}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "flex flex-col gap-2",
+				children: state.activities.map((act) => {
+					const group = state.groups.find((g) => g.id === act.groupId);
+					const icon = act.type === "settlement_paid" ? "verified" : act.type === "group_created" ? "group_add" : act.type === "group_renamed" ? "drive_file_rename_outline" : act.type === "bill_updated" ? "edit_note" : act.type === "bill_deleted" ? "delete_outline" : act.type === "guest_flagged" ? "notifications_active" : act.type === "trip_joined" ? "link" : "receipt_long";
+					const clay = act.type === "settlement_paid" ? "clay-lime text-on-electric-lime" : act.type === "group_created" || act.type === "group_renamed" || act.type === "trip_joined" ? "clay-lilac text-on-frost-lilac" : act.type === "bill_deleted" ? "bg-warning-soft text-on-warning-soft" : "clay-blue text-on-frost-blue";
+					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => group && onOpenGroupSettlement(group.id),
+						className: "w-full text-left bg-surface-card rounded-[18px] p-3.5 border border-outline flex items-center justify-between gap-3 hover:border-lime-deep transition-colors cursor-pointer",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-2.5 min-w-0",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: `w-9 h-9 rounded-[12px] ${clay} flex items-center justify-center shrink-0`,
+								children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "material-symbols-outlined text-lg",
+									children: icon
+								})
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "min-w-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "font-title text-sm font-bold text-on-surface truncate",
+									children: act.title
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+									className: "font-body text-xs text-on-surface-muted truncate",
+									children: [group ? `${group.name} • ` : "", act.detail]
+								})]
+							})]
+						}), typeof act.amount === "number" && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "font-title text-sm font-bold tabular-nums text-on-surface shrink-0",
+							children: formatINR(act.amount)
+						})]
+					}, act.id);
 				})
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx(AdBanner, {})
-		]
+			})
+		})]
 	});
 }
 function SettingsView({ state, authUser, onUpdateSettings, onAddFriend, onRemoveFriend, onSyncCloudTrips, onDeleteCloudAccount, onResetDemoData, onLoadDemoData, onOpenTutorial, onNotify }) {
@@ -34281,8 +35225,7 @@ function SmartSettlement({ state, authUser, groupId, onBack, onAddBillToGroup, o
 										})]
 									}, bill.id);
 								})]
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx(AdBanner, {})
+							})
 						]
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: `lg:col-span-6 flex-col gap-3 ${mobileTab === "card" ? "flex" : "hidden lg:flex"}`,
@@ -36058,14 +37001,14 @@ function SpendDashboard({ state, initialGroupId = "all", initialMode = "group", 
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "flex-1 min-h-0 overflow-y-auto no-scrollbar pb-4",
-				children: dashboardMode === "personal" ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				children: dashboardMode === "personal" ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 					className: "flex flex-col gap-4",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(PersonalSpendView, {
+					children: /* @__PURE__ */ import_jsx_runtime.jsx(PersonalSpendView, {
 						state,
 						onSelectBill: (billId) => onSelectBill(billId, safeScopeId),
 						onOpenAddBill: () => onOpenAddBill(activeGroup?.id),
 						onOpenNewTrip
-					}), /* @__PURE__ */ import_jsx_runtime.jsx(AdBanner, {})]
+					})
 				}) : state.groups.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "bg-surface-card rounded-[24px] p-6 border border-outline text-center flex flex-col items-center gap-3 my-4",
 					children: [
@@ -36700,8 +37643,7 @@ function SpendDashboard({ state, initialGroupId = "all", initialMode = "group", 
 								"aria-hidden": "true",
 								children: "bolt"
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: activeGroup ? `Settle ${activeGroup.name} Now` : "Open Smart Settlement" })]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx(AdBanner, {})
+						})
 					]
 				})
 			})
@@ -65749,12 +66691,14 @@ function App() {
 		setPendingDashboardTarget(target);
 	};
 	const currentTab = screen.kind === "tab" ? screen.tab : "home";
+	const hasBlockingOverlay = showSplash || showTutorial || Boolean(groupModal) || showAutoSettle || showTuneModal || Boolean(pendingDashboardTarget);
+	const showPersistentBanner = screen.kind !== "add-bill" && !hasBlockingOverlay;
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "h-dvh overflow-hidden bg-surface text-on-surface font-body flex flex-col",
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsx(OfflineIndicator, {}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: `flex-1 min-h-0 max-w-[430px] lg:max-w-5xl w-full mx-auto px-4 sm:px-6 flex flex-col relative overflow-hidden ${screen.kind === "tab" ? "pb-[max(5.25rem,calc(4.5rem+env(safe-area-inset-bottom)))]" : "pb-safe"}`,
+				className: `flex-1 min-h-0 max-w-[430px] lg:max-w-5xl w-full mx-auto px-4 sm:px-6 flex flex-col relative overflow-hidden ${showPersistentBanner ? "pb-1" : "pb-safe"}`,
 				children: [
 					screen.kind === "tab" && screen.tab === "home" && /* @__PURE__ */ import_jsx_runtime.jsx(HomeDashboard, {
 						state,
@@ -65985,6 +66929,7 @@ function App() {
 				}),
 				onOpenAddBill: () => openAddBill("manual")
 			}),
+			showPersistentBanner && /* @__PURE__ */ import_jsx_runtime.jsx(AdBanner, { variant: "docked" }),
 			groupModal && /* @__PURE__ */ import_jsx_runtime.jsx(NewTripModal, {
 				friends: state.friends,
 				groups: state.groups,
@@ -66086,4 +67031,4 @@ function App() {
 }
 // src/main.tsx
 import_client.createRoot(document.getElementById("root")).render(/* @__PURE__ */ import_jsx_runtime.jsx(App, {}));
-export { __toCommonJS as a, __require as i, __esmMin as n, __exportAll as r, __commonJSMin as t };
+export { __exportAll as a, __esmMin as i, WebPlugin as n, __require as o, __commonJSMin as r, __toCommonJS as s, AdmobConsentStatus as t };

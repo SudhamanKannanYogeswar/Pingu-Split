@@ -6,5 +6,7 @@
 		"allowMixedContent": false,
 		"backgroundColor": "#F8F9FA"
 	},
-	"packageClassList": []
+	"packageClassList": [
+		"AdMobPlugin"
+	]
 }

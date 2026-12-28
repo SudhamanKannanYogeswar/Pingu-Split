@@ -1,7 +1,6 @@
 import { PinguMascotId } from '../data/seedData';
 import { AuthUserSummary, EntryMode, Friend, Group, PinguState } from '../types/pingu';
 import { computeGroupSettlement, formatINR } from '../utils/splitMath';
-import { AdBanner } from './AdBanner';
 import { Avatar } from './Avatar';
 import { GoogleBackupCard } from './GoogleBackupCard';
 import { PinguMascot } from './PinguMascot';
@@ -521,8 +520,6 @@ export function HomeDashboard({
             />
           )}
 
-          {/* Non-Intrusive Google AdMob Banner */}
-          <AdBanner />
         </section>
       </div>
     </div>

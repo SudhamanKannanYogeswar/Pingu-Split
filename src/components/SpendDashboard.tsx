@@ -9,7 +9,6 @@ import {
 import { triggerHaptic } from '../utils/mobileFeedback';
 import { buildTripCsvReport } from '../utils/qrAndCardExport';
 import { computeGroupSettlement, formatINR, getBillTotal } from '../utils/splitMath';
-import { AdBanner } from './AdBanner';
 import { Avatar } from './Avatar';
 import { PersonalSpendView } from './PersonalSpendView';
 import { PinguMascot } from './PinguMascot';
@@ -294,7 +293,6 @@ export function SpendDashboard({
               onOpenAddBill={() => onOpenAddBill(activeGroup?.id)}
               onOpenNewTrip={onOpenNewTrip}
             />
-            <AdBanner />
           </div>
         ) : state.groups.length === 0 ? (
           <div className="bg-surface-card rounded-[24px] p-6 border border-outline text-center flex flex-col items-center gap-3 my-4">
@@ -1000,8 +998,6 @@ export function SpendDashboard({
                   : 'Open Smart Settlement'}
               </span>
             </button>
-
-            <AdBanner />
           </div>
         )}
       </div>

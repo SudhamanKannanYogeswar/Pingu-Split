@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  isNativeAdMobAvailable,
   showNativeRewardedAd,
   showNativeRewardedInterstitial,
 } from '../services/admobService';
@@ -78,6 +79,8 @@ export function RewardedAdModal({
 }: RewardedAdModalProps) {
   const [secondsLeft, setSecondsLeft] = useState(PREVIEW_DURATION_SEC);
   const [playing, setPlaying] = useState(false);
+  const [loadingAd, setLoadingAd] = useState(false);
+  const [adNotice, setAdNotice] = useState<string | null>(null);
 
   const copy = COPY_BY_KIND[kind];
 
@@ -92,13 +95,26 @@ export function RewardedAdModal({
   }, [playing, secondsLeft, onComplete]);
 
   const handleStartReward = async () => {
-    const result = copy.usesRewardedInterstitial
-      ? await showNativeRewardedInterstitial()
-      : await showNativeRewardedAd();
-    if (result === 'rewarded') {
-      onComplete();
+    setAdNotice(null);
+    if (isNativeAdMobAvailable()) {
+      setLoadingAd(true);
+      const result = copy.usesRewardedInterstitial
+        ? await showNativeRewardedInterstitial()
+        : await showNativeRewardedAd();
+      setLoadingAd(false);
+
+      if (result === 'rewarded') {
+        onComplete();
+        return;
+      }
+      if (result === 'dismissed') {
+        onClose();
+        return;
+      }
+      setAdNotice('Ad is not available right now. Please check your internet and try again in a moment.');
       return;
     }
+
     setSecondsLeft(PREVIEW_DURATION_SEC);
     setPlaying(true);
   };
@@ -181,13 +197,21 @@ export function RewardedAdModal({
           </div>
         ) : (
           <div className="flex flex-col gap-2">
+            {adNotice && (
+              <p className="font-body text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center">
+                {adNotice}
+              </p>
+            )}
             <button
               type="button"
+              disabled={loadingAd}
               onClick={() => void handleStartReward()}
-              className="w-full py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-md hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer inline-flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold shadow-md hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
             >
-              <span className="material-symbols-outlined text-xl">play_circle</span>
-              <span>{copy.cta}</span>
+              <span className="material-symbols-outlined text-xl">
+                {loadingAd ? 'hourglass_top' : 'play_circle'}
+              </span>
+              <span>{loadingAd ? 'Loading sponsor video…' : copy.cta}</span>
             </button>
             <button
               type="button"

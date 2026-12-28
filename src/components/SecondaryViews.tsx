@@ -15,7 +15,6 @@ import {
   normalizeFriendName,
   validateUpiId,
 } from '../utils/splitMath';
-import { AdBanner } from './AdBanner';
 import { Avatar } from './Avatar';
 import { GoogleBackupCard } from './GoogleBackupCard';
 import { PinguMascot } from './PinguMascot';
@@ -399,8 +398,6 @@ export function GroupsView({
         )}
       </div>
 
-      <AdBanner />
-
       {showJoinModal && (
         <div
           className="fixed inset-0 z-50 bg-charcoal/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -635,8 +632,6 @@ export function ActivityView({
           </div>
         )}
       </div>
-
-      <AdBanner />
     </div>
   );
 }

@@ -14,6 +14,7 @@
     "audit:playstore:strict": "node scripts/playstore-audit.mjs --strict"
   },
   "dependencies": {
+    "@capacitor-community/admob": "8.5.1",
     "@capacitor/android": "^8.7.2",
     "@capacitor/cli": "^8.7.2",
     "@capacitor/core": "^8.7.2",

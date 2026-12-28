@@ -12,7 +12,7 @@ export function BottomNav({ activeTab, onSelectTab, onOpenAddBill }: BottomNavPr
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed bottom-nav-safe left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30 select-none"
+      className="w-[calc(100%-32px)] max-w-[358px] mx-auto pt-4 pb-2 shrink-0 z-30 select-none"
     >
       <div className="bg-charcoal text-on-charcoal rounded-full px-4 py-1.5 shadow-lg flex items-center justify-between relative">
         <button

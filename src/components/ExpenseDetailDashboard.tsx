@@ -13,7 +13,6 @@ import {
   buildWhatsAppShareUrl,
   formatINR,
 } from '../utils/splitMath';
-import { AdBanner } from './AdBanner';
 import { Avatar } from './Avatar';
 import { PinguMascot } from './PinguMascot';
 
@@ -632,8 +631,6 @@ export function ExpenseDetailDashboard({
               })}
             </section>
           </div>
-
-          <AdBanner />
         </div>
       </div>
 
