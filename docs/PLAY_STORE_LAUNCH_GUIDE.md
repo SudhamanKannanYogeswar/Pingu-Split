@@ -60,3 +60,25 @@ If you want to launch first without native notification listening:
   - Shared trip JSON (optional Live Link): **User-initiated opt-in only** (`trips/{tripId}`).
   - Ads: Declare AdMob Advertising ID usage if AdMob SDK is enabled.
 - **Release Format:** Build signed `.aab` in Android Studio (**Build → Generate Signed Bundle / APK → Android App Bundle**) and upload to **Internal Testing → Closed Testing → Production**.
+
+---
+
+## Step 5: Automated Pre-Launch Security & Store Compliance Audit
+Every PR and release push to `main` runs **`.github/workflows/playstore-audit.yml`**, which checks TypeScript types, ESLint + Firestore rules, production build, dependency advisories, and **`scripts/playstore-audit.mjs`**.
+
+Run locally anytime:
+```bash
+npm run audit:playstore          # Full checklist report
+npm run audit:playstore:strict   # Exits non-zero if any launch blocker fails
+```
+
+For deeper AI-agent-led reviews on your local machine before submitting:
+```bash
+# Cloudflare security audit skill
+npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit
+
+# App Store & Google Play compliance playbook
+# Reference / clone locally: https://github.com/mjmirza/app-store-compliance
+```
+See **`docs/PLAY_STORE_AUDIT_REPORT.md`** for the latest audit findings, fixes already applied, external blockers remaining before submission, and optional UX cleanup items.
+

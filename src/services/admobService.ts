@@ -47,13 +47,17 @@ export function isNativeAdMobAvailable(): boolean {
   return Boolean(getAdMobPlugin());
 }
 
+function isAdMobTestingMode(): boolean {
+  return Boolean(import.meta.env.DEV || import.meta.env.VITE_ADMOB_TESTING === 'true');
+}
+
 export async function initializeAdMob(): Promise<void> {
   const plugin = getAdMobPlugin();
   if (!plugin || initialized) return;
   try {
     await plugin.initialize({
       requestTrackingAuthorization: true,
-      initializeForTesting: false,
+      initializeForTesting: isAdMobTestingMode(),
     });
     initialized = true;
   } catch {
@@ -71,7 +75,7 @@ export async function showNativeBanner(): Promise<boolean> {
       adSize: 'ADAPTIVE_BANNER',
       position: 'BOTTOM_CENTER',
       margin: ADMOB_CONFIG.policy.bannerBottomMarginPx,
-      isTesting: false,
+      isTesting: isAdMobTestingMode(),
     });
     return true;
   } catch {
@@ -126,7 +130,7 @@ export async function maybeShowPolicySafeInterstitial(
     await initializeAdMob();
     await plugin.prepareInterstitial({
       adId: ADMOB_CONFIG.interstitialUnitId,
-      isTesting: false,
+      isTesting: isAdMobTestingMode(),
     });
     await plugin.showInterstitial();
     lastInterstitialShownAt = Date.now();
@@ -152,7 +156,7 @@ export async function showNativeRewardedAd(): Promise<'rewarded' | 'unavailable'
     await initializeAdMob();
     await plugin.prepareRewardVideoAd({
       adId: ADMOB_CONFIG.rewardedUnitId,
-      isTesting: false,
+      isTesting: isAdMobTestingMode(),
     });
     await plugin.showRewardVideoAd();
     return 'rewarded';
@@ -179,7 +183,7 @@ export async function showNativeRewardedInterstitial(): Promise<'rewarded' | 'un
     if (plugin.prepareRewardInterstitialAd && plugin.showRewardInterstitialAd) {
       await plugin.prepareRewardInterstitialAd({
         adId: ADMOB_CONFIG.rewardedInterstitialUnitId,
-        isTesting: false,
+        isTesting: isAdMobTestingMode(),
       });
       await plugin.showRewardInterstitialAd();
       return 'rewarded';
@@ -187,7 +191,7 @@ export async function showNativeRewardedInterstitial(): Promise<'rewarded' | 'un
     // Fallback if Capacitor wrapper exposes Rewarded Interstitial via prepareRewardVideoAd
     await plugin.prepareRewardVideoAd({
       adId: ADMOB_CONFIG.rewardedInterstitialUnitId,
-      isTesting: false,
+      isTesting: isAdMobTestingMode(),
     });
     await plugin.showRewardVideoAd();
     return 'rewarded';

@@ -46,11 +46,29 @@ export function isNativeCapacitor(): boolean {
   return Boolean((window as MobileWindow).Capacitor?.isNativePlatform?.());
 }
 
+const ALLOWED_EXTERNAL_SCHEMES = new Set([
+  'https:',
+  'http:',
+  'upi:',
+  'mailto:',
+  'tel:',
+  'whatsapp:',
+]);
+
 export function openExternalUriSafe(url: string): void {
   if (typeof document === 'undefined' || !url) return;
-  const isHttp = /^https?:\/\//i.test(url);
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return;
+  }
+  if (!ALLOWED_EXTERNAL_SCHEMES.has(parsed.protocol)) {
+    return;
+  }
+  const isHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
   const anchor = document.createElement('a');
-  anchor.href = url;
+  anchor.href = parsed.href;
   if (isHttp) {
     anchor.target = '_blank';
     anchor.rel = 'noopener noreferrer';

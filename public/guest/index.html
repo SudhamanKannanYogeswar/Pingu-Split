@@ -266,8 +266,8 @@
       <section id="expense-card" class="card" aria-label="Guest quick expense">
         <button id="toggle-expense-btn" type="button" class="btn btn-dark">+ Add Expense</button>
         <form id="expense-form" class="form">
-          <input id="exp-title" type="text" placeholder="What did you pay for?" required />
-          <input id="exp-amount" type="number" min="1" step="1" placeholder="Amount in ₹" required />
+          <input id="exp-title" type="text" maxlength="80" placeholder="What did you pay for?" required />
+          <input id="exp-amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" placeholder="Amount in ₹" required />
           <select id="exp-payer"></select>
           <button type="submit" class="btn btn-lime">Save to Live Trip</button>
         </form>
@@ -279,7 +279,12 @@
       </aside>
 
       <footer class="footer-cta">
-        Want to start your own trip? <strong>Get Pingu free.</strong>
+        <div>Want to start your own trip? <strong>Get Pingu free.</strong></div>
+        <div style="margin-top:8px;font-size:12px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+          <a href="/privacy.html" style="color:var(--muted);text-decoration:underline;">Privacy</a>
+          <a href="/delete-account.html" style="color:var(--muted);text-decoration:underline;">Delete Data</a>
+          <a href="/terms.html" style="color:var(--muted);text-decoration:underline;">Terms</a>
+        </div>
       </footer>
     </main>
 
@@ -480,10 +485,11 @@
           actions.style.flexShrink = '0';
 
           if (!isPaid && t.to && t.to.upiId) {
-            const cleanPa = String(t.to.upiId).trim().replace(/[^a-zA-Z0-9._@-]/g, '');
-            if (cleanPa) {
+            const rawPa = String(t.to.upiId).trim();
+            const isValidPa = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(rawPa);
+            if (isValidPa) {
               const payLink = document.createElement('a');
-              payLink.href = `upi://pay?pa=${cleanPa}&pn=${encodeURIComponent(t.to.name || 'Pingu')}&am=${t.amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent((tripData.name || 'Pingu Split').slice(0, 40))}`;
+              payLink.href = `upi://pay?pa=${encodeURIComponent(rawPa)}&pn=${encodeURIComponent(t.to.name || 'Pingu')}&am=${t.amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent((tripData.name || 'Pingu Split').slice(0, 40))}`;
               payLink.className = 'btn';
               payLink.style.background = '#111413';
               payLink.style.color = '#a3e635';
@@ -540,10 +546,10 @@
       document.getElementById('expense-form').onsubmit = async (e) => {
         e.preventDefault();
         if (!tripData) return;
-        const title = document.getElementById('exp-title').value.trim();
+        const title = document.getElementById('exp-title').value.trim().slice(0, 80);
         const amount = Number(document.getElementById('exp-amount').value);
         const paidBy = document.getElementById('exp-payer').value;
-        if (!title || amount <= 0) return;
+        if (!title || !Number.isFinite(amount) || amount <= 0 || amount > 10000000) return;
         const now = Date.now();
         const expense = {
           id: 'guest-' + now,

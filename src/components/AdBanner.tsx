@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ADMOB_CONFIG } from '../config/admobConfig';
 import {
   hideNativeBanner,
   isNativeAdMobAvailable,
@@ -40,7 +39,7 @@ export function AdBanner({ className = '' }: AdBannerProps) {
         <span className="px-1.5 py-0.5 rounded bg-surface-card border border-outline font-label text-[10px] font-bold text-on-surface">
           Ad
         </span>
-        <span className="truncate font-body" title={ADMOB_CONFIG.bannerUnitId}>
+        <span className="truncate font-body">
           Sponsored • Keeps Pingu 100% free
         </span>
       </div>

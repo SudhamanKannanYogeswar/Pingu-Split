@@ -45,7 +45,7 @@ export function GoogleBackupCard({
     try {
       const result = await linkOrSignInWithGoogle();
       if (result.status === 'linked') {
-        onNotify('Anonymous trips linked & backed up to Google!');
+        onNotify('Trips linked & backed up to Google!');
         if (result.user.uid) {
           void onSyncNow(result.user.uid);
         }
@@ -363,8 +363,8 @@ export function GoogleBackupCard({
         <>
           <p className="font-body text-xs text-outline leading-snug">
             {authUser.isAnonymous
-              ? 'Live link active anonymously. Link your Google social login so trips never get lost.'
-              : 'Sign in with your Google social account to back up trips & never lose them.'}
+              ? 'Live links are active. Link your Google account so your trips stay backed up.'
+              : 'Sign in with Google to back up your trips across devices.'}
           </p>
           <button
             type="button"

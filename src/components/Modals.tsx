@@ -776,27 +776,15 @@ export function AutoSettleModal({
   const handleScreenshotSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (screenshotPreview) {
+      URL.revokeObjectURL(screenshotPreview);
+    }
     const url = URL.createObjectURL(file);
     setScreenshotPreview(url);
-    if (firstPendingTransfer) {
-      const sender = state.friends.find((f) => f.id === firstPendingTransfer.fromId);
-      onTogglePaid(
-        firstPendingTransfer.groupId,
-        firstPendingTransfer.fromId,
-        firstPendingTransfer.toId,
-        firstPendingTransfer.amount
-      );
-      triggerHaptic('success');
-      setMatchedMessage(
-        `Verified local screenshot (${file.name}): ${sender?.name || 'Sender'} • ${formatINR(
-          firstPendingTransfer.amount,
-          true
-        )} flipped to Paid.`
-      );
-      onNotify('Payment screenshot verified locally!');
-    } else {
-      setMatchedMessage('Screenshot scanned locally — all pending transfers are already Paid.');
-    }
+    setMatchedMessage(
+      'Screenshot preview loaded locally. Confirm the amount in your UPI app, then tap "Mark Paid" below to update your group.'
+    );
+    onNotify('Preview loaded — confirm payment below to mark Paid.');
     if (screenshotInputRef.current) screenshotInputRef.current.value = '';
   };
 
@@ -841,16 +829,15 @@ export function AutoSettleModal({
           </button>
         </div>
 
-        {/* Magic Auto-Settle Android NotificationListenerService card */}
+        {/* Quick Settle & Screenshot Check card */}
         <div className="p-4 rounded-2xl bg-surface border border-outline flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="font-title text-sm font-bold text-on-surface">
-                Magic Auto-Settle (On-Device)
+                Quick Settle Assistant
               </p>
               <p className="font-body text-xs text-on-surface-muted">
-                Matches Android NotificationListenerService bank/UPI alerts locally against
-                pending ₹ amounts &amp; sender names.
+                Review a payment screenshot locally or mark pending transfers as Paid right here.
               </p>
             </div>
             <button
@@ -876,9 +863,10 @@ export function AutoSettleModal({
             <button
               type="button"
               onClick={handleSimulateUpiMatch}
-              className="py-2 px-3 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer"
+              disabled={!firstPendingTransfer}
+              className="py-2 px-3 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer disabled:opacity-50"
             >
-              Test UPI Alert Match
+              Mark Next Paid
             </button>
 
             <input
@@ -893,7 +881,7 @@ export function AutoSettleModal({
               onClick={() => screenshotInputRef.current?.click()}
               className="py-2 px-3 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 cursor-pointer"
             >
-              Scan GPay/PhonePe
+              Preview Receipt
             </button>
           </div>
 

@@ -28,7 +28,7 @@ const COPY_BY_KIND: Record<
   }
 > = {
   ocr: {
-    badge: 'AdMob Rewarded',
+    badge: 'Quick Sponsor',
     disclosure: 'Opt-in rewarded video • Never blocks manual splitting',
     title: 'Watch a quick ad so Pingu can scan receipts free!',
     subtitle:
@@ -38,7 +38,7 @@ const COPY_BY_KIND: Record<
     usesRewardedInterstitial: false,
   },
   export: {
-    badge: 'Rewarded Interstitial',
+    badge: 'Optional Sponsor',
     disclosure: 'Optional sponsored intro • Skip anytime to export free',
     title: 'Unlock & download your full Trip CSV Report.',
     subtitle:
@@ -48,7 +48,7 @@ const COPY_BY_KIND: Record<
     usesRewardedInterstitial: true,
   },
   theme: {
-    badge: 'AdMob Rewarded',
+    badge: 'Quick Sponsor',
     disclosure: 'Opt-in reward • Unlocks themes permanently on device',
     title: 'Unlock Custom WhatsApp Card Themes.',
     subtitle:
@@ -58,7 +58,7 @@ const COPY_BY_KIND: Record<
     usesRewardedInterstitial: false,
   },
   dashboard: {
-    badge: 'AdMob Rewarded',
+    badge: 'Quick Sponsor',
     disclosure: 'Opt-in ad • Unlocks full charts & expense breakdown for 30 min',
     title: 'Watch a quick ad to unlock Spend Dashboards!',
     subtitle:

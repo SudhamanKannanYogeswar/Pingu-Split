@@ -4,71 +4,271 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Privacy Policy — Pingu: Easy Bill &amp; UPI Split</title>
+    <meta
+      name="description"
+      content="Privacy Policy for Pingu: Easy Bill & UPI Split. Local-first bill splitting, on-device receipt scanning, optional Firebase live links, and data deletion details."
+    />
     <style>
+      :root {
+        --bg: #f8f9fa;
+        --card: #ffffff;
+        --text: #111413;
+        --muted: #52594a;
+        --border: #dde6cb;
+        --accent: #a3e635;
+        --link: #2f5e00;
+        --surface: #f2f5eb;
+      }
+      * {
+        box-sizing: border-box;
+      }
       body {
         margin: 0;
-        font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", sans-serif;
-        background: #f8f9fa;
-        color: #111413;
-        line-height: 1.6;
+        font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
       }
       main {
-        max-width: 720px;
+        max-width: 760px;
         margin: 0 auto;
-        padding: 32px 20px 64px;
+        padding: 28px 18px 64px;
       }
-      h1 { font-size: 26px; margin-bottom: 8px; }
-      h2 { font-size: 18px; margin-top: 28px; }
+      .top-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .brand {
+        font-weight: 800;
+        font-size: 16px;
+        color: var(--text);
+        text-decoration: none;
+      }
+      .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      a {
+        color: var(--link);
+      }
       .card {
-        background: #ffffff;
-        border: 1px solid #dde6cb;
-        border-radius: 20px;
-        padding: 24px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        padding: 26px 22px;
       }
-      .muted { color: #5b6052; font-size: 14px; }
+      h1 {
+        font-size: 26px;
+        line-height: 1.25;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 28px 0 8px;
+      }
+      p,
+      li {
+        font-size: 15px;
+      }
+      ul {
+        padding-left: 20px;
+        margin: 8px 0 0;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 14px;
+        margin: 0 0 18px;
+      }
+      .callout {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin: 14px 0;
+        font-size: 14px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+        font-size: 14px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 10px 8px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th {
+        font-weight: 700;
+        background: var(--surface);
+      }
+      .footer {
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 22px;
+      }
     </style>
   </head>
   <body>
     <main>
-      <div class="card">
-        <h1>Privacy Policy for Pingu: Easy Bill &amp; UPI Split</h1>
-        <p class="muted">Effective Date: December 16, 2026 • Contact: support@pingu.app</p>
+      <nav class="top-nav" aria-label="Legal navigation">
+        <a class="brand" href="/">Pingu: Easy Bill &amp; UPI Split</a>
+        <div class="nav-links">
+          <a href="/privacy.html">Privacy Policy</a>
+          <a href="/delete-account.html">Delete Account &amp; Data</a>
+          <a href="/terms.html">Terms of Use</a>
+        </div>
+      </nav>
 
-        <h2>1. Local-First &amp; Zero-Login Design</h2>
-        <p>
-          Pingu is designed to work offline without requiring account creation, phone numbers,
-          or email sign-in. Your groups, friend names, optional UPI IDs, and expenses are stored
-          locally on your device.
+      <article class="card">
+        <h1>Privacy Policy</h1>
+        <p class="muted">
+          Effective Date: December 27, 2026 &bull; App: Pingu: Easy Bill &amp; UPI Split
+          (<code>com.pingusplit.app</code>) &bull; Contact:
+          <a href="mailto:sudruk02@gmail.com">sudruk02@gmail.com</a>
         </p>
 
-        <h2>2. Receipt Photos &amp; Payment Screenshots</h2>
         <p>
-          Receipt images and UPI payment screenshots selected inside Pingu are processed strictly
-          on your device and are never uploaded to cloud storage.
+          Pingu is a local-first expense and UPI bill-splitting app built to work with zero required
+          login. This policy explains what information is processed on your device, what optional
+          cloud features collect, how ads work, and how you can delete your data anytime.
         </p>
 
-        <h2>3. Optional Live Trip Sharing (Firebase Firestore)</h2>
+        <h2>1. Data Stored Only on Your Device</h2>
         <p>
-          Only when you explicitly turn ON <strong>Share Live Web Link</strong> for a group does
-          Pingu sync that group&apos;s expense summary JSON (friend display names, amounts, and
-          settlement flags) to Google Cloud Firestore (<code>pingu-split</code>) so guests can view
-          and log expenses via a web link. You may turn off sharing at any time.
+          By default, you do not need to create an account, enter a phone number, or verify an
+          email address. Groups, friend display names, optional UPI IDs, expenses, split rules, and
+          app preferences are stored locally on your device using browser/app storage.
         </p>
 
-        <h2>4. Optional Notification Matching (Android)</h2>
+        <h2>2. Camera, Photos &amp; On-Device Receipt Scanning</h2>
         <p>
-          If you enable Magic Auto-Settle on Android, incoming UPI payment notifications are parsed
-          strictly on-device to match pending rupee amounts and sender names. Notification contents
-          are never transmitted off your device.
+          Camera and photo library permissions are requested only when you tap Scan Receipt, upload
+          a receipt photo, preview a payment screenshot, or save a settlement card image. Receipt
+          text recognition (OCR) runs locally on your device. Pingu does <strong>not</strong> upload
+          receipt photos or payment screenshots to any cloud server.
         </p>
 
-        <h2>5. Advertising</h2>
+        <h2>3. Optional Live Trip Links &amp; Google Backup (Firebase)</h2>
         <p>
-          Pingu uses non-intrusive banner and user-initiated rewarded ads (Google AdMob / AdSense)
-          to keep all expense splitting features 100% free. Ad SDKs may process standard device
-          advertising identifiers according to Google&apos;s policies.
+          Only when you actively choose to share a live web link or sign in with Google to back up
+          trips does Pingu use Google Firebase services:
         </p>
-      </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Data Type</th>
+              <th>Purpose</th>
+              <th>Shared With Third Parties?</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Group name, friend display names, optional UPI IDs, expense entries, settlement flags</td>
+              <td>Powers optional shareable web links (<code>pingusplit.untoldopinion.com/trip/...</code>) and cloud backup across devices via Google Cloud Firestore.</td>
+              <td>Accessible only to people who have the unique trip link (and to you when signed in).</td>
+            </tr>
+            <tr>
+              <td>Google account identifier (UID), email address, and display name (optional)</td>
+              <td>Authenticates optional Google Sign-In backup via Firebase Authentication so you can restore or delete your cloud trips.</td>
+              <td>Processed by Google Firebase strictly for authentication; never sold.</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="callout">
+          <strong>Important:</strong> Anyone with a live trip link can view that trip&apos;s
+          displayed expense summary, friend names, and any UPI IDs you chose to add to that group.
+          Do not put sensitive personal notes or private financial details into trip names or
+          expense descriptions.
+        </div>
+
+        <h2>4. UPI Payment Links &amp; Third-Party Apps</h2>
+        <p>
+          Pingu generates standard <code>upi://pay</code> links and QR codes to open your chosen UPI
+          app (such as Google Pay, PhonePe, or Paytm). Pingu does <strong>not</strong> process
+          payments, store bank credentials, collect card numbers, or hold funds. Sharing cards via
+          WhatsApp or other apps happens only when you tap Share.
+        </p>
+
+        <h2>5. Advertising, Identifiers &amp; Consent (Google AdMob)</h2>
+        <p>
+          To keep bill splitting free without paywalls, the native mobile app may display Google
+          AdMob ads (banner, frequency-capped transition interstitial, and opt-in rewarded ads).
+          Google AdMob and its partner SDKs may collect device identifiers (such as Android
+          Advertising ID or iOS IDFA), approximate IP-based location, diagnostics, and ad
+          interaction data in accordance with
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google&apos;s Privacy Policy</a>.
+        </p>
+        <ul>
+          <li>
+            <strong>Consent &amp; Controls:</strong> Where required (including the EEA, UK, and
+            iOS), Pingu presents the appropriate consent prompt (such as Apple App Tracking
+            Transparency or Google consent messaging). You can reset or limit ad personalization in
+            your device settings at any time.
+          </li>
+          <li>
+            <strong>Zero Paywalls:</strong> Declining tracking or skipping optional rewarded ads
+            never locks manual bill splitting.
+          </li>
+        </ul>
+
+        <h2>6. Security &amp; Data Retention</h2>
+        <p>
+          All network communication with Firebase and our website uses HTTPS/TLS encryption in
+          transit. Local data stays on your device until you clear it in Settings or uninstall the
+          app. Optional cloud-synced trip documents and Google backup accounts remain stored until
+          you delete them inside the app or submit a deletion request.
+        </p>
+
+        <h2>7. Account &amp; Data Deletion</h2>
+        <p>
+          You can delete your local data anytime from <strong>Settings &rarr; Clear All Data</strong>.
+          If you signed in with Google or created cloud-synced trips, you can delete your cloud
+          account and associated trips directly in Settings or request deletion outside the app via
+          our dedicated instructions page:
+          <a href="/delete-account.html">pingusplit.untoldopinion.com/delete-account.html</a>.
+        </p>
+
+        <h2>8. Children&apos;s Privacy</h2>
+        <p>
+          Pingu is a general-audience finance utility and is <strong>not</strong> directed to
+          children under the age of 13. We do not knowingly collect personal information from
+          children under 13. If you believe a child has submitted personal data through an optional
+          cloud feature, email <a href="mailto:sudruk02@gmail.com">sudruk02@gmail.com</a> and we
+          will promptly remove it.
+        </p>
+
+        <h2>9. Changes to This Policy</h2>
+        <p>
+          We may update this Privacy Policy as features evolve. Any updates will be posted at this
+          URL (<code>https://pingusplit.untoldopinion.com/privacy.html</code>) with a revised
+          Effective Date.
+        </p>
+
+        <h2>10. Contact Us</h2>
+        <p>
+          For privacy questions, data access requests, or deletion support, contact:<br />
+          <strong>Email:</strong> <a href="mailto:sudruk02@gmail.com">sudruk02@gmail.com</a><br />
+          <strong>Website:</strong>
+          <a href="https://pingusplit.untoldopinion.com/">https://pingusplit.untoldopinion.com</a>
+        </p>
+      </article>
+
+      <p class="footer">
+        &copy; 2026 Pingu: Easy Bill &amp; UPI Split &bull;
+        <a href="/delete-account.html">Delete Data</a> &bull;
+        <a href="/terms.html">Terms</a>
+      </p>
     </main>
   </body>
 </html>

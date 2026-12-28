@@ -245,24 +245,35 @@ export async function renderShareCardPngBlob(
   });
 }
 
+function csvCell(value: string | number): string {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : '0';
+  }
+  const raw = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 export function buildTripCsvReport(params: {
   groupName: string;
   bills: { title: string; date: string; paidByName: string; total: number }[];
   transfers: { from: string; to: string; amount: number; paid: boolean }[];
 }): string {
   const lines = [
-    `Trip Report,${params.groupName}`,
+    `Trip Report,${csvCell(params.groupName)}`,
     '',
     'Expenses',
     'Title,Date,Paid By,Amount (INR)',
     ...params.bills.map(
-      (b) => `"${b.title.replace(/"/g, '""')}","${b.date}","${b.paidByName}",${b.total}`
+      (b) =>
+        `${csvCell(b.title)},${csvCell(b.date)},${csvCell(b.paidByName)},${csvCell(b.total)}`
     ),
     '',
     'Minimized Settlements',
     'From,To,Amount (INR),Status',
     ...params.transfers.map(
-      (t) => `"${t.from}","${t.to}",${t.amount},${t.paid ? 'Paid' : 'Pending'}`
+      (t) =>
+        `${csvCell(t.from)},${csvCell(t.to)},${csvCell(t.amount)},${t.paid ? 'Paid' : 'Pending'}`
     ),
   ];
   return lines.join('\n');

@@ -234,7 +234,7 @@ export function HomeDashboard({
                       <span className="material-symbols-outlined text-xs" aria-hidden="true">
                         analytics
                       </span>
-                      <span>{dashboardUnlocked ? 'Dashboard' : 'Ad · Insights'}</span>
+                      <span>{dashboardUnlocked ? 'Dashboard' : 'Insights'}</span>
                     </button>
                   </div>
                 </div>
@@ -349,7 +349,7 @@ export function HomeDashboard({
               <span className="material-symbols-outlined text-sm text-electric-lime" aria-hidden="true">
                 analytics
               </span>
-              <span>{dashboardUnlocked ? 'Open Dashboard' : 'Ad · Insights'}</span>
+              <span>{dashboardUnlocked ? 'Open Dashboard' : 'Insights'}</span>
             </button>
           </div>
         </div>

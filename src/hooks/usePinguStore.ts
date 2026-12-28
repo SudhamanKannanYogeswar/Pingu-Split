@@ -37,6 +37,16 @@ import {
 
 const STORAGE_KEY = 'pingusplit_state_v2';
 
+function generateSafeSuffix(length = 12): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(length);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+  }
+  return Array.from({ length }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
+}
+
 function loadState(): PinguState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -419,11 +429,9 @@ export function usePinguStore() {
         : '';
       if (rawNewName.length > 0 && !findDuplicateFriendByName(friendsRef.current, rawNewName)) {
         extraFriend = {
-          id: `friend-${now}`,
+          id: `friend-${now}-${generateSafeSuffix(6)}`,
           name: rawNewName,
-          upiId:
-            payload.newFriendUpi?.trim() ||
-            `${rawNewName.toLowerCase().replace(/[^a-z0-9]/g, '')}@okaxis`,
+          upiId: payload.newFriendUpi?.trim() || '',
         };
       }
 
@@ -444,7 +452,7 @@ export function usePinguStore() {
       });
 
       const newGroup: Group = {
-        id: `group-${now}`,
+        id: `group-${generateSafeSuffix(14)}`,
         name: payload.name.trim(),
         subtitle: `${memberIds.length} members • ${payload.description.trim() || 'Just created'}`,
         icon: payload.icon,
@@ -541,11 +549,9 @@ export function usePinguStore() {
         !findDuplicateFriendByName(friendsRef.current, rawNewName)
       ) {
         extraFriend = {
-          id: `friend-${now}`,
+          id: `friend-${now}-${generateSafeSuffix(6)}`,
           name: rawNewName,
-          upiId:
-            payload.newFriendUpi?.trim() ||
-            `${rawNewName.toLowerCase().replace(/[^a-z0-9]/g, '')}@okaxis`,
+          upiId: payload.newFriendUpi?.trim() || '',
         };
       }
 
@@ -919,7 +925,7 @@ export function usePinguStore() {
     setState((prev) => ({
       ...prev,
       friends: prev.friends.map((f) =>
-        f.id === friendId ? { ...f, upiId: upiId.trim() || f.upiId } : f
+        f.id === friendId ? { ...f, upiId: upiId.trim() } : f
       ),
     }));
   }, []);
@@ -932,11 +938,9 @@ export function usePinguStore() {
     }
     const now = Date.now();
     const friend: Friend = {
-      id: `friend-${now}-${Math.floor(Math.random() * 1000)}`,
+      id: `friend-${now}-${generateSafeSuffix(6)}`,
       name: cleanName,
-      upiId:
-        upiId.trim() ||
-        `${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '')}@okaxis`,
+      upiId: upiId.trim(),
     };
     friendsRef.current = [...friendsRef.current, friend];
     setState((prev) => {

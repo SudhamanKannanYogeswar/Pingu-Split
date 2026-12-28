@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { ADMOB_CONFIG } from '../config/admobConfig';
 import { isFirebaseConfigured } from '../config/firebaseConfig';
 import { AuthUserSummary, PinguSettings, PinguState } from '../types/pingu';
 import {
@@ -91,7 +90,7 @@ export function GroupsView({
             <span className="material-symbols-outlined text-sm" aria-hidden="true">
               analytics
             </span>
-            <span>{dashboardUnlocked ? 'Dashboard' : 'Ad · Stats'}</span>
+            <span>{dashboardUnlocked ? 'Dashboard' : 'Stats'}</span>
           </button>
           <button
             type="button"
@@ -363,7 +362,7 @@ export function ActivityView({
           <span className="material-symbols-outlined text-sm" aria-hidden="true">
             analytics
           </span>
-          <span>{dashboardUnlocked ? 'My Insights' : 'Ad · My Stats'}</span>
+          <span>My Insights</span>
         </button>
       </header>
 
@@ -492,6 +491,7 @@ export function SettingsView({
   const [profileError, setProfileError] = useState('');
   const [friendError, setFriendError] = useState('');
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -839,26 +839,51 @@ export function SettingsView({
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetDemoData();
-                    onNotify('Cleared all local trips and bills.');
-                  }}
-                  className="py-2 rounded-full bg-warning-soft text-on-warning-soft font-label text-xs font-bold hover:opacity-90 cursor-pointer"
-                >
-                  Clear All Data
-                </button>
+              {confirmClearAll ? (
+                <div className="p-3 rounded-2xl bg-warning-soft border border-outline flex items-center justify-between gap-2">
+                  <span className="font-label text-xs font-bold text-on-warning-soft">
+                    Clear all trips and bills?
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearAll(false)}
+                      className="px-3 py-1.5 rounded-full bg-surface-card text-on-surface font-label text-xs font-bold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onResetDemoData();
+                        setConfirmClearAll(false);
+                        onNotify('Cleared all local trips and bills.');
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-error text-on-error font-label text-xs font-bold cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearAll(true)}
+                    className="py-2 rounded-full bg-warning-soft text-on-warning-soft font-label text-xs font-bold hover:opacity-90 cursor-pointer"
+                  >
+                    Clear All Data
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setShowPrivacyModal(true)}
-                  className="py-2 rounded-full bg-surface-container text-on-surface font-label text-xs font-bold hover:bg-electric-lime cursor-pointer"
-                >
-                  Privacy &amp; Safety
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPrivacyModal(true)}
+                    className="py-2 rounded-full bg-surface-container text-on-surface font-label text-xs font-bold hover:bg-electric-lime cursor-pointer"
+                  >
+                    Privacy &amp; Safety
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -878,7 +903,7 @@ export function SettingsView({
                   id="privacy-modal-title"
                   className="font-headline text-lg font-bold text-on-surface"
                 >
-                  Pingu Privacy &amp; Store Safety
+                  Pingu Privacy &amp; Safety
                 </h2>
                 <p className="font-body text-xs text-on-surface-muted">
                   Zero-login, local-first bill splitting
@@ -905,26 +930,52 @@ export function SettingsView({
               </div>
               <div className="rounded-2xl bg-surface p-3.5 border border-outline">
                 <p className="font-title font-bold text-on-surface mb-1">
-                  2. Receipt Scans &amp; Payment Alerts Stay Local
+                  2. Receipt Scans Stay Local
                 </p>
                 <p>
-                  Receipt OCR scans and Magic Auto-Settle screenshot/notification checks run on-device. Receipt images are never uploaded to cloud storage.
+                  Receipt scans run on your device. Photos are never uploaded to cloud storage.
                 </p>
               </div>
               <div className="rounded-2xl bg-surface p-3.5 border border-outline">
                 <p className="font-title font-bold text-on-surface mb-1">
-                  3. Optional Live Trip Link (Firebase)
+                  3. Optional Live Trip Link &amp; Backup
                 </p>
                 <p>
-                  Only groups where you explicitly turn on &ldquo;Share Live Link&rdquo; sync as a single JSON document to Firebase (<span className="font-mono">pingu-split</span>) so friends can view and log expenses without installing the app.
+                  Only groups where you turn on &ldquo;Share Live Link&rdquo; sync to the cloud so friends can view and add expenses without installing the app. You can delete your cloud account and data anytime from Settings.
                 </p>
               </div>
               <div className="rounded-2xl bg-surface p-3.5 border border-outline">
                 <p className="font-title font-bold text-on-surface mb-1">
-                  4. Play Store &amp; AdMob Configuration
+                  4. Free &amp; Ad-Supported
                 </p>
                 <p>
-                  Android bundle ID <span className="font-mono">com.pingusplit.app</span>, AdMob App ID <span className="font-mono">{ADMOB_CONFIG.appId}</span> (Banner <span className="font-mono">{ADMOB_CONFIG.bannerUnitId}</span>, Interstitial, Rewarded &amp; Rewarded Interstitial), and <span className="font-mono">/app-ads.txt</span> / <span className="font-mono">/privacy.html</span> are active.
+                  Optional ads help keep Pingu free with no paywalls. Read our full privacy policy anytime at{' '}
+                  <a
+                    href="/privacy.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline font-semibold text-on-surface"
+                  >
+                    Privacy Policy
+                  </a>
+                  {' · '}
+                  <a
+                    href="/delete-account.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline font-semibold text-on-surface"
+                  >
+                    Delete Data
+                  </a>
+                  {' · '}
+                  <a
+                    href="/terms.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline font-semibold text-on-surface"
+                  >
+                    Terms
+                  </a>
                 </p>
               </div>
             </div>

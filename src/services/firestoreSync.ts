@@ -61,25 +61,22 @@ export function handleFirestoreError(
   path: string | null
 ): never {
   const currentUser = getFirebaseAuth()?.currentUser;
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+  const safeErrorMessage = error instanceof Error ? error.message : 'Unexpected sync error';
+  const errInfo = {
+    error: safeErrorMessage,
     authInfo: {
-      userId: currentUser?.uid,
-      email: currentUser?.email,
-      emailVerified: currentUser?.emailVerified,
-      isAnonymous: currentUser?.isAnonymous,
-      tenantId: currentUser?.tenantId,
-      providerInfo:
-        currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
+      signedIn: Boolean(currentUser),
+      isAnonymous: Boolean(currentUser?.isAnonymous),
+      providerIds:
+        currentUser?.providerData?.map((provider) => provider.providerId).filter(Boolean) || [],
     },
     operationType,
     path,
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  if (import.meta.env.DEV) {
+    console.error('Firestore Error:', errInfo);
+  }
+  throw new Error(safeErrorMessage);
 }
 
 function getDb(): Firestore | null {

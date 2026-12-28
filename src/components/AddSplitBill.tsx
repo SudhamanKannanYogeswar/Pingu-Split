@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PinguMascotId, SAMPLE_RECEIPTS } from '../data/seedData';
+import { PinguMascotId } from '../data/seedData';
 import { Bill, BillItem, ClayVariant, EntryMode, Friend, Group, PinguState, SplitMode } from '../types/pingu';
 import { scanReceiptImageLocally } from '../utils/localOcr';
 import { triggerHaptic } from '../utils/mobileFeedback';
@@ -533,37 +533,6 @@ export function AddSplitBill({
     setItems((prev) => prev.filter((i) => i.id !== itemId));
   };
 
-  const applySampleReceipt = (sampleId: string) => {
-    const sample = SAMPLE_RECEIPTS.find((s) => s.id === sampleId);
-    if (!sample) return;
-    setScanningPreview({
-      merchantLabel: sample.merchant,
-      invoiceTag: 'ON-DEVICE OCR',
-      items: sample.items,
-      taxAndFee: sample.taxAndFee,
-      onApply: () => {
-        setEntryMode('ocr');
-        setSplitMode('itemized');
-        setMerchant(sample.merchant);
-        setTitle(`${sample.merchant} Split`);
-        setDate(sample.date);
-        setTaxAndFee(sample.taxAndFee);
-        setOcrConfidence(sample.confidence);
-        const memberPool = groupMembers.map((m) => m.id);
-        const mappedItems: BillItem[] = sample.items.map((it, idx) => ({
-          id: `sample-item-${Date.now()}-${idx}`,
-          name: it.name,
-          price: it.price,
-          assignedTo: memberPool.slice(0, Math.min(memberPool.length, (idx % 2) + 2)),
-        }));
-        setItems(mappedItems);
-        setManualSubtotal(
-          round2(mappedItems.reduce((sum, item) => sum + item.price, 0))
-        );
-      },
-    });
-  };
-
   const handleLocalReceiptPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -572,57 +541,50 @@ export function AddSplitBill({
     setLocalReceiptName(file.name);
     setValidationError('');
 
-    const lower = file.name.toLowerCase();
-    if (lower.includes('coffee') || lower.includes('cafe')) {
-      applySampleReceipt('sample-thirdwave');
-    } else if (lower.includes('grocery') || lower.includes('basket')) {
-      applySampleReceipt('sample-bigbasket');
-    } else {
-      setOcrBusy(true);
-      try {
-        const parsed = await scanReceiptImageLocally(file);
-        if (parsed.items.length > 0) {
-          setOcrConfidence(parsed.confidence || 94);
-          const detectedMerchant =
-            parsed.merchant || file.name.replace(/\.[^.]+$/, '') || 'Scanned Receipt';
-          setScanningPreview({
-            merchantLabel: detectedMerchant,
-            invoiceTag: 'ON-DEVICE OCR',
-            items: parsed.items,
-            taxAndFee: parsed.taxAndFee,
-            onApply: () => {
-              const pool = participantIds.length
-                ? participantIds
-                : groupMembers.map((m) => m.id);
-              const nextItems: BillItem[] = parsed.items.map((it, idx) => ({
-                id: `ocr-item-${Date.now()}-${idx}`,
-                name: it.name,
-                price: it.price,
-                assignedTo: pool,
-              }));
-              setEntryMode('ocr');
-              setSplitMode('itemized');
-              if (!merchant.trim()) {
-                setMerchant(detectedMerchant);
-                setTitle(`${detectedMerchant} Split`);
-              }
-              setItems(nextItems);
-              setTaxAndFee(parsed.taxAndFee);
-              setManualSubtotal(round2(nextItems.reduce((s, i) => s + i.price, 0)));
-            },
-          });
-        } else {
-          setValidationError(
-            'Could not read item prices clearly — enter the total above or add items below.'
-          );
-        }
-      } catch {
+    setOcrBusy(true);
+    try {
+      const parsed = await scanReceiptImageLocally(file);
+      if (parsed.items.length > 0) {
+        setOcrConfidence(parsed.confidence || 94);
+        const detectedMerchant =
+          parsed.merchant || file.name.replace(/\.[^.]+$/, '') || 'Scanned Receipt';
+        setScanningPreview({
+          merchantLabel: detectedMerchant,
+          invoiceTag: 'ON-DEVICE OCR',
+          items: parsed.items,
+          taxAndFee: parsed.taxAndFee,
+          onApply: () => {
+            const pool = participantIds.length
+              ? participantIds
+              : groupMembers.map((m) => m.id);
+            const nextItems: BillItem[] = parsed.items.map((it, idx) => ({
+              id: `ocr-item-${Date.now()}-${idx}`,
+              name: it.name,
+              price: it.price,
+              assignedTo: pool,
+            }));
+            setEntryMode('ocr');
+            setSplitMode('itemized');
+            if (!merchant.trim()) {
+              setMerchant(detectedMerchant);
+              setTitle(`${detectedMerchant} Split`);
+            }
+            setItems(nextItems);
+            setTaxAndFee(parsed.taxAndFee);
+            setManualSubtotal(round2(nextItems.reduce((s, i) => s + i.price, 0)));
+          },
+        });
+      } else {
         setValidationError(
-          'Scanner could not read this image offline — enter the total above or add items below.'
+          'Could not read item prices clearly — enter the total above or add items below.'
         );
-      } finally {
-        setOcrBusy(false);
       }
+    } catch {
+      setValidationError(
+        'Scanner could not read this image offline — enter the total above or add items below.'
+      );
+    } finally {
+      setOcrBusy(false);
     }
 
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -832,7 +794,9 @@ export function AddSplitBill({
 
     triggerHaptic('success');
     onSaveAndSettle({
-      groupId: selectedGroup?.id || `group-${Date.now()}`,
+      groupId:
+        selectedGroup?.id ||
+        `group-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`,
       title: title.trim() || merchant.trim() || 'Shared Bill',
       merchant: merchant.trim() || 'Shared Expense',
       date,
