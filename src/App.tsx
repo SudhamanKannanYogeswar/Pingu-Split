@@ -108,6 +108,12 @@ export default function App() {
     [notify]
   );
 
+  const [screen, setScreen] = useState<ActiveScreen>(() => getInitialScreen());
+  const activeTripId =
+    screen.kind === 'settlement' || screen.kind === 'guest-preview'
+      ? screen.groupId
+      : '';
+
   const {
     state,
     authUser,
@@ -138,9 +144,12 @@ export default function App() {
     updateSettings,
     resetDemoData,
     loadDemoData,
-  } = usePinguStore({ onLiveChange: handleLiveChange });
+  } = usePinguStore({
+    onLiveChange: handleLiveChange,
+    activeTripId,
+    forceListenActiveTrip: screen.kind === 'guest-preview',
+  });
 
-  const [screen, setScreen] = useState<ActiveScreen>(() => getInitialScreen());
   const [showSplash, setShowSplash] = useState<boolean>(
     () => getInitialScreen().kind !== 'guest-preview'
   );
