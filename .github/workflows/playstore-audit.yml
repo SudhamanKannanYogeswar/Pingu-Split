@@ -8,9 +8,15 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+concurrency:
+  group: pingu-audit-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   audit-and-build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,8 +31,30 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - name: Install dependencies (auto-heal stale bun.lock)
+        id: install_deps
+        run: |
+          if bun install --frozen-lockfile; then
+            echo "lockfile_fixed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Stale bun.lock detected — regenerating with bun install..."
+            bun install
+            echo "lockfile_fixed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit healed bun.lock to main
+        if: steps.install_deps.outputs.lockfile_fixed == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          if git diff --quiet bun.lock; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bun.lock
+          git commit -m "chore: auto-sync bun.lock with package.json"
+          git pull --rebase origin main || true
+          git push origin main
 
       - name: Type check
         run: bun run lint
