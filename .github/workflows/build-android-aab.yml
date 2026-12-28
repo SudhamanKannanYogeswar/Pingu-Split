@@ -76,7 +76,7 @@ jobs:
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release-keystore.jks"
 
-      - name: Build Android AAB
+      - name: Build Android AAB and APK
         working-directory: android
         env:
           BUILD_TYPE: ${{ inputs.build_type }}
@@ -87,29 +87,36 @@ jobs:
         run: |
           chmod +x gradlew
           if [ "$BUILD_TYPE" = "debug" ]; then
-            echo "Building debug AAB..."
-            ./gradlew bundleDebug --no-daemon
+            echo "Building debug AAB and APK..."
+            ./gradlew bundleDebug assembleDebug --no-daemon
           elif [ "$HAS_SIGNING" = "true" ]; then
-            echo "Building signed release AAB..."
-            ./gradlew bundleRelease --no-daemon \
+            echo "Building signed release AAB and APK..."
+            ./gradlew bundleRelease assembleRelease --no-daemon \
               -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release-keystore.jks" \
               -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
           else
-            echo "No signing secrets found — building unsigned release AAB..."
-            ./gradlew bundleRelease --no-daemon
+            echo "No signing secrets found — building unsigned release AAB and APK..."
+            ./gradlew bundleRelease assembleRelease --no-daemon
           fi
+
+      - name: Stage AAB and APK into one folder
+        run: |
+          mkdir -p build-outputs
+          cp android/app/build/outputs/bundle/**/*.aab build-outputs/
+          cp android/app/build/outputs/apk/**/*.apk build-outputs/
+          ls -lh build-outputs/
 
       - name: Clean up keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release-keystore.jks"
 
-      - name: Upload AAB artifact
+      - name: Upload AAB + APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pingu-android-aab-${{ inputs.build_type }}
-          path: android/app/build/outputs/bundle/**/*.aab
+          name: pingu-android-${{ inputs.build_type }}-aab-and-apk
+          path: build-outputs/*
           if-no-files-found: error
           retention-days: 30
 
@@ -119,20 +126,20 @@ jobs:
           BUILD_TYPE: ${{ inputs.build_type }}
           HAS_SIGNING: ${{ steps.signing.outputs.has_signing }}
         run: |
-          echo "### PinguSplit Android AAB Build" >> "$GITHUB_STEP_SUMMARY"
+          echo "### PinguSplit Android Build (AAB + APK)" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Build type:** \`$BUILD_TYPE\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Files included in the zip:** \`.aab\` (for Google Play Console) and \`.apk\` (install directly on your Android phone to test)" >> "$GITHUB_STEP_SUMMARY"
           if [ "$BUILD_TYPE" = "release" ] && [ "$HAS_SIGNING" = "true" ]; then
-            echo "- **Signed:** Yes — ready to upload to Google Play Console!" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Signed:** Yes — ready to install on your phone AND upload to Google Play Console!" >> "$GITHUB_STEP_SUMMARY"
           elif [ "$BUILD_TYPE" = "release" ]; then
-            echo "- **Signed:** No (unsigned release AAB)." >> "$GITHUB_STEP_SUMMARY"
-            echo "- Google Play Console requires a **signed** release \`.aab\`." >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Signed:** No (unsigned release build)." >> "$GITHUB_STEP_SUMMARY"
             echo "- Add these 4 GitHub repository secrets (**Settings → Secrets and variables → Actions**), then re-run this workflow:" >> "$GITHUB_STEP_SUMMARY"
             echo "  1. \`ANDROID_KEYSTORE_BASE64\`" >> "$GITHUB_STEP_SUMMARY"
             echo "  2. \`ANDROID_KEYSTORE_PASSWORD\`" >> "$GITHUB_STEP_SUMMARY"
             echo "  3. \`ANDROID_KEY_ALIAS\`" >> "$GITHUB_STEP_SUMMARY"
             echo "  4. \`ANDROID_KEY_PASSWORD\`" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "- **Signed:** Debug keystore (for local testing only, not Play Store upload)." >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Signed:** Debug keystore (for phone testing only, not Play Store upload)." >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Download the \`.aab\` file from the **Artifacts** section at the bottom of this workflow run page." >> "$GITHUB_STEP_SUMMARY"
+          echo "Download the zip from the **Artifacts** section at the bottom of this workflow run page." >> "$GITHUB_STEP_SUMMARY"
