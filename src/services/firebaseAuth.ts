@@ -167,9 +167,25 @@ export function subscribeAuthUser(
     });
   }
 
-  return onAuthStateChanged(auth, (user) => {
+  let resolved = false;
+  const readyTimer = window.setTimeout(() => {
+    if (!resolved) {
+      resolved = true;
+      callback(mapFirebaseUser(auth.currentUser, true));
+    }
+  }, 3000);
+
+  const unsubscribe = onAuthStateChanged(auth, (user) => {
+    resolved = true;
+    window.clearTimeout(readyTimer);
     callback(mapFirebaseUser(user, true));
   });
+
+  return () => {
+    resolved = true;
+    window.clearTimeout(readyTimer);
+    unsubscribe();
+  };
 }
 
 export type GoogleAuthActionResult =

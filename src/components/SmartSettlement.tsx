@@ -906,28 +906,31 @@ export function SmartSettlement({
 
               {isLiveShared && (
                 <div className="flex flex-col gap-2.5 pt-1">
-                  {liveSyncStatus?.status === 'error' && onRetryLiveSync && (
-                    <div className="bg-warning-soft text-on-warning-soft rounded-[14px] px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium leading-snug">
-                        {liveSyncStatus.message || 'Could not publish link online yet.'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setSyncingNow(true);
-                          try {
-                            const res = await onRetryLiveSync(group.id);
-                            onNotify(res.message);
-                          } finally {
-                            setSyncingNow(false);
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[11px] font-bold shrink-0 cursor-pointer"
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  )}
+                  {liveSyncStatus?.status !== 'synced' &&
+                    liveSyncStatus?.status !== 'syncing' &&
+                    onRetryLiveSync && (
+                      <div className="bg-warning-soft text-on-warning-soft rounded-[14px] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium leading-snug">
+                          {liveSyncStatus?.message ||
+                            'Not published online yet — tap Publish to upload this link.'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setSyncingNow(true);
+                            try {
+                              const res = await onRetryLiveSync(group.id);
+                              onNotify(res.message);
+                            } finally {
+                              setSyncingNow(false);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[11px] font-bold shrink-0 cursor-pointer"
+                        >
+                          {liveSyncStatus?.status === 'error' ? 'Retry' : 'Publish'}
+                        </button>
+                      </div>
+                    )}
                   <div className="bg-surface-container rounded-[14px] px-3 py-2 flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-semibold text-on-surface-container truncate">
                       {liveShareUrl}

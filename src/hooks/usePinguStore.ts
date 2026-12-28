@@ -394,7 +394,21 @@ export function usePinguStore(options?: {
     state.liveSyncGroupIds.forEach((groupId) => {
       const group = state.groups.find((g) => g.id === groupId);
       if (!group) return;
-      if (group.organizerUid && group.organizerUid !== authUser.uid) return;
+      const realOwnerUid =
+        group.organizerUid && group.organizerUid !== 'local-device'
+          ? group.organizerUid
+          : '';
+      if (realOwnerUid && realOwnerUid !== authUser.uid) {
+        setLiveSyncStatus((prev) => ({
+          ...prev,
+          [groupId]: {
+            status: 'error',
+            message:
+              'Linked to a different account session. Sign in with Google or tap Retry.',
+          },
+        }));
+        return;
+      }
 
       const sig = getGroupSyncSignature(group, state);
       if (lastSyncedSigRef.current.get(groupId) === sig) return;
@@ -416,11 +430,11 @@ export function usePinguStore(options?: {
                 syncedAt: res.syncedAt,
               },
             }));
-            if (res.organizerUid && !group.organizerUid) {
+            if (res.organizerUid && (!group.organizerUid || group.organizerUid === 'local-device')) {
               setState((prev) => ({
                 ...prev,
                 groups: prev.groups.map((g) =>
-                  g.id === groupId && !g.organizerUid
+                  g.id === groupId && (!g.organizerUid || g.organizerUid === 'local-device')
                     ? { ...g, organizerUid: res.organizerUid }
                     : g
                 ),
@@ -1064,11 +1078,11 @@ export function usePinguStore(options?: {
               syncedAt: res.syncedAt,
             },
           }));
-          if (res.organizerUid && !group.organizerUid) {
+          if (res.organizerUid && (!group.organizerUid || group.organizerUid === 'local-device')) {
             setState((prev) => ({
               ...prev,
               groups: prev.groups.map((g) =>
-                g.id === groupId && !g.organizerUid
+                g.id === groupId && (!g.organizerUid || g.organizerUid === 'local-device')
                   ? { ...g, organizerUid: res.organizerUid }
                   : g
               ),

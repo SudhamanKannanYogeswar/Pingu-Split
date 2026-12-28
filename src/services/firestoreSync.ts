@@ -191,18 +191,27 @@ export async function syncTripDocument(
     };
   }
 
+  const storedOwnerUid =
+    group.organizerUid && group.organizerUid !== 'local-device'
+      ? group.organizerUid
+      : '';
   const serverMeta = knownServerTripMeta.get(tripDoc.tripId);
   const ownerMismatch =
-    (group.organizerUid && group.organizerUid !== uid) ||
-    (serverMeta?.organizerUid && serverMeta.organizerUid !== uid);
+    (storedOwnerUid && storedOwnerUid !== uid) ||
+    (serverMeta?.organizerUid &&
+      serverMeta.organizerUid !== 'local-device' &&
+      serverMeta.organizerUid !== uid);
   if (ownerMismatch) {
     return {
       mode: 'local-preview',
       syncedAt: tripDoc.updatedAt,
-      organizerUid: group.organizerUid || serverMeta?.organizerUid || '',
+      organizerUid: storedOwnerUid || serverMeta?.organizerUid || '',
       reason: 'Only the original organizer account can update this live link.',
     };
   }
+
+  // Ensure the published document carries the active authenticated UID, not 'local-device'.
+  tripDoc.organizerUid = uid.slice(0, 128);
 
   try {
     await setDoc(doc(db, 'trips', tripDoc.tripId), tripDoc);
