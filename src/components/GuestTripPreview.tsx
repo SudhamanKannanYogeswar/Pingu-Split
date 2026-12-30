@@ -13,6 +13,7 @@ interface GuestTripPreviewProps {
   state: PinguState;
   groupId: string;
   isLoading?: boolean;
+  loadError?: string;
   onExitPreview: () => void;
   onGoHome?: () => void;
   onRetrySync?: () => Promise<boolean>;
@@ -24,6 +25,7 @@ export function GuestTripPreview({
   state,
   groupId,
   isLoading = false,
+  loadError = '',
   onExitPreview,
   onGoHome,
   onRetrySync,
@@ -152,6 +154,7 @@ export function GuestTripPreview({
         </p>
         <p className="font-body text-xs text-on-surface-muted max-w-xs leading-relaxed">
           {syncMessage ||
+            loadError ||
             'This link may still be saved only on the organizer phone, Share Live Web Link may be off, or your connection is offline.'}
         </p>
         <div className="w-full max-w-xs bg-surface-container border border-outline rounded-2xl px-3 py-2 flex items-center justify-between gap-2">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { isFirebaseConfigured } from '../config/firebaseConfig';
 import { AuthUserSummary, FirestoreTripDoc, PinguSettings, PinguState } from '../types/pingu';
 import { isNativePushAvailable } from '../services/pushNotifications';
@@ -669,13 +669,30 @@ export function SettingsView({
 }: SettingsViewProps) {
   const [section, setSection] = useState<'profile' | 'friends' | 'data'>('profile');
   const [nameDraft, setNameDraft] = useState(state.settings.userName);
+  const [nameDirty, setNameDirty] = useState(false);
   const [upiDraft, setUpiDraft] = useState(state.settings.userUpiId);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [friendName, setFriendName] = useState('');
   const [friendUpi, setFriendUpi] = useState('');
   const [profileError, setProfileError] = useState('');
   const [friendError, setFriendError] = useState('');
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+
+  useEffect(() => {
+    if (!nameDirty) {
+      setNameDraft(state.settings.userName);
+    }
+  }, [state.settings.userName, nameDirty]);
+
+  const signedInName =
+    authUser.displayName?.trim() ||
+    (state.settings.userName && state.settings.userName !== 'You'
+      ? state.settings.userName
+      : '') ||
+    (authUser.email ? authUser.email.split('@')[0] : '') ||
+    'Google User';
+  const signedInInitial = signedInName.charAt(0).toUpperCase() || 'G';
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -696,6 +713,7 @@ export function SettingsView({
       return;
     }
     setProfileError('');
+    setNameDirty(false);
     onUpdateSettings({
       userName: cleanName,
       userUpiId: upiCheck.cleaned,
@@ -785,6 +803,66 @@ export function SettingsView({
         <PWAInstallButton compact />
       </header>
 
+      {/* Compact Account Identity Bar (visible across all Settings tabs) */}
+      <div className="bg-surface-card border border-outline rounded-[18px] px-3 py-2 flex items-center justify-between gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {authUser.isGoogleLinked && authUser.photoURL && !avatarFailed ? (
+            <img
+              src={authUser.photoURL}
+              alt={signedInName}
+              referrerPolicy="no-referrer"
+              onError={() => setAvatarFailed(true)}
+              className="w-9 h-9 rounded-full object-cover border border-lime-deep shrink-0"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className={`w-9 h-9 rounded-full font-headline text-sm font-extrabold flex items-center justify-center shrink-0 ${
+                authUser.isGoogleLinked
+                  ? 'bg-electric-lime text-on-electric-lime'
+                  : 'bg-surface-container text-on-surface-muted'
+              }`}
+            >
+              {authUser.isGoogleLinked ? (
+                signedInInitial
+              ) : (
+                <span className="material-symbols-outlined text-lg">person</span>
+              )}
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="font-title text-xs font-bold text-on-surface truncate">
+              {authUser.isGoogleLinked
+                ? signedInName
+                : state.settings.userName && state.settings.userName !== 'You'
+                ? state.settings.userName
+                : 'Guest Mode'}
+            </p>
+            <p className="font-body text-[11px] text-on-surface-muted truncate">
+              {authUser.isGoogleLinked
+                ? authUser.email || 'Signed in with Google'
+                : 'Local only — optional Google sign-in'}
+            </p>
+          </div>
+        </div>
+        {authUser.isGoogleLinked ? (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold shrink-0">
+            <span className="material-symbols-outlined text-xs" aria-hidden="true">
+              verified
+            </span>
+            <span>Signed In</span>
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setSection('data')}
+            className="px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[10px] font-bold shrink-0 cursor-pointer"
+          >
+            Sign In
+          </button>
+        )}
+      </div>
+
       {/* Mobile Compact Tab Switcher so zero scroll is needed */}
       <div
         role="tablist"
@@ -839,6 +917,7 @@ export function SettingsView({
                     type="text"
                     value={nameDraft}
                     onChange={(e) => {
+                      setNameDirty(true);
                       setNameDraft(e.target.value);
                       setProfileError('');
                     }}

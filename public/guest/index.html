@@ -223,10 +223,10 @@
         <div class="not-found-mascot" aria-hidden="true">
           <img src="/assets/mascots/sleepy.png" alt="Sleepy Pingu mascot" />
         </div>
-        <h2 style="margin:0;font-size:18px;font-weight:800;color:#ffffff;">
+        <h2 id="not-found-title" style="margin:0;font-size:18px;font-weight:800;color:#ffffff;">
           Trip link unavailable or offline
         </h2>
-        <p style="margin:0;font-size:13px;color:#dde6cb;line-height:1.5;max-width:290px;">
+        <p id="not-found-desc" style="margin:0;font-size:13px;color:#dde6cb;line-height:1.5;max-width:290px;">
           Check your internet connection or ask the trip organizer to turn on &ldquo;Share Live Web Link&rdquo; in Pingu.
         </p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
@@ -298,7 +298,7 @@
 
     <script type="module">
       import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-      import { doc, getDoc, getFirestore, updateDoc, arrayUnion } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+      import { doc, getDoc, getFirestore, onSnapshot, updateDoc, arrayUnion } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 
       // Provisioned Firebase config for pingu-split (Project #786260870406)
       const firebaseConfig = {
@@ -322,19 +322,122 @@
         : null;
 
       let tripData = null;
+      let loadErrorTitle = 'Trip link unavailable or offline';
+      let loadErrorDesc = 'Check your internet connection or ask the trip organizer to turn on "Share Live Web Link" in Pingu.';
+      let unsubSnapshot = null;
+
+      function describeErr(err, fallback) {
+        const code = String((err && err.code) || '').toLowerCase();
+        if (code === 'permission-denied') return 'Cloud rules blocked this update. Refresh the trip and try again.';
+        if (code === 'unavailable' || code === 'deadline-exceeded') return 'No internet connection right now. Please check your signal and retry.';
+        if (code === 'resource-exhausted') return 'Cloud sync limit reached temporarily. Please try again later.';
+        if (code === 'invalid-argument') return 'Invalid update details. Please check the amount and title.';
+        return fallback;
+      }
+
+      function stripUndefined(obj) {
+        if (Array.isArray(obj)) return obj.filter((v) => v !== undefined).map(stripUndefined);
+        if (obj && typeof obj === 'object') {
+          const out = {};
+          for (const [k, v] of Object.entries(obj)) {
+            if (v !== undefined) out[k] = stripUndefined(v);
+          }
+          return out;
+        }
+        return obj;
+      }
+
+      function subscribeTrip() {
+        if (!db || !tripId) return;
+        if (unsubSnapshot) {
+          try { unsubSnapshot(); } catch {}
+          unsubSnapshot = null;
+        }
+        unsubSnapshot = onSnapshot(
+          doc(db, 'trips', tripId),
+          (snap) => {
+            if (!snap.exists()) {
+              tripData = null;
+              loadErrorTitle = 'Trip not published yet';
+              loadErrorDesc = 'Ask the trip organizer to turn on "Share Live Web Link" and wait until it shows Live online.';
+            } else {
+              tripData = snap.data();
+              const metaEl = document.getElementById('trip-meta');
+              if (metaEl) metaEl.textContent = 'Live Web Split • Real-time sync active';
+            }
+            render();
+          },
+          (err) => {
+            console.warn('Live trip listener error:', err);
+            if (!tripData) {
+              loadErrorTitle = 'Could not reach live trip';
+              loadErrorDesc = describeErr(err, 'Check your internet connection and tap Retry Sync.');
+              render();
+            } else {
+              const metaEl = document.getElementById('trip-meta');
+              if (metaEl) metaEl.textContent = 'Offline • Reconnecting...';
+            }
+          }
+        );
+      }
 
       async function loadTrip() {
+        if (!tripId) {
+          tripData = null;
+          loadErrorTitle = 'Invalid trip link';
+          loadErrorDesc = 'This link is missing a valid trip code. Ask the organizer to resend it.';
+          render();
+          return;
+        }
         if (db && tripId) {
           try {
             const snap = await getDoc(doc(db, 'trips', tripId));
             if (snap.exists()) {
               tripData = snap.data();
+            } else {
+              tripData = null;
+              loadErrorTitle = 'Trip not published yet';
+              loadErrorDesc = 'Ask the trip organizer to turn on "Share Live Web Link" and wait until it shows Live online.';
             }
           } catch (err) {
             console.warn('Offline or Firestore read fallback:', err);
+            loadErrorTitle = 'Could not reach live trip';
+            loadErrorDesc = describeErr(err, 'Check your internet connection and tap Retry Sync.');
           }
         }
         render();
+        subscribeTrip();
+      }
+
+      async function writeGuestUpdateWithRetry(payloadBuilder) {
+        if (!db || !tripId) {
+          return { ok: false, error: 'Live sync is unavailable on this page.' };
+        }
+        const attempt = async (baseTs) => {
+          const nextUpdatedAt = Math.max(Date.now(), (baseTs || 0) + 1);
+          await updateDoc(doc(db, 'trips', tripId), {
+            ...payloadBuilder(),
+            updatedAt: nextUpdatedAt
+          });
+          return nextUpdatedAt;
+        };
+        try {
+          const ts = await attempt(tripData?.updatedAt || 0);
+          return { ok: true, updatedAt: ts };
+        } catch (err) {
+          try {
+            const snap = await getDoc(doc(db, 'trips', tripId));
+            if (!snap.exists()) {
+              return { ok: false, error: 'This trip link is no longer live. Ask the organizer to republish it.' };
+            }
+            const fresh = snap.data();
+            const ts = await attempt(Math.max(tripData?.updatedAt || 0, fresh.updatedAt || 0));
+            return { ok: true, updatedAt: ts };
+          } catch (retryErr) {
+            console.warn('Guest update failed:', err, retryErr);
+            return { ok: false, error: describeErr(retryErr, 'Could not save right now. Check internet and try again.') };
+          }
+        }
       }
 
       function parsePaidTransfer(rawKey, tripId) {
@@ -426,6 +529,10 @@
 
         if (!tripData) {
           document.getElementById('trip-name').textContent = 'Trip Unavailable';
+          const titleEl = document.getElementById('not-found-title');
+          const descEl = document.getElementById('not-found-desc');
+          if (titleEl) titleEl.textContent = loadErrorTitle;
+          if (descEl) descEl.textContent = loadErrorDesc;
           notFoundCard.classList.add('open');
           heroCard.style.display = 'none';
           transfersCard.style.display = 'none';
@@ -513,19 +620,17 @@
           btn.textContent = isPaid ? 'Paid' : isFlagged ? 'Awaiting Approval' : `I Paid ₹${Math.round(t.amount)}`;
           btn.disabled = isPaid || isFlagged;
           btn.onclick = async () => {
-            tripData.guestFlaggedTransferKeys = [...(tripData.guestFlaggedTransferKeys || []), t.key];
-            const nextUpdatedAt = Math.max(Date.now(), (tripData.updatedAt || 0) + 1);
-            tripData.updatedAt = nextUpdatedAt;
-            if (db && tripId) {
-              try {
-                await updateDoc(doc(db, 'trips', tripId), {
-                  guestFlaggedTransferKeys: arrayUnion(t.key),
-                  updatedAt: nextUpdatedAt
-                });
-              } catch (err) {
-                console.warn('Could not sync flag to Firestore:', err);
-                document.getElementById('trip-meta').textContent = 'Saved on this page • Sync pending';
-              }
+            btn.disabled = true;
+            btn.textContent = 'Sending...';
+            const res = await writeGuestUpdateWithRetry(() => ({
+              guestFlaggedTransferKeys: arrayUnion(t.key)
+            }));
+            if (res.ok) {
+              tripData.guestFlaggedTransferKeys = Array.from(new Set([...(tripData.guestFlaggedTransferKeys || []), t.key]));
+              tripData.updatedAt = res.updatedAt || Date.now();
+              document.getElementById('trip-meta').textContent = 'Payment flagged • Organizer notified!';
+            } else {
+              document.getElementById('trip-meta').textContent = res.error;
             }
             render();
           };
@@ -573,12 +678,13 @@
       document.getElementById('expense-form').onsubmit = async (e) => {
         e.preventDefault();
         if (!tripData) return;
+        const submitBtn = e.target.querySelector('button[type="submit"]');
         const title = document.getElementById('exp-title').value.trim().slice(0, 80);
         const amount = Number(document.getElementById('exp-amount').value);
         const paidBy = document.getElementById('exp-payer').value;
         if (!title || !Number.isFinite(amount) || amount <= 0 || amount > 10000000) return;
         const now = Date.now();
-        const expense = {
+        const expense = stripUndefined({
           id: 'guest-' + now,
           groupId: tripId,
           title,
@@ -590,24 +696,30 @@
           subtotal: amount,
           taxAndFee: 0,
           proportionalTax: false,
+          exactAmounts: {},
+          percentShares: {},
           participantIds: (tripData.friends || []).map(f => f.id),
           createdAt: now,
           addedByGuest: true
-        };
-        tripData.expenses = [expense, ...(tripData.expenses || [])];
-        const nextUpdatedAt = Math.max(now, (tripData.updatedAt || 0) + 1);
-        tripData.updatedAt = nextUpdatedAt;
-        if (db && tripId) {
-          try {
-            await updateDoc(doc(db, 'trips', tripId), {
-              expenses: arrayUnion(expense),
-              updatedAt: nextUpdatedAt
-            });
-          } catch (err) {
-            console.warn('Could not sync guest expense to Firestore:', err);
-            document.getElementById('trip-meta').textContent = 'Saved locally • Sync pending';
-          }
+        });
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Saving...';
         }
+        const res = await writeGuestUpdateWithRetry(() => ({
+          expenses: arrayUnion(expense)
+        }));
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Save to Live Trip';
+        }
+        if (!res.ok) {
+          document.getElementById('trip-meta').textContent = res.error;
+          return;
+        }
+        tripData.expenses = [expense, ...(tripData.expenses || []).filter(x => x.id !== expense.id)];
+        tripData.updatedAt = res.updatedAt || now;
+        document.getElementById('trip-meta').textContent = 'Saved to live trip!';
         e.target.reset();
         document.getElementById('expense-form').classList.remove('open');
         render();

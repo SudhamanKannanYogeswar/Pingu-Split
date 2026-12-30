@@ -132,8 +132,10 @@ export default function App() {
     markAllGroupTransfersPaid,
     toggleGroupLiveSync,
     retryGroupLiveSync,
+    regenerateGroupLiveLink,
     liveSyncStatus,
     pullTripUpdates,
+    pullTripUpdatesWithStatus,
     previewTripByCode,
     joinTripByCode,
     restoreOrganizerTrips,
@@ -177,24 +179,41 @@ export default function App() {
   const [guestPreviewLoading, setGuestPreviewLoading] = useState<boolean>(
     () => getInitialScreen().kind === 'guest-preview'
   );
+  const [guestLoadError, setGuestLoadError] = useState<string>('');
   const activeGuestGroupId = screen.kind === 'guest-preview' ? screen.groupId : '';
 
   useEffect(() => {
     if (!activeGuestGroupId) {
       setGuestPreviewLoading(false);
+      setGuestLoadError('');
       return;
     }
     let cancelled = false;
     setGuestPreviewLoading(true);
-    void pullTripUpdates(activeGuestGroupId)
-      .catch(() => false)
+    setGuestLoadError('');
+    void pullTripUpdatesWithStatus(activeGuestGroupId)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.status === 'not-found') {
+          setGuestLoadError(
+            'This trip link was not found in the cloud. Ask the organizer to turn on "Share Live Web Link" and wait until it shows Live online.'
+          );
+        } else if (res.status === 'error') {
+          setGuestLoadError(res.reason);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGuestLoadError('Could not reach cloud right now. Check your internet and tap Retry.');
+        }
+      })
       .finally(() => {
         if (!cancelled) setGuestPreviewLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [activeGuestGroupId, pullTripUpdates]);
+  }, [activeGuestGroupId, pullTripUpdatesWithStatus]);
 
   // Register native Android/iOS push notifications only (no web push prompt).
   useEffect(() => {
@@ -388,6 +407,7 @@ export default function App() {
             onOpenNewTrip={() => setGroupModal({ mode: 'create' })}
             onOpenAutoSettle={() => setShowAutoSettle(true)}
             onOpenTuneSettings={() => setShowTuneModal(true)}
+            onOpenSettings={() => setScreen({ kind: 'tab', tab: 'settings' })}
             onOpenDashboard={() =>
               requestOpenDashboard({ groupId: 'all', returnTab: 'home' })
             }
@@ -515,6 +535,13 @@ export default function App() {
             onToggleLiveSync={toggleGroupLiveSync}
             liveSyncStatus={liveSyncStatus[screen.groupId]}
             onRetryLiveSync={retryGroupLiveSync}
+            onRegenerateLiveLink={(gId) => {
+              const nextId = regenerateGroupLiveLink(gId);
+              if (nextId) {
+                notify('Created fresh live link — publishing now!');
+                setScreen({ kind: 'settlement', groupId: nextId, returnTab: screen.returnTab });
+              }
+            }}
             onPullTripUpdates={async (gId) => {
               const ok = await pullTripUpdates(gId);
               notify(
@@ -594,6 +621,7 @@ export default function App() {
             state={state}
             groupId={screen.groupId}
             isLoading={guestPreviewLoading}
+            loadError={guestLoadError}
             onExitPreview={() =>
               setScreen({ kind: 'settlement', groupId: screen.groupId })
             }
@@ -605,14 +633,40 @@ export default function App() {
               }
               setScreen({ kind: 'tab', tab: 'home' });
             }}
-            onRetrySync={() => pullTripUpdates(screen.groupId)}
+            onRetrySync={async () => {
+              const res = await pullTripUpdatesWithStatus(screen.groupId);
+              if (res.status === 'ok') {
+                setGuestLoadError('');
+                return true;
+              }
+              if (res.status === 'not-found') {
+                setGuestLoadError(
+                  'This trip link was not found in the cloud. Ask the organizer to turn on "Share Live Web Link" and wait until it shows Live online.'
+                );
+              } else {
+                setGuestLoadError(res.reason);
+              }
+              return false;
+            }}
             onGuestAddExpense={(billInput) => {
-              const created = guestAddExpense(billInput);
-              notify(`Guest logged ${created.title}`);
+              const created = guestAddExpense(billInput, (res) => {
+                if (res.ok) {
+                  notify(`Synced ${created.title} to live trip!`);
+                } else {
+                  notify(res.error || 'Could not sync expense — saved locally only.');
+                }
+              });
+              notify(`Saving ${created.title}...`);
             }}
             onGuestFlagPaid={(gId, fromId, toId, amount) => {
-              guestFlagTransferPaid(gId, fromId, toId, amount);
-              notify('Flagged as paid — awaiting organizer approval!');
+              guestFlagTransferPaid(gId, fromId, toId, amount, (res) => {
+                if (res.ok) {
+                  notify('Flagged as paid — organizer notified!');
+                } else {
+                  notify(res.error || 'Could not notify organizer right now.');
+                }
+              });
+              notify('Sending "I Paid" update...');
             }}
           />
         )}

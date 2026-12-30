@@ -56,8 +56,10 @@ interface SmartSettlementProps {
     status: 'idle' | 'syncing' | 'synced' | 'error';
     message?: string;
     syncedAt?: number;
+    ownerMismatch?: boolean;
   };
   onRetryLiveSync?: (groupId: string) => Promise<{ ok: boolean; message: string }>;
+  onRegenerateLiveLink?: (groupId: string) => void;
   onPullTripUpdates: (groupId: string) => Promise<void>;
   onSyncCloudTrips: (uid: string) => Promise<number>;
   onDismissBackupNudge: () => void;
@@ -121,6 +123,7 @@ export function SmartSettlement({
   onToggleLiveSync,
   liveSyncStatus,
   onRetryLiveSync,
+  onRegenerateLiveLink,
   onPullTripUpdates,
   onSyncCloudTrips,
   onDismissBackupNudge,
@@ -909,26 +912,40 @@ export function SmartSettlement({
                   {liveSyncStatus?.status !== 'synced' &&
                     liveSyncStatus?.status !== 'syncing' &&
                     onRetryLiveSync && (
-                      <div className="bg-warning-soft text-on-warning-soft rounded-[14px] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                      <div className="bg-warning-soft text-on-warning-soft rounded-[14px] px-3 py-2 flex flex-col gap-2 text-xs">
                         <span className="font-medium leading-snug">
                           {liveSyncStatus?.message ||
                             'Not published online yet — tap Publish to upload this link.'}
                         </span>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            setSyncingNow(true);
-                            try {
-                              const res = await onRetryLiveSync(group.id);
-                              onNotify(res.message);
-                            } finally {
-                              setSyncingNow(false);
-                            }
-                          }}
-                          className="px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[11px] font-bold shrink-0 cursor-pointer"
-                        >
-                          {liveSyncStatus?.status === 'error' ? 'Retry' : 'Publish'}
-                        </button>
+                        <div className="flex items-center gap-1.5 justify-end flex-wrap">
+                          {liveSyncStatus?.ownerMismatch && onRegenerateLiveLink && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic('medium');
+                                onRegenerateLiveLink(group.id);
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold shrink-0 cursor-pointer"
+                            >
+                              New Live Link
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setSyncingNow(true);
+                              try {
+                                const res = await onRetryLiveSync(group.id);
+                                onNotify(res.message);
+                              } finally {
+                                setSyncingNow(false);
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[11px] font-bold shrink-0 cursor-pointer"
+                          >
+                            {liveSyncStatus?.status === 'error' ? 'Retry' : 'Publish'}
+                          </button>
+                        </div>
                       </div>
                     )}
                   <div className="bg-surface-container rounded-[14px] px-3 py-2 flex items-center justify-between gap-2">

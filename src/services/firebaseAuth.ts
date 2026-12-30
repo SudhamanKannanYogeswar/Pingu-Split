@@ -211,6 +211,26 @@ function createGoogleProvider(): GoogleAuthProvider {
   return provider;
 }
 
+function formatGoogleAuthError(error: unknown, fallback: string): string {
+  const code = getErrorCode(error);
+  if (code === 'auth/unauthorized-domain') {
+    return 'This app domain is not authorized in Firebase Authentication yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.';
+  }
+  if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
+    return 'Google Sign-In is disabled in Firebase Console. Enable it under Authentication → Sign-in method.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'No internet connection right now. Please check your connection and try again.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Too many sign-in attempts right now. Please wait a minute and try again.';
+  }
+  if (code === 'auth/web-storage-unsupported') {
+    return 'Browser storage is blocked. Allow cookies/site data to sign in with Google.';
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
 /**
  * Upgrades the current anonymous UID via `linkWithPopup` so existing live trips keep
  * their `organizerUid`, or signs in directly if not yet authenticated.
@@ -262,10 +282,10 @@ export async function linkOrSignInWithGoogle(): Promise<GoogleAuthActionResult> 
         } catch (redirectError) {
           return {
             status: 'error',
-            message:
-              redirectError instanceof Error
-                ? redirectError.message
-                : 'Popup blocked. Please allow popups to link Google.',
+            message: formatGoogleAuthError(
+              redirectError,
+              'Popup blocked. Please allow popups to link Google.'
+            ),
           };
         }
       }
@@ -277,10 +297,10 @@ export async function linkOrSignInWithGoogle(): Promise<GoogleAuthActionResult> 
       }
       return {
         status: 'error',
-        message:
-          error instanceof Error
-            ? error.message
-            : 'Could not link Google account right now.',
+        message: formatGoogleAuthError(
+          error,
+          'Could not link Google account right now.'
+        ),
       };
     }
   }
@@ -297,10 +317,10 @@ export async function linkOrSignInWithGoogle(): Promise<GoogleAuthActionResult> 
       } catch (redirectError) {
         return {
           status: 'error',
-          message:
-            redirectError instanceof Error
-              ? redirectError.message
-              : 'Popup blocked. Please allow popups to sign in with Google.',
+          message: formatGoogleAuthError(
+            redirectError,
+            'Popup blocked. Please allow popups to sign in with Google.'
+          ),
         };
       }
     }
@@ -312,10 +332,10 @@ export async function linkOrSignInWithGoogle(): Promise<GoogleAuthActionResult> 
     }
     return {
       status: 'error',
-      message:
-        error instanceof Error
-          ? error.message
-          : 'Could not sign in with Google right now.',
+      message: formatGoogleAuthError(
+        error,
+        'Could not sign in with Google right now.'
+      ),
     };
   }
 }

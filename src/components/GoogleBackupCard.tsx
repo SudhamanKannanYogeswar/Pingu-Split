@@ -38,6 +38,13 @@ export function GoogleBackupCard({
     pendingCredential: AuthCredential | null;
   } | null>(null);
   const [inlineError, setInlineError] = useState('');
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  const accountDisplayName =
+    authUser.displayName?.trim() ||
+    (authUser.email ? authUser.email.split('@')[0] : '') ||
+    'Google User';
+  const accountInitial = accountDisplayName.charAt(0).toUpperCase() || 'G';
 
   const handleGoogleTap = async () => {
     setBusy(true);
@@ -272,12 +279,36 @@ export function GoogleBackupCard({
 
       {authUser.isGoogleLinked ? (
         <>
-          <p className="font-body text-xs text-outline leading-relaxed">
-            Signed in as{' '}
-            <strong className="text-on-charcoal">
-              {authUser.email || authUser.displayName || 'Google User'}
-            </strong>
-            . Live trips stay backed up across devices.
+          <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-surface-container/10 border border-outline/20">
+            {authUser.photoURL && !avatarFailed ? (
+              <img
+                src={authUser.photoURL}
+                alt={accountDisplayName}
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarFailed(true)}
+                className="w-10 h-10 rounded-full object-cover border border-electric-lime/70 shrink-0"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="w-10 h-10 rounded-full bg-electric-lime text-on-electric-lime font-headline text-sm font-extrabold flex items-center justify-center shrink-0"
+              >
+                {accountInitial}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="font-title text-sm font-bold text-on-charcoal truncate">
+                {accountDisplayName}
+              </p>
+              {authUser.email && (
+                <p className="font-body text-[11px] text-outline truncate">
+                  {authUser.email}
+                </p>
+              )}
+            </div>
+          </div>
+          <p className="font-body text-[11px] text-outline leading-relaxed">
+            Your live trips stay backed up and synced across devices.
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button

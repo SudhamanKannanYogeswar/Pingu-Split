@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { PinguMascotId } from '../data/seedData';
 import { AuthUserSummary, EntryMode, Friend, Group, PinguState } from '../types/pingu';
 import { computeGroupSettlement, formatINR } from '../utils/splitMath';
@@ -14,6 +15,7 @@ interface HomeDashboardProps {
   onOpenNewTrip: () => void;
   onOpenAutoSettle: () => void;
   onOpenTuneSettings: () => void;
+  onOpenSettings: () => void;
   onOpenDashboard: () => void;
   onOpenPersonalDashboard: () => void;
   onOpenTutorial: () => void;
@@ -39,6 +41,7 @@ export function HomeDashboard({
   onOpenNewTrip,
   onOpenAutoSettle,
   onOpenTuneSettings,
+  onOpenSettings,
   onOpenDashboard,
   onOpenPersonalDashboard,
   onOpenTutorial,
@@ -47,6 +50,7 @@ export function HomeDashboard({
   onDismissBackupNudge,
   onNotify,
 }: HomeDashboardProps) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const groupSummaries = state.groups.map((group) => ({
     group,
@@ -91,10 +95,13 @@ export function HomeDashboard({
   const friendLookup = (id: string): Friend | undefined =>
     state.friends.find((f) => f.id === id);
 
+  const googleFirstName = authUser.displayName?.trim().split(/\s+/)[0] || '';
+  const emailPrefix = authUser.email ? authUser.email.split('@')[0] : '';
   const greetingName =
     state.settings.userName && state.settings.userName !== 'You'
       ? state.settings.userName
-      : 'there';
+      : googleFirstName || emailPrefix || 'there';
+  const accountInitial = (googleFirstName || emailPrefix || 'P').charAt(0).toUpperCase();
 
   const headerMood: PinguMascotId =
     state.groups.length === 0
@@ -127,18 +134,49 @@ export function HomeDashboard({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span
-            role="status"
-            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold whitespace-nowrap"
-          >
-            <span
-              className="material-symbols-outlined text-xs text-success"
-              aria-hidden="true"
+          {authUser.isGoogleLinked ? (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label={`Signed in as ${authUser.displayName || authUser.email || 'Google User'}. Open settings`}
+              title={`${authUser.displayName || 'Google User'}${authUser.email ? ` (${authUser.email})` : ''}`}
+              className="touch-target h-10 pl-1 pr-2.5 rounded-full bg-surface-card border border-outline inline-flex items-center gap-1.5 shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer max-w-[140px]"
             >
-              lock
+              {authUser.photoURL && !avatarFailed ? (
+                <img
+                  src={authUser.photoURL}
+                  alt={greetingName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  className="w-7 h-7 rounded-full object-cover border border-lime-deep shrink-0"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="w-7 h-7 rounded-full bg-electric-lime text-on-electric-lime font-headline text-xs font-extrabold flex items-center justify-center shrink-0"
+                >
+                  {accountInitial}
+                </span>
+              )}
+              <span className="font-label text-[11px] font-bold text-on-surface truncate hidden sm:inline">
+                {greetingName}
+              </span>
+              <span className="w-2 h-2 rounded-full bg-success shrink-0 sm:hidden" aria-hidden="true" />
+            </button>
+          ) : (
+            <span
+              role="status"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold whitespace-nowrap"
+            >
+              <span
+                className="material-symbols-outlined text-xs text-success"
+                aria-hidden="true"
+              >
+                lock
+              </span>
+              <span>Saved Locally</span>
             </span>
-            <span>Saved Locally</span>
-          </span>
+          )}
 
           <button
             type="button"

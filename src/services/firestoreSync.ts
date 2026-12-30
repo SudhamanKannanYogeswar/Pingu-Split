@@ -95,6 +95,109 @@ function getDb(): Firestore | null {
   return cachedDb;
 }
 
+/**
+ * Recursively removes `undefined` object properties (and replaces non-finite numbers)
+ * so Firestore SDK never throws `Unsupported field value: undefined`.
+ */
+export function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v === undefined) continue;
+      if (typeof v === 'number' && !Number.isFinite(v)) {
+        out[k] = 0;
+        continue;
+      }
+      out[k] = stripUndefined(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function getFirestoreErrorCode(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    return String((error as { code?: string }).code || '').toLowerCase();
+  }
+  return '';
+}
+
+function describeFirestoreError(error: unknown, fallback: string): string {
+  const code = getFirestoreErrorCode(error);
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  if (code === 'permission-denied' || msg.includes('permission') || msg.includes('insufficient')) {
+    return 'Permission denied by cloud rules. Make sure this trip belongs to your signed-in account.';
+  }
+  if (code === 'unauthenticated' || msg.includes('unauthenticated')) {
+    return 'Live sync session expired. Tap Retry to reconnect.';
+  }
+  if (code === 'invalid-argument' || msg.includes('unsupported field value')) {
+    return 'One of the trip fields could not be synced. Tap Retry after checking bill details.';
+  }
+  if (code === 'resource-exhausted' || msg.includes('quota')) {
+    return 'Cloud sync quota reached for today. Your data stays safe on this device.';
+  }
+  if (code === 'failed-precondition') {
+    return 'Cloud database setup is incomplete. Check Firebase Firestore rules/database.';
+  }
+  if (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    msg.includes('offline') ||
+    msg.includes('network') ||
+    msg.includes('failed to fetch')
+  ) {
+    return 'No internet connection to reach cloud right now. Check connection and tap Retry.';
+  }
+  if (import.meta.env.DEV) {
+    console.warn('Firestore sync error detail:', code || msg, error);
+  }
+  return fallback;
+}
+
+export function mergeTripDocsForPublish(
+  localDoc: FirestoreTripDoc,
+  remoteDoc: FirestoreTripDoc
+): FirestoreTripDoc {
+  const localBillIds = new Set((localDoc.expenses || []).map((b) => b.id));
+  const remoteGuestBills = (remoteDoc.expenses || []).filter(
+    (b) => b && b.id && !localBillIds.has(b.id) && b.addedByGuest
+  );
+  const mergedExpenses = [...remoteGuestBills, ...(localDoc.expenses || [])].slice(0, 150);
+
+  const mergedPaidKeys = Array.from(
+    new Set([...(localDoc.paidTransferKeys || [])])
+  ).slice(0, 200);
+  const paidSet = new Set(mergedPaidKeys);
+
+  const mergedFlaggedKeys = Array.from(
+    new Set([
+      ...(localDoc.guestFlaggedTransferKeys || []),
+      ...(remoteDoc.guestFlaggedTransferKeys || []),
+    ])
+  )
+    .filter((k) => {
+      const base = k.split('#')[0];
+      return !paidSet.has(k) && !paidSet.has(base);
+    })
+    .slice(0, 200);
+
+  const nextUpdatedAt = Math.max(Date.now(), (remoteDoc.updatedAt || 0) + 1);
+
+  return stripUndefined({
+    ...localDoc,
+    expenses: mergedExpenses,
+    paidTransferKeys: mergedPaidKeys,
+    guestFlaggedTransferKeys: mergedFlaggedKeys,
+    updatedAt: nextUpdatedAt,
+  });
+}
+
 export function buildTripDocument(
   group: Group,
   state: PinguState,
@@ -103,32 +206,40 @@ export function buildTripDocument(
   const members = state.friends
     .filter((f) => group.memberIds.includes(f.id))
     .slice(0, 30)
-    .map((f) => ({ id: f.id, name: f.name, upiId: f.upiId }));
+    .map((f) => ({
+      id: String(f.id || '').slice(0, 80),
+      name: String(f.name || 'Member').slice(0, 80),
+      upiId: String(f.upiId || '').slice(0, 120),
+    }))
+    .filter((f) => f.id.length > 0);
 
   const expenses = state.bills
     .filter((b) => b.groupId === group.id)
-    .slice(0, 150);
+    .slice(0, 150)
+    .map((b) => stripUndefined(b));
   const paidTransferKeys = state.paidTransferKeys
-    .filter((k) => k.startsWith(`${group.id}:`))
+    .filter((k) => typeof k === 'string' && k.startsWith(`${group.id}:`))
     .slice(0, 200);
   const guestFlaggedTransferKeys = state.guestFlaggedTransferKeys
-    .filter((k) => k.startsWith(`${group.id}:`))
+    .filter((k) => typeof k === 'string' && k.startsWith(`${group.id}:`))
     .slice(0, 200);
 
   const serverMeta = knownServerTripMeta.get(group.id);
   const updatedAt = Math.max(Date.now(), (serverMeta?.lastUpdatedAt || 0) + 1);
+  const safeName = (group.name || 'Trip').trim().slice(0, 80) || 'Trip';
+  const safeIcon = (group.icon || 'receipt_long').trim().slice(0, 40) || 'receipt_long';
 
-  return {
+  return stripUndefined({
     tripId: group.id,
     organizerUid: (group.organizerUid || organizerUid).slice(0, 128),
-    name: (group.name || 'Trip').slice(0, 80),
-    icon: (group.icon || 'receipt_long').slice(0, 40),
+    name: safeName,
+    icon: safeIcon,
     updatedAt,
     friends: members,
     expenses,
     paidTransferKeys,
     guestFlaggedTransferKeys,
-  };
+  });
 }
 
 function saveLocalLiveCache(tripDoc: FirestoreTripDoc) {
@@ -154,23 +265,27 @@ export function readLocalLiveCache(tripId: string): FirestoreTripDoc | null {
 }
 
 function isPermissionError(error: unknown): boolean {
+  const code = getFirestoreErrorCode(error);
   const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-  return msg.includes('permission') || msg.includes('insufficient');
+  return code === 'permission-denied' || msg.includes('permission') || msg.includes('insufficient');
 }
 
 export async function syncTripDocument(
   group: Group,
-  state: PinguState
+  state: PinguState,
+  options?: { mergeRemoteFirst?: boolean }
 ): Promise<{
   mode: 'firestore' | 'local-preview';
   syncedAt: number;
   organizerUid: string;
+  ownerMismatch?: boolean;
+  mergedRemoteDoc?: FirestoreTripDoc;
   reason?: string;
 }> {
   // Silent Anonymous Auth ensures organizerUid is always available when syncing live trips
   const uid = await ensureAnonymousAuth();
   const effectiveUid = group.organizerUid || uid || 'local-device';
-  const tripDoc = buildTripDocument(group, state, effectiveUid);
+  let tripDoc = buildTripDocument(group, state, effectiveUid);
   saveLocalLiveCache(tripDoc);
 
   const db = getDb();
@@ -191,63 +306,119 @@ export async function syncTripDocument(
     };
   }
 
-  const storedOwnerUid =
-    group.organizerUid && group.organizerUid !== 'local-device'
-      ? group.organizerUid
-      : '';
+  let remoteDoc: FirestoreTripDoc | null = null;
+  const shouldCheckRemote =
+    Boolean(options?.mergeRemoteFirst) || !knownServerTripMeta.has(tripDoc.tripId);
+
+  if (shouldCheckRemote) {
+    try {
+      const snap = await getDoc(doc(db, 'trips', tripDoc.tripId));
+      if (snap.exists()) {
+        remoteDoc = snap.data() as FirestoreTripDoc;
+        if (remoteDoc?.organizerUid && remoteDoc?.updatedAt) {
+          knownServerTripMeta.set(tripDoc.tripId, {
+            organizerUid: remoteDoc.organizerUid,
+            lastUpdatedAt: remoteDoc.updatedAt,
+          });
+        }
+      } else {
+        knownServerTripMeta.delete(tripDoc.tripId);
+      }
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.warn('Pre-publish remote read skipped:', getFirestoreErrorCode(error) || error);
+      }
+    }
+  }
+
   const serverMeta = knownServerTripMeta.get(tripDoc.tripId);
-  const ownerMismatch =
-    (storedOwnerUid && storedOwnerUid !== uid) ||
-    (serverMeta?.organizerUid &&
-      serverMeta.organizerUid !== 'local-device' &&
-      serverMeta.organizerUid !== uid);
-  if (ownerMismatch) {
+  const remoteOwnerUid =
+    remoteDoc?.organizerUid && remoteDoc.organizerUid !== 'local-device'
+      ? remoteDoc.organizerUid
+      : serverMeta?.organizerUid && serverMeta.organizerUid !== 'local-device'
+      ? serverMeta.organizerUid
+      : '';
+
+  if (remoteOwnerUid && remoteOwnerUid !== uid) {
     return {
       mode: 'local-preview',
       syncedAt: tripDoc.updatedAt,
-      organizerUid: storedOwnerUid || serverMeta?.organizerUid || '',
-      reason: 'Only the original organizer account can update this live link.',
+      organizerUid: remoteOwnerUid,
+      ownerMismatch: true,
+      reason:
+        'This live link belongs to a different account session. Sign in with that account or create a fresh live link.',
     };
   }
 
-  // Ensure the published document carries the active authenticated UID, not 'local-device'.
+  // If the doc already exists remotely, merge guest additions & payment flags BEFORE writing
+  // so cold-boot organizer syncs never wipe out friend updates.
+  let mergedRemoteDoc: FirestoreTripDoc | undefined;
+  if (remoteDoc) {
+    const localBillIds = new Set((tripDoc.expenses || []).map((b) => b.id));
+    const hasNewRemoteGuestBills = (remoteDoc.expenses || []).some(
+      (b) => b && b.id && !localBillIds.has(b.id) && b.addedByGuest
+    );
+    const paidSet = new Set(tripDoc.paidTransferKeys || []);
+    const localFlagSet = new Set(tripDoc.guestFlaggedTransferKeys || []);
+    const hasNewRemoteFlags = (remoteDoc.guestFlaggedTransferKeys || []).some((k) => {
+      const base = k.split('#')[0];
+      return !paidSet.has(k) && !paidSet.has(base) && !localFlagSet.has(k);
+    });
+
+    tripDoc = mergeTripDocsForPublish(tripDoc, remoteDoc);
+    if (hasNewRemoteGuestBills || hasNewRemoteFlags) {
+      mergedRemoteDoc = tripDoc;
+    }
+  }
+
+  // Ensure the published document carries the active authenticated UID, not 'local-device' or stale UID
+  // when creating a fresh server doc.
   tripDoc.organizerUid = uid.slice(0, 128);
+  tripDoc.updatedAt = Math.max(Date.now(), (serverMeta?.lastUpdatedAt || 0) + 1, tripDoc.updatedAt);
 
   try {
-    await setDoc(doc(db, 'trips', tripDoc.tripId), tripDoc);
+    await setDoc(doc(db, 'trips', tripDoc.tripId), stripUndefined(tripDoc));
     knownServerTripMeta.set(tripDoc.tripId, {
       organizerUid: tripDoc.organizerUid,
       lastUpdatedAt: tripDoc.updatedAt,
     });
+    saveLocalLiveCache(tripDoc);
     return {
       mode: 'firestore',
       syncedAt: tripDoc.updatedAt,
       organizerUid: tripDoc.organizerUid,
+      mergedRemoteDoc,
     };
   } catch (error) {
-    if (isPermissionError(error)) {
-      return {
-        mode: 'local-preview',
-        syncedAt: tripDoc.updatedAt,
-        organizerUid: tripDoc.organizerUid,
-        reason: 'Permission denied while publishing live trip.',
-      };
+    if (import.meta.env.DEV) {
+      console.error('Live trip publish failed:', getFirestoreErrorCode(error), error);
     }
     return {
       mode: 'local-preview',
       syncedAt: tripDoc.updatedAt,
       organizerUid: tripDoc.organizerUid,
-      reason: 'Could not reach cloud right now. Check internet and tap Retry.',
+      ownerMismatch: isPermissionError(error) && Boolean(remoteOwnerUid && remoteOwnerUid !== uid),
+      reason: describeFirestoreError(
+        error,
+        'Could not reach cloud right now. Check internet and tap Retry.'
+      ),
     };
   }
 }
 
-export async function fetchTripDocument(
+export type FetchTripResult =
+  | { status: 'ok'; source: 'cloud' | 'cache'; doc: FirestoreTripDoc }
+  | { status: 'not-found' }
+  | { status: 'error'; reason: string };
+
+export async function fetchTripDocumentWithStatus(
   tripId: string
-): Promise<FirestoreTripDoc | null> {
+): Promise<FetchTripResult> {
   const db = getDb();
+  if (!tripId || !/^[a-zA-Z0-9_-]{6,64}$/.test(tripId)) {
+    return { status: 'not-found' };
+  }
   if (db) {
-    const docPath = `trips/${tripId}`;
     try {
       const snap = await getDoc(doc(db, 'trips', tripId));
       if (snap.exists()) {
@@ -259,16 +430,35 @@ export async function fetchTripDocument(
           });
         }
         saveLocalLiveCache(data);
-        return data;
+        return { status: 'ok', source: 'cloud', doc: data };
       }
+      return { status: 'not-found' };
     } catch (error) {
-      if (isPermissionError(error)) {
-        handleFirestoreError(error, OperationType.GET, docPath);
+      const cached = readLocalLiveCache(tripId);
+      if (cached) {
+        return { status: 'ok', source: 'cache', doc: cached };
       }
-      // Fallback to local live cache when offline
+      return {
+        status: 'error',
+        reason: describeFirestoreError(
+          error,
+          'Could not reach the live trip right now. Check your internet and tap Retry.'
+        ),
+      };
     }
   }
-  return readLocalLiveCache(tripId);
+  const cached = readLocalLiveCache(tripId);
+  if (cached) {
+    return { status: 'ok', source: 'cache', doc: cached };
+  }
+  return { status: 'error', reason: 'Cloud sync is unavailable on this build.' };
+}
+
+export async function fetchTripDocument(
+  tripId: string
+): Promise<FirestoreTripDoc | null> {
+  const res = await fetchTripDocumentWithStatus(tripId);
+  return res.status === 'ok' ? res.doc : null;
 }
 
 /**
@@ -309,75 +499,142 @@ export async function fetchOrganizerTrips(
   }
 }
 
+export interface GuestWriteResult {
+  ok: boolean;
+  error?: string;
+  updatedAt?: number;
+}
+
 /**
  * Unauthenticated guest write (Action 2 in firestore.rules):
  * Appends a single expense and advances `updatedAt` monotonically.
+ * Retries once after refreshing `updatedAt` if another update raced ahead.
  */
 export async function submitGuestExpense(
   tripId: string,
   bill: Bill,
   knownUpdatedAt = 0
-): Promise<boolean> {
+): Promise<GuestWriteResult> {
   const db = getDb();
-  if (!db || !tripId) return false;
+  if (!db || !tripId) {
+    return { ok: false, error: 'Cloud sync is unavailable on this build.' };
+  }
 
-  const serverMeta = knownServerTripMeta.get(tripId);
-  const nextUpdatedAt = Math.max(
-    Date.now(),
-    (serverMeta?.lastUpdatedAt || knownUpdatedAt || 0) + 1
-  );
-
-  try {
+  const cleanBill = stripUndefined(bill);
+  const runWrite = async (baseUpdatedAt: number): Promise<number> => {
+    const nextUpdatedAt = Math.max(Date.now(), baseUpdatedAt + 1);
     await updateDoc(doc(db, 'trips', tripId), {
-      expenses: arrayUnion(bill),
+      expenses: arrayUnion(cleanBill),
       updatedAt: nextUpdatedAt,
     });
-    if (serverMeta) {
+    return nextUpdatedAt;
+  };
+
+  const serverMeta = knownServerTripMeta.get(tripId);
+  const initialBase = Math.max(serverMeta?.lastUpdatedAt || 0, knownUpdatedAt || 0);
+
+  try {
+    const nextUpdatedAt = await runWrite(initialBase);
+    knownServerTripMeta.set(tripId, {
+      organizerUid: serverMeta?.organizerUid || '',
+      lastUpdatedAt: nextUpdatedAt,
+    });
+    return { ok: true, updatedAt: nextUpdatedAt };
+  } catch (error) {
+    // Retry once after fetching latest server `updatedAt` (handles clock skew / concurrent guest write)
+    try {
+      const snap = await getDoc(doc(db, 'trips', tripId));
+      if (!snap.exists()) {
+        return {
+          ok: false,
+          error: 'This live trip is no longer online. Ask the organizer to turn on Share Live Web Link.',
+        };
+      }
+      const fresh = snap.data() as FirestoreTripDoc;
+      const freshUpdatedAt = fresh.updatedAt || 0;
+      const nextUpdatedAt = await runWrite(Math.max(initialBase, freshUpdatedAt));
       knownServerTripMeta.set(tripId, {
-        ...serverMeta,
+        organizerUid: fresh.organizerUid || serverMeta?.organizerUid || '',
         lastUpdatedAt: nextUpdatedAt,
       });
+      return { ok: true, updatedAt: nextUpdatedAt };
+    } catch (retryError) {
+      if (import.meta.env.DEV) {
+        console.warn('Could not sync guest expense to Firestore:', getFirestoreErrorCode(retryError), error, retryError);
+      }
+      return {
+        ok: false,
+        error: describeFirestoreError(
+          retryError,
+          'Could not save expense to live trip right now. Check internet and try again.'
+        ),
+      };
     }
-    return true;
-  } catch (error) {
-    console.warn('Could not sync guest expense to Firestore:', error);
-    return false;
   }
 }
 
 /**
  * Unauthenticated guest write (Action 3 in firestore.rules):
  * Flags a transfer as paid ("I Paid") and advances `updatedAt` monotonically.
+ * Retries once after refreshing `updatedAt` if another update raced ahead.
  */
 export async function submitGuestFlagPaid(
   tripId: string,
   transferKey: string,
   knownUpdatedAt = 0
-): Promise<boolean> {
+): Promise<GuestWriteResult> {
   const db = getDb();
-  if (!db || !tripId || !transferKey) return false;
+  if (!db || !tripId || !transferKey) {
+    return { ok: false, error: 'Cloud sync is unavailable on this build.' };
+  }
 
-  const serverMeta = knownServerTripMeta.get(tripId);
-  const nextUpdatedAt = Math.max(
-    Date.now(),
-    (serverMeta?.lastUpdatedAt || knownUpdatedAt || 0) + 1
-  );
-
-  try {
+  const runWrite = async (baseUpdatedAt: number): Promise<number> => {
+    const nextUpdatedAt = Math.max(Date.now(), baseUpdatedAt + 1);
     await updateDoc(doc(db, 'trips', tripId), {
       guestFlaggedTransferKeys: arrayUnion(transferKey),
       updatedAt: nextUpdatedAt,
     });
-    if (serverMeta) {
+    return nextUpdatedAt;
+  };
+
+  const serverMeta = knownServerTripMeta.get(tripId);
+  const initialBase = Math.max(serverMeta?.lastUpdatedAt || 0, knownUpdatedAt || 0);
+
+  try {
+    const nextUpdatedAt = await runWrite(initialBase);
+    knownServerTripMeta.set(tripId, {
+      organizerUid: serverMeta?.organizerUid || '',
+      lastUpdatedAt: nextUpdatedAt,
+    });
+    return { ok: true, updatedAt: nextUpdatedAt };
+  } catch (error) {
+    try {
+      const snap = await getDoc(doc(db, 'trips', tripId));
+      if (!snap.exists()) {
+        return {
+          ok: false,
+          error: 'This live trip is no longer online. Ask the organizer to turn on Share Live Web Link.',
+        };
+      }
+      const fresh = snap.data() as FirestoreTripDoc;
+      const nextUpdatedAt = await runWrite(Math.max(initialBase, fresh.updatedAt || 0));
       knownServerTripMeta.set(tripId, {
-        ...serverMeta,
+        organizerUid: fresh.organizerUid || serverMeta?.organizerUid || '',
         lastUpdatedAt: nextUpdatedAt,
       });
+      return { ok: true, updatedAt: nextUpdatedAt };
+    } catch (retryError) {
+      if (import.meta.env.DEV) {
+        console.warn('Could not sync guest payment flag to Firestore:', getFirestoreErrorCode(retryError), error, retryError);
+      }
+      return {
+        ok: false,
+        error: describeFirestoreError(
+          retryError,
+          'Could not notify organizer right now. Check internet and try again.'
+        ),
+      };
     }
-    return true;
-  } catch (error) {
-    console.warn('Could not sync guest payment flag to Firestore:', error);
-    return false;
   }
 }
 
@@ -431,7 +688,8 @@ export async function deleteAllOrganizerCloudTrips(
  */
 export function subscribeToTripDocument(
   tripId: string,
-  onUpdate: (docData: FirestoreTripDoc) => void
+  onUpdate: (docData: FirestoreTripDoc) => void,
+  onError?: (reason: string) => void
 ): () => void {
   const db = getDb();
   if (!db || !tripId || !/^[a-zA-Z0-9_-]{6,64}$/.test(tripId)) {
@@ -453,8 +711,14 @@ export function subscribeToTripDocument(
     },
     (error) => {
       if (import.meta.env.DEV) {
-        console.warn('Live trip listener paused:', error?.message || error);
+        console.warn('Live trip listener paused:', getFirestoreErrorCode(error), error?.message || error);
       }
+      onError?.(
+        describeFirestoreError(
+          error,
+          'Live updates paused — check your connection.'
+        )
+      );
     }
   );
 }

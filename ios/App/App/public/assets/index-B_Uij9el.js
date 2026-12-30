@@ -12432,7 +12432,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 		return baseModule().catch(handlePreloadError);
 	});
 };
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-BcRwg0eF.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-npwY3ttq.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 /**
 * Google AdMob Configuration — Pingu: Easy Bill & UPI Split
@@ -13197,7 +13197,7 @@ async function scanReceiptImageLocally(imageFile) {
 	const timeoutMs = 14e3;
 	let worker = null;
 	try {
-		const createWorker = (await __vitePreload(() => import("./src-Cy_a5EKF.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1)), [])).createWorker;
+		const createWorker = (await __vitePreload(() => import("./src-xfWZSEsb.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1)), [])).createWorker;
 		const ocrPromise = (async () => {
 			worker = await createWorker("eng");
 			const result = await worker.recognize(imageFile);
@@ -14843,7 +14843,7 @@ function AddSplitBill({ state, initialEntryMode, initialGroupId, editingBill, on
 		paidBy,
 		splitMode,
 		entryMode,
-		ocrConfidence: entryMode === "ocr" ? ocrConfidence : void 0,
+		...entryMode === "ocr" ? { ocrConfidence } : {},
 		items,
 		subtotal: activeSubtotal,
 		taxAndFee,
@@ -15114,7 +15114,7 @@ function AddSplitBill({ state, initialEntryMode, initialGroupId, editingBill, on
 			paidBy,
 			splitMode,
 			entryMode,
-			ocrConfidence: entryMode === "ocr" ? ocrConfidence : void 0,
+			...entryMode === "ocr" ? { ocrConfidence } : {},
 			items,
 			subtotal: activeSubtotal,
 			taxAndFee,
@@ -17262,7 +17262,7 @@ function ExpenseDetailDashboard({ state, billId, onBack, onEditBill, onTogglePai
 	});
 }
 // src/components/GuestTripPreview.tsx
-function GuestTripPreview({ state, groupId, isLoading = false, onExitPreview, onGoHome, onRetrySync, onGuestAddExpense, onGuestFlagPaid }) {
+function GuestTripPreview({ state, groupId, isLoading = false, loadError = "", onExitPreview, onGoHome, onRetrySync, onGuestAddExpense, onGuestFlagPaid }) {
 	const group = state.groups.find((g) => g.id === groupId);
 	const safeGroup = group || {
 		id: groupId,
@@ -17370,7 +17370,7 @@ function GuestTripPreview({ state, groupId, isLoading = false, onExitPreview, on
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "font-body text-xs text-on-surface-muted max-w-xs leading-relaxed",
-					children: syncMessage || "This link may still be saved only on the organizer phone, Share Live Web Link may be off, or your connection is offline."
+					children: syncMessage || loadError || "This link may still be saved only on the organizer phone, Share Live Web Link may be off, or your connection is offline."
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "w-full max-w-xs bg-surface-container border border-outline rounded-2xl px-3 py-2 flex items-center justify-between gap-2",
@@ -28457,6 +28457,15 @@ function createGoogleProvider() {
 	provider.setCustomParameters({ prompt: "select_account" });
 	return provider;
 }
+function formatGoogleAuthError(error, fallback) {
+	const code = getErrorCode(error);
+	if (code === "auth/unauthorized-domain") return "This app domain is not authorized in Firebase Authentication yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.";
+	if (code === "auth/operation-not-allowed" || code === "auth/admin-restricted-operation") return "Google Sign-In is disabled in Firebase Console. Enable it under Authentication → Sign-in method.";
+	if (code === "auth/network-request-failed") return "No internet connection right now. Please check your connection and try again.";
+	if (code === "auth/too-many-requests") return "Too many sign-in attempts right now. Please wait a minute and try again.";
+	if (code === "auth/web-storage-unsupported") return "Browser storage is blocked. Allow cookies/site data to sign in with Google.";
+	return error instanceof Error ? error.message : fallback;
+}
 /**
 * Upgrades the current anonymous UID via `linkWithPopup` so existing live trips keep
 * their `organizerUid`, or signs in directly if not yet authenticated.
@@ -28493,13 +28502,13 @@ async function linkOrSignInWithGoogle() {
 		} catch (redirectError) {
 			return {
 				status: "error",
-				message: redirectError instanceof Error ? redirectError.message : "Popup blocked. Please allow popups to link Google."
+				message: formatGoogleAuthError(redirectError, "Popup blocked. Please allow popups to link Google.")
 			};
 		}
 		if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return { status: "cancelled" };
 		return {
 			status: "error",
-			message: error instanceof Error ? error.message : "Could not link Google account right now."
+			message: formatGoogleAuthError(error, "Could not link Google account right now.")
 		};
 	}
 	try {
@@ -28515,13 +28524,13 @@ async function linkOrSignInWithGoogle() {
 		} catch (redirectError) {
 			return {
 				status: "error",
-				message: redirectError instanceof Error ? redirectError.message : "Popup blocked. Please allow popups to sign in with Google."
+				message: formatGoogleAuthError(redirectError, "Popup blocked. Please allow popups to sign in with Google.")
 			};
 		}
 		if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return { status: "cancelled" };
 		return {
 			status: "error",
-			message: error instanceof Error ? error.message : "Could not sign in with Google right now."
+			message: formatGoogleAuthError(error, "Could not sign in with Google right now.")
 		};
 	}
 }
@@ -28590,6 +28599,9 @@ function GoogleBackupCard({ authUser, onSyncNow, onDeleteCloudAccount, onNotify,
 	const [confirmDelete, setConfirmDelete] = import_react.useState(false);
 	const [conflictState, setConflictState] = import_react.useState(null);
 	const [inlineError, setInlineError] = import_react.useState("");
+	const [avatarFailed, setAvatarFailed] = import_react.useState(false);
+	const accountDisplayName = authUser.displayName?.trim() || (authUser.email ? authUser.email.split("@")[0] : "") || "Google User";
+	const accountInitial = accountDisplayName.charAt(0).toUpperCase() || "G";
 	const handleGoogleTap = async () => {
 		setBusy(true);
 		setInlineError("");
@@ -28781,17 +28793,32 @@ function GoogleBackupCard({ authUser, onSyncNow, onDeleteCloudAccount, onNotify,
 				})]
 			}),
 			authUser.isGoogleLinked ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
-				/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-					className: "font-body text-xs text-outline leading-relaxed",
-					children: [
-						"Signed in as",
-						" ",
-						/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
-							className: "text-on-charcoal",
-							children: authUser.email || authUser.displayName || "Google User"
-						}),
-						". Live trips stay backed up across devices."
-					]
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center gap-2.5 p-2.5 rounded-2xl bg-surface-container/10 border border-outline/20",
+					children: [authUser.photoURL && !avatarFailed ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+						src: authUser.photoURL,
+						alt: accountDisplayName,
+						referrerPolicy: "no-referrer",
+						onError: () => setAvatarFailed(true),
+						className: "w-10 h-10 rounded-full object-cover border border-electric-lime/70 shrink-0"
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						"aria-hidden": "true",
+						className: "w-10 h-10 rounded-full bg-electric-lime text-on-electric-lime font-headline text-sm font-extrabold flex items-center justify-center shrink-0",
+						children: accountInitial
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "min-w-0 flex-1",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-title text-sm font-bold text-on-charcoal truncate",
+							children: accountDisplayName
+						}), authUser.email && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-body text-[11px] text-outline truncate",
+							children: authUser.email
+						})]
+					})]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+					className: "font-body text-[11px] text-outline leading-relaxed",
+					children: "Your live trips stay backed up and synced across devices."
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "grid grid-cols-2 gap-2",
@@ -28922,7 +28949,8 @@ var CLAY_CLASSES = {
 		iconText: "text-success"
 	}
 };
-function HomeDashboard({ state, authUser, onOpenAddBill, onOpenGroupSettlement, onOpenGroupsTab, onOpenNewTrip, onOpenAutoSettle, onOpenTuneSettings, onOpenDashboard, onOpenPersonalDashboard, onOpenTutorial, dashboardUnlocked, onSyncCloudTrips, onDismissBackupNudge, onNotify }) {
+function HomeDashboard({ state, authUser, onOpenAddBill, onOpenGroupSettlement, onOpenGroupsTab, onOpenNewTrip, onOpenAutoSettle, onOpenTuneSettings, onOpenSettings, onOpenDashboard, onOpenPersonalDashboard, onOpenTutorial, dashboardUnlocked, onSyncCloudTrips, onDismissBackupNudge, onNotify }) {
+	const [avatarFailed, setAvatarFailed] = import_react.useState(false);
 	const groupSummaries = state.groups.map((group) => ({
 		group,
 		settlement: computeGroupSettlement(group, state.bills, state.friends, state.paidTransferKeys, state.guestFlaggedTransferKeys)
@@ -28937,7 +28965,10 @@ function HomeDashboard({ state, authUser, onOpenAddBill, onOpenGroupSettlement, 
 	const showPostSettlementNudge = settledGroupsCount > 0 && !authUser.isGoogleLinked && !state.settings.backupNudgeDismissed;
 	const visibleGroups = groupSummaries.slice(0, showPostSettlementNudge ? 1 : 2);
 	const friendLookup = (id) => state.friends.find((f) => f.id === id);
-	const greetingName = state.settings.userName && state.settings.userName !== "You" ? state.settings.userName : "there";
+	const googleFirstName = authUser.displayName?.trim().split(/\s+/)[0] || "";
+	const emailPrefix = authUser.email ? authUser.email.split("@")[0] : "";
+	const greetingName = state.settings.userName && state.settings.userName !== "You" ? state.settings.userName : googleFirstName || emailPrefix || "there";
+	const accountInitial = (googleFirstName || emailPrefix || "P").charAt(0).toUpperCase();
 	const headerMood = state.groups.length === 0 ? "sleepy" : pendingTransfersCount === 0 ? "chillVibes" : "wave";
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "h-full flex flex-col justify-between gap-2.5 overflow-hidden",
@@ -28968,7 +28999,34 @@ function HomeDashboard({ state, authUser, onOpenAddBill, onOpenGroupSettlement, 
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "flex items-center gap-1.5 shrink-0",
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					authUser.isGoogleLinked ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: onOpenSettings,
+						"aria-label": `Signed in as ${authUser.displayName || authUser.email || "Google User"}. Open settings`,
+						title: `${authUser.displayName || "Google User"}${authUser.email ? ` (${authUser.email})` : ""}`,
+						className: "touch-target h-10 pl-1 pr-2.5 rounded-full bg-surface-card border border-outline inline-flex items-center gap-1.5 shrink-0 transition-transform duration-150 active:scale-95 hover:bg-surface-container cursor-pointer max-w-[140px]",
+						children: [
+							authUser.photoURL && !avatarFailed ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+								src: authUser.photoURL,
+								alt: greetingName,
+								referrerPolicy: "no-referrer",
+								onError: () => setAvatarFailed(true),
+								className: "w-7 h-7 rounded-full object-cover border border-lime-deep shrink-0"
+							}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								"aria-hidden": "true",
+								className: "w-7 h-7 rounded-full bg-electric-lime text-on-electric-lime font-headline text-xs font-extrabold flex items-center justify-center shrink-0",
+								children: accountInitial
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "font-label text-[11px] font-bold text-on-surface truncate hidden sm:inline",
+								children: greetingName
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "w-2 h-2 rounded-full bg-success shrink-0 sm:hidden",
+								"aria-hidden": "true"
+							})
+						]
+					}) : /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 						role: "status",
 						className: "hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container font-label text-[11px] font-bold whitespace-nowrap",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
@@ -31242,13 +31300,20 @@ function ActivityView({ state, onOpenGroupSettlement, onOpenDashboard, dashboard
 function SettingsView({ state, authUser, onUpdateSettings, onAddFriend, onRemoveFriend, onSyncCloudTrips, onDeleteCloudAccount, onResetDemoData, onLoadDemoData, onOpenTutorial, onNotify }) {
 	const [section, setSection] = import_react.useState("profile");
 	const [nameDraft, setNameDraft] = import_react.useState(state.settings.userName);
+	const [nameDirty, setNameDirty] = import_react.useState(false);
 	const [upiDraft, setUpiDraft] = import_react.useState(state.settings.userUpiId);
+	const [avatarFailed, setAvatarFailed] = import_react.useState(false);
 	const [friendName, setFriendName] = import_react.useState("");
 	const [friendUpi, setFriendUpi] = import_react.useState("");
 	const [profileError, setProfileError] = import_react.useState("");
 	const [friendError, setFriendError] = import_react.useState("");
 	const [showPrivacyModal, setShowPrivacyModal] = import_react.useState(false);
 	const [confirmClearAll, setConfirmClearAll] = import_react.useState(false);
+	import_react.useEffect(() => {
+		if (!nameDirty) setNameDraft(state.settings.userName);
+	}, [state.settings.userName, nameDirty]);
+	const signedInName = authUser.displayName?.trim() || (state.settings.userName && state.settings.userName !== "You" ? state.settings.userName : "") || (authUser.email ? authUser.email.split("@")[0] : "") || "Google User";
+	const signedInInitial = signedInName.charAt(0).toUpperCase() || "G";
 	const handleSaveProfile = (e) => {
 		e.preventDefault();
 		const cleanName = cleanFriendDisplayName(nameDraft) || "You";
@@ -31266,6 +31331,7 @@ function SettingsView({ state, authUser, onUpdateSettings, onAddFriend, onRemove
 			return;
 		}
 		setProfileError("");
+		setNameDirty(false);
 		onUpdateSettings({
 			userName: cleanName,
 			userUpiId: upiCheck.cleaned
@@ -31342,6 +31408,47 @@ function SettingsView({ state, authUser, onUpdateSettings, onAddFriend, onRemove
 					children: "Split bills freely. Only you need the app."
 				})] }), /* @__PURE__ */ import_jsx_runtime.jsx(PWAInstallButton, { compact: true })]
 			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "bg-surface-card border border-outline rounded-[18px] px-3 py-2 flex items-center justify-between gap-2.5 shrink-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center gap-2.5 min-w-0",
+					children: [authUser.isGoogleLinked && authUser.photoURL && !avatarFailed ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+						src: authUser.photoURL,
+						alt: signedInName,
+						referrerPolicy: "no-referrer",
+						onError: () => setAvatarFailed(true),
+						className: "w-9 h-9 rounded-full object-cover border border-lime-deep shrink-0"
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						"aria-hidden": "true",
+						className: `w-9 h-9 rounded-full font-headline text-sm font-extrabold flex items-center justify-center shrink-0 ${authUser.isGoogleLinked ? "bg-electric-lime text-on-electric-lime" : "bg-surface-container text-on-surface-muted"}`,
+						children: authUser.isGoogleLinked ? signedInInitial : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "material-symbols-outlined text-lg",
+							children: "person"
+						})
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-title text-xs font-bold text-on-surface truncate",
+							children: authUser.isGoogleLinked ? signedInName : state.settings.userName && state.settings.userName !== "You" ? state.settings.userName : "Guest Mode"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-body text-[11px] text-on-surface-muted truncate",
+							children: authUser.isGoogleLinked ? authUser.email || "Signed in with Google" : "Local only — optional Google sign-in"
+						})]
+					})]
+				}), authUser.isGoogleLinked ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold shrink-0",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "material-symbols-outlined text-xs",
+						"aria-hidden": "true",
+						children: "verified"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Signed In" })]
+				}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					onClick: () => setSection("data"),
+					className: "px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[10px] font-bold shrink-0 cursor-pointer",
+					children: "Sign In"
+				})]
+			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				role: "tablist",
 				"aria-label": "Settings sections",
@@ -31391,6 +31498,7 @@ function SettingsView({ state, authUser, onUpdateSettings, onAddFriend, onRemove
 										type: "text",
 										value: nameDraft,
 										onChange: (e) => {
+											setNameDirty(true);
 											setNameDraft(e.target.value);
 											setProfileError("");
 										},
@@ -34389,7 +34497,7 @@ var CARD_THEMES = [
 		footerClass: "text-[#EEF3E0]"
 	}
 ];
-function SmartSettlement({ state, authUser, groupId, onBack, onAddBillToGroup, onEditBill, onDeleteBill, onCloneRecurringBill, onEditGroup, onRenameGroup, onTogglePaid, onToggleLiveSync, liveSyncStatus, onRetryLiveSync, onPullTripUpdates, onSyncCloudTrips, onDismissBackupNudge, onUnlockTheme, onOpenGuestPreview, onOpenDashboard, onOpenExpenseBreakdown, onUpdateFriendUpi, onNotify }) {
+function SmartSettlement({ state, authUser, groupId, onBack, onAddBillToGroup, onEditBill, onDeleteBill, onCloneRecurringBill, onEditGroup, onRenameGroup, onTogglePaid, onToggleLiveSync, liveSyncStatus, onRetryLiveSync, onRegenerateLiveLink, onPullTripUpdates, onSyncCloudTrips, onDismissBackupNudge, onUnlockTheme, onOpenGuestPreview, onOpenDashboard, onOpenExpenseBreakdown, onUpdateFriendUpi, onNotify }) {
 	const group = state.groups.find((g) => g.id === groupId) || state.groups[0];
 	const [mobileTab, setMobileTab] = import_react.useState("settle");
 	const [hopKey, setHopKey] = import_react.useState(0);
@@ -35007,22 +35115,33 @@ function SmartSettlement({ state, authUser, groupId, onBack, onAddBillToGroup, o
 									className: "flex flex-col gap-2.5 pt-1",
 									children: [
 										liveSyncStatus?.status !== "synced" && liveSyncStatus?.status !== "syncing" && onRetryLiveSync && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "bg-warning-soft text-on-warning-soft rounded-[14px] px-3 py-2 flex items-center justify-between gap-2 text-xs",
+											className: "bg-warning-soft text-on-warning-soft rounded-[14px] px-3 py-2 flex flex-col gap-2 text-xs",
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "font-medium leading-snug",
 												children: liveSyncStatus?.message || "Not published online yet — tap Publish to upload this link."
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-												type: "button",
-												onClick: async () => {
-													setSyncingNow(true);
-													try {
-														onNotify((await onRetryLiveSync(group.id)).message);
-													} finally {
-														setSyncingNow(false);
-													}
-												},
-												className: "px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[11px] font-bold shrink-0 cursor-pointer",
-												children: liveSyncStatus?.status === "error" ? "Retry" : "Publish"
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "flex items-center gap-1.5 justify-end flex-wrap",
+												children: [liveSyncStatus?.ownerMismatch && onRegenerateLiveLink && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													onClick: () => {
+														triggerHaptic("medium");
+														onRegenerateLiveLink(group.id);
+													},
+													className: "px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold shrink-0 cursor-pointer",
+													children: "New Live Link"
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													onClick: async () => {
+														setSyncingNow(true);
+														try {
+															onNotify((await onRetryLiveSync(group.id)).message);
+														} finally {
+															setSyncingNow(false);
+														}
+													},
+													className: "px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[11px] font-bold shrink-0 cursor-pointer",
+													children: liveSyncStatus?.status === "error" ? "Retry" : "Publish"
+												})]
 											})]
 										}),
 										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -65060,28 +65179,83 @@ function getDb() {
 	if (!cachedDb) cachedDb = firebaseConfig.firestoreDatabaseId ? getFirestore(app, firebaseConfig.firestoreDatabaseId) : getFirestore(app);
 	return cachedDb;
 }
+/**
+* Recursively removes `undefined` object properties (and replaces non-finite numbers)
+* so Firestore SDK never throws `Unsupported field value: undefined`.
+*/
+function stripUndefined(value) {
+	if (Array.isArray(value)) return value.filter((item) => item !== void 0).map((item) => stripUndefined(item));
+	if (value !== null && typeof value === "object") {
+		const out = {};
+		for (const [k, v] of Object.entries(value)) {
+			if (v === void 0) continue;
+			if (typeof v === "number" && !Number.isFinite(v)) {
+				out[k] = 0;
+				continue;
+			}
+			out[k] = stripUndefined(v);
+		}
+		return out;
+	}
+	return value;
+}
+function getFirestoreErrorCode(error) {
+	if (typeof error === "object" && error !== null && "code" in error) return String(error.code || "").toLowerCase();
+	return "";
+}
+function describeFirestoreError(error, fallback) {
+	const code = getFirestoreErrorCode(error);
+	const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+	if (code === "permission-denied" || msg.includes("permission") || msg.includes("insufficient")) return "Permission denied by cloud rules. Make sure this trip belongs to your signed-in account.";
+	if (code === "unauthenticated" || msg.includes("unauthenticated")) return "Live sync session expired. Tap Retry to reconnect.";
+	if (code === "invalid-argument" || msg.includes("unsupported field value")) return "One of the trip fields could not be synced. Tap Retry after checking bill details.";
+	if (code === "resource-exhausted" || msg.includes("quota")) return "Cloud sync quota reached for today. Your data stays safe on this device.";
+	if (code === "failed-precondition") return "Cloud database setup is incomplete. Check Firebase Firestore rules/database.";
+	if (code === "unavailable" || code === "deadline-exceeded" || msg.includes("offline") || msg.includes("network") || msg.includes("failed to fetch")) return "No internet connection to reach cloud right now. Check connection and tap Retry.";
+	return fallback;
+}
+function mergeTripDocsForPublish(localDoc, remoteDoc) {
+	const localBillIds = new Set((localDoc.expenses || []).map((b) => b.id));
+	const mergedExpenses = [...(remoteDoc.expenses || []).filter((b) => b && b.id && !localBillIds.has(b.id) && b.addedByGuest), ...localDoc.expenses || []].slice(0, 150);
+	const mergedPaidKeys = Array.from(/* @__PURE__ */ new Set([...localDoc.paidTransferKeys || []])).slice(0, 200);
+	const paidSet = new Set(mergedPaidKeys);
+	const mergedFlaggedKeys = Array.from(/* @__PURE__ */ new Set([...localDoc.guestFlaggedTransferKeys || [], ...remoteDoc.guestFlaggedTransferKeys || []])).filter((k) => {
+		const base = k.split("#")[0];
+		return !paidSet.has(k) && !paidSet.has(base);
+	}).slice(0, 200);
+	const nextUpdatedAt = Math.max(Date.now(), (remoteDoc.updatedAt || 0) + 1);
+	return stripUndefined({
+		...localDoc,
+		expenses: mergedExpenses,
+		paidTransferKeys: mergedPaidKeys,
+		guestFlaggedTransferKeys: mergedFlaggedKeys,
+		updatedAt: nextUpdatedAt
+	});
+}
 function buildTripDocument(group, state, organizerUid) {
 	const members = state.friends.filter((f) => group.memberIds.includes(f.id)).slice(0, 30).map((f) => ({
-		id: f.id,
-		name: f.name,
-		upiId: f.upiId
-	}));
-	const expenses = state.bills.filter((b) => b.groupId === group.id).slice(0, 150);
-	const paidTransferKeys = state.paidTransferKeys.filter((k) => k.startsWith(`${group.id}:`)).slice(0, 200);
-	const guestFlaggedTransferKeys = state.guestFlaggedTransferKeys.filter((k) => k.startsWith(`${group.id}:`)).slice(0, 200);
+		id: String(f.id || "").slice(0, 80),
+		name: String(f.name || "Member").slice(0, 80),
+		upiId: String(f.upiId || "").slice(0, 120)
+	})).filter((f) => f.id.length > 0);
+	const expenses = state.bills.filter((b) => b.groupId === group.id).slice(0, 150).map((b) => stripUndefined(b));
+	const paidTransferKeys = state.paidTransferKeys.filter((k) => typeof k === "string" && k.startsWith(`${group.id}:`)).slice(0, 200);
+	const guestFlaggedTransferKeys = state.guestFlaggedTransferKeys.filter((k) => typeof k === "string" && k.startsWith(`${group.id}:`)).slice(0, 200);
 	const serverMeta = knownServerTripMeta.get(group.id);
 	const updatedAt = Math.max(Date.now(), (serverMeta?.lastUpdatedAt || 0) + 1);
-	return {
+	const safeName = (group.name || "Trip").trim().slice(0, 80) || "Trip";
+	const safeIcon = (group.icon || "receipt_long").trim().slice(0, 40) || "receipt_long";
+	return stripUndefined({
 		tripId: group.id,
 		organizerUid: (group.organizerUid || organizerUid).slice(0, 128),
-		name: (group.name || "Trip").slice(0, 80),
-		icon: (group.icon || "receipt_long").slice(0, 40),
+		name: safeName,
+		icon: safeIcon,
 		updatedAt,
 		friends: members,
 		expenses,
 		paidTransferKeys,
 		guestFlaggedTransferKeys
-	};
+	});
 }
 function saveLocalLiveCache(tripDoc) {
 	try {
@@ -65101,12 +65275,13 @@ function readLocalLiveCache(tripId) {
 	}
 }
 function isPermissionError(error) {
+	const code = getFirestoreErrorCode(error);
 	const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-	return msg.includes("permission") || msg.includes("insufficient");
+	return code === "permission-denied" || msg.includes("permission") || msg.includes("insufficient");
 }
-async function syncTripDocument(group, state) {
+async function syncTripDocument(group, state, options) {
 	const uid = await ensureAnonymousAuth();
-	const tripDoc = buildTripDocument(group, state, group.organizerUid || uid || "local-device");
+	let tripDoc = buildTripDocument(group, state, group.organizerUid || uid || "local-device");
 	saveLocalLiveCache(tripDoc);
 	const db = getDb();
 	if (!db) return {
@@ -65121,61 +65296,109 @@ async function syncTripDocument(group, state) {
 		organizerUid: tripDoc.organizerUid,
 		reason: getLastAnonAuthError() || "Could not start live sync session. Check connection."
 	};
-	const storedOwnerUid = group.organizerUid && group.organizerUid !== "local-device" ? group.organizerUid : "";
+	let remoteDoc = null;
+	if (Boolean(options?.mergeRemoteFirst) || !knownServerTripMeta.has(tripDoc.tripId)) try {
+		const snap = await getDoc(Ye(db, "trips", tripDoc.tripId));
+		if (snap.exists()) {
+			remoteDoc = snap.data();
+			if (remoteDoc?.organizerUid && remoteDoc?.updatedAt) knownServerTripMeta.set(tripDoc.tripId, {
+				organizerUid: remoteDoc.organizerUid,
+				lastUpdatedAt: remoteDoc.updatedAt
+			});
+		} else knownServerTripMeta.delete(tripDoc.tripId);
+	} catch (error) {}
 	const serverMeta = knownServerTripMeta.get(tripDoc.tripId);
-	if (storedOwnerUid && storedOwnerUid !== uid || serverMeta?.organizerUid && serverMeta.organizerUid !== "local-device" && serverMeta.organizerUid !== uid) return {
+	const remoteOwnerUid = remoteDoc?.organizerUid && remoteDoc.organizerUid !== "local-device" ? remoteDoc.organizerUid : serverMeta?.organizerUid && serverMeta.organizerUid !== "local-device" ? serverMeta.organizerUid : "";
+	if (remoteOwnerUid && remoteOwnerUid !== uid) return {
 		mode: "local-preview",
 		syncedAt: tripDoc.updatedAt,
-		organizerUid: storedOwnerUid || serverMeta?.organizerUid || "",
-		reason: "Only the original organizer account can update this live link."
+		organizerUid: remoteOwnerUid,
+		ownerMismatch: true,
+		reason: "This live link belongs to a different account session. Sign in with that account or create a fresh live link."
 	};
+	let mergedRemoteDoc;
+	if (remoteDoc) {
+		const localBillIds = new Set((tripDoc.expenses || []).map((b) => b.id));
+		const hasNewRemoteGuestBills = (remoteDoc.expenses || []).some((b) => b && b.id && !localBillIds.has(b.id) && b.addedByGuest);
+		const paidSet = new Set(tripDoc.paidTransferKeys || []);
+		const localFlagSet = new Set(tripDoc.guestFlaggedTransferKeys || []);
+		const hasNewRemoteFlags = (remoteDoc.guestFlaggedTransferKeys || []).some((k) => {
+			const base = k.split("#")[0];
+			return !paidSet.has(k) && !paidSet.has(base) && !localFlagSet.has(k);
+		});
+		tripDoc = mergeTripDocsForPublish(tripDoc, remoteDoc);
+		if (hasNewRemoteGuestBills || hasNewRemoteFlags) mergedRemoteDoc = tripDoc;
+	}
 	tripDoc.organizerUid = uid.slice(0, 128);
+	tripDoc.updatedAt = Math.max(Date.now(), (serverMeta?.lastUpdatedAt || 0) + 1, tripDoc.updatedAt);
 	try {
-		await setDoc(Ye(db, "trips", tripDoc.tripId), tripDoc);
+		await setDoc(Ye(db, "trips", tripDoc.tripId), stripUndefined(tripDoc));
 		knownServerTripMeta.set(tripDoc.tripId, {
 			organizerUid: tripDoc.organizerUid,
 			lastUpdatedAt: tripDoc.updatedAt
 		});
+		saveLocalLiveCache(tripDoc);
 		return {
 			mode: "firestore",
 			syncedAt: tripDoc.updatedAt,
-			organizerUid: tripDoc.organizerUid
+			organizerUid: tripDoc.organizerUid,
+			mergedRemoteDoc
 		};
 	} catch (error) {
-		if (isPermissionError(error)) return {
-			mode: "local-preview",
-			syncedAt: tripDoc.updatedAt,
-			organizerUid: tripDoc.organizerUid,
-			reason: "Permission denied while publishing live trip."
-		};
 		return {
 			mode: "local-preview",
 			syncedAt: tripDoc.updatedAt,
 			organizerUid: tripDoc.organizerUid,
-			reason: "Could not reach cloud right now. Check internet and tap Retry."
+			ownerMismatch: isPermissionError(error) && Boolean(remoteOwnerUid && remoteOwnerUid !== uid),
+			reason: describeFirestoreError(error, "Could not reach cloud right now. Check internet and tap Retry.")
 		};
 	}
 }
-async function fetchTripDocument(tripId) {
+async function fetchTripDocumentWithStatus(tripId) {
 	const db = getDb();
-	if (db) {
-		const docPath = `trips/${tripId}`;
-		try {
-			const snap = await getDoc(Ye(db, "trips", tripId));
-			if (snap.exists()) {
-				const data = snap.data();
-				if (data.organizerUid && data.updatedAt) knownServerTripMeta.set(tripId, {
-					organizerUid: data.organizerUid,
-					lastUpdatedAt: data.updatedAt
-				});
-				saveLocalLiveCache(data);
-				return data;
-			}
-		} catch (error) {
-			if (isPermissionError(error)) handleFirestoreError(error, "get", docPath);
+	if (!tripId || !/^[a-zA-Z0-9_-]{6,64}$/.test(tripId)) return { status: "not-found" };
+	if (db) try {
+		const snap = await getDoc(Ye(db, "trips", tripId));
+		if (snap.exists()) {
+			const data = snap.data();
+			if (data.organizerUid && data.updatedAt) knownServerTripMeta.set(tripId, {
+				organizerUid: data.organizerUid,
+				lastUpdatedAt: data.updatedAt
+			});
+			saveLocalLiveCache(data);
+			return {
+				status: "ok",
+				source: "cloud",
+				doc: data
+			};
 		}
+		return { status: "not-found" };
+	} catch (error) {
+		const cached = readLocalLiveCache(tripId);
+		if (cached) return {
+			status: "ok",
+			source: "cache",
+			doc: cached
+		};
+		return {
+			status: "error",
+			reason: describeFirestoreError(error, "Could not reach the live trip right now. Check your internet and tap Retry.")
+		};
 	}
-	return readLocalLiveCache(tripId);
+	const cached = readLocalLiveCache(tripId);
+	if (cached) return {
+		status: "ok",
+		source: "cache",
+		doc: cached
+	};
+	return {
+		status: "error",
+		reason: "Cloud sync is unavailable on this build."
+	};
+}
+async function fetchTripDocument(tripId) {
+	const res = await fetchTripDocumentWithStatus(tripId);
+	return res.status === "ok" ? res.doc : null;
 }
 /**
 * Fetches all live trips owned by the authenticated organizer UID
@@ -65207,49 +65430,115 @@ async function fetchOrganizerTrips(organizerUid) {
 /**
 * Unauthenticated guest write (Action 2 in firestore.rules):
 * Appends a single expense and advances `updatedAt` monotonically.
+* Retries once after refreshing `updatedAt` if another update raced ahead.
 */
 async function submitGuestExpense(tripId, bill, knownUpdatedAt = 0) {
 	const db = getDb();
-	if (!db || !tripId) return false;
-	const serverMeta = knownServerTripMeta.get(tripId);
-	const nextUpdatedAt = Math.max(Date.now(), (serverMeta?.lastUpdatedAt || knownUpdatedAt || 0) + 1);
-	try {
+	if (!db || !tripId) return {
+		ok: false,
+		error: "Cloud sync is unavailable on this build."
+	};
+	const cleanBill = stripUndefined(bill);
+	const runWrite = async (baseUpdatedAt) => {
+		const nextUpdatedAt = Math.max(Date.now(), baseUpdatedAt + 1);
 		await updateDoc(Ye(db, "trips", tripId), {
-			expenses: arrayUnion(bill),
+			expenses: arrayUnion(cleanBill),
 			updatedAt: nextUpdatedAt
 		});
-		if (serverMeta) knownServerTripMeta.set(tripId, {
-			...serverMeta,
+		return nextUpdatedAt;
+	};
+	const serverMeta = knownServerTripMeta.get(tripId);
+	const initialBase = Math.max(serverMeta?.lastUpdatedAt || 0, knownUpdatedAt || 0);
+	try {
+		const nextUpdatedAt = await runWrite(initialBase);
+		knownServerTripMeta.set(tripId, {
+			organizerUid: serverMeta?.organizerUid || "",
 			lastUpdatedAt: nextUpdatedAt
 		});
-		return true;
+		return {
+			ok: true,
+			updatedAt: nextUpdatedAt
+		};
 	} catch (error) {
-		console.warn("Could not sync guest expense to Firestore:", error);
-		return false;
+		try {
+			const snap = await getDoc(Ye(db, "trips", tripId));
+			if (!snap.exists()) return {
+				ok: false,
+				error: "This live trip is no longer online. Ask the organizer to turn on Share Live Web Link."
+			};
+			const fresh = snap.data();
+			const freshUpdatedAt = fresh.updatedAt || 0;
+			const nextUpdatedAt = await runWrite(Math.max(initialBase, freshUpdatedAt));
+			knownServerTripMeta.set(tripId, {
+				organizerUid: fresh.organizerUid || serverMeta?.organizerUid || "",
+				lastUpdatedAt: nextUpdatedAt
+			});
+			return {
+				ok: true,
+				updatedAt: nextUpdatedAt
+			};
+		} catch (retryError) {
+			return {
+				ok: false,
+				error: describeFirestoreError(retryError, "Could not save expense to live trip right now. Check internet and try again.")
+			};
+		}
 	}
 }
 /**
 * Unauthenticated guest write (Action 3 in firestore.rules):
 * Flags a transfer as paid ("I Paid") and advances `updatedAt` monotonically.
+* Retries once after refreshing `updatedAt` if another update raced ahead.
 */
 async function submitGuestFlagPaid(tripId, transferKey, knownUpdatedAt = 0) {
 	const db = getDb();
-	if (!db || !tripId || !transferKey) return false;
-	const serverMeta = knownServerTripMeta.get(tripId);
-	const nextUpdatedAt = Math.max(Date.now(), (serverMeta?.lastUpdatedAt || knownUpdatedAt || 0) + 1);
-	try {
+	if (!db || !tripId || !transferKey) return {
+		ok: false,
+		error: "Cloud sync is unavailable on this build."
+	};
+	const runWrite = async (baseUpdatedAt) => {
+		const nextUpdatedAt = Math.max(Date.now(), baseUpdatedAt + 1);
 		await updateDoc(Ye(db, "trips", tripId), {
 			guestFlaggedTransferKeys: arrayUnion(transferKey),
 			updatedAt: nextUpdatedAt
 		});
-		if (serverMeta) knownServerTripMeta.set(tripId, {
-			...serverMeta,
+		return nextUpdatedAt;
+	};
+	const serverMeta = knownServerTripMeta.get(tripId);
+	const initialBase = Math.max(serverMeta?.lastUpdatedAt || 0, knownUpdatedAt || 0);
+	try {
+		const nextUpdatedAt = await runWrite(initialBase);
+		knownServerTripMeta.set(tripId, {
+			organizerUid: serverMeta?.organizerUid || "",
 			lastUpdatedAt: nextUpdatedAt
 		});
-		return true;
+		return {
+			ok: true,
+			updatedAt: nextUpdatedAt
+		};
 	} catch (error) {
-		console.warn("Could not sync guest payment flag to Firestore:", error);
-		return false;
+		try {
+			const snap = await getDoc(Ye(db, "trips", tripId));
+			if (!snap.exists()) return {
+				ok: false,
+				error: "This live trip is no longer online. Ask the organizer to turn on Share Live Web Link."
+			};
+			const fresh = snap.data();
+			const nextUpdatedAt = await runWrite(Math.max(initialBase, fresh.updatedAt || 0));
+			knownServerTripMeta.set(tripId, {
+				organizerUid: fresh.organizerUid || serverMeta?.organizerUid || "",
+				lastUpdatedAt: nextUpdatedAt
+			});
+			return {
+				ok: true,
+				updatedAt: nextUpdatedAt
+			};
+		} catch (retryError) {
+			return {
+				ok: false,
+				error: describeFirestoreError(retryError, "Could not notify organizer right now. Check internet and try again.")
+			};
+		}
 	}
 }
 /**
@@ -65285,7 +65574,7 @@ async function deleteAllOrganizerCloudTrips(organizerUid) {
 * Real-time listener for a single live-shared or joined trip document.
 * Immediately reflects friend expense additions and payment flags while the app is open.
 */
-function subscribeToTripDocument(tripId, onUpdate) {
+function subscribeToTripDocument(tripId, onUpdate, onError) {
 	const db = getDb();
 	if (!db || !tripId || !/^[a-zA-Z0-9_-]{6,64}$/.test(tripId)) return () => {};
 	return onSnapshot(Ye(db, "trips", tripId), (snap) => {
@@ -65298,7 +65587,9 @@ function subscribeToTripDocument(tripId, onUpdate) {
 		});
 		saveLocalLiveCache(data);
 		onUpdate(data);
-	}, (error) => {});
+	}, (error) => {
+		onError?.(describeFirestoreError(error, "Live updates paused — check your connection."));
+	});
 }
 /**
 * Stores a native mobile FCM token strictly under `/users/{uid}/devices/{deviceId}`
@@ -65386,16 +65677,39 @@ function mergeTripDocsIntoState(prev, remoteDocs, currentAuthUid = null) {
 	const existingFriendIds = new Set(nextFriends.map((f) => f.id));
 	const existingBillIds = new Set(nextBills.map((b) => b.id));
 	for (const remoteDoc of remoteDocs) {
-		for (const rf of remoteDoc.friends || []) if (!existingFriendIds.has(rf.id)) {
-			existingFriendIds.add(rf.id);
-			nextFriends.push({
-				id: rf.id,
-				name: rf.name,
-				upiId: rf.upiId || ""
-			});
+		for (const rf of remoteDoc.friends || []) {
+			if (!rf?.id) continue;
+			if (!existingFriendIds.has(rf.id)) {
+				existingFriendIds.add(rf.id);
+				nextFriends.push({
+					id: rf.id,
+					name: rf.name,
+					upiId: rf.upiId || ""
+				});
+				changed = true;
+			}
+		}
+		const newBills = (remoteDoc.expenses || []).filter((exp) => exp && exp.id && !existingBillIds.has(exp.id));
+		if (newBills.length > 0) {
+			newBills.forEach((b) => existingBillIds.add(b.id));
+			nextBills = [...newBills, ...nextBills];
 			changed = true;
 		}
+		let addedFlagForGroup = false;
+		for (const paidKey of remoteDoc.paidTransferKeys || []) if (!nextPaid.includes(paidKey)) {
+			nextPaid.push(paidKey);
+			changed = true;
+		}
+		for (const flagKey of remoteDoc.guestFlaggedTransferKeys || []) {
+			const baseKey = flagKey.split("#")[0];
+			if (!nextPaid.includes(flagKey) && !nextPaid.includes(baseKey) && !nextFlagged.includes(flagKey)) {
+				nextFlagged.push(flagKey);
+				addedFlagForGroup = true;
+				changed = true;
+			}
+		}
 		const groupIdx = nextGroups.findIndex((g) => g.id === remoteDoc.tripId);
+		const isOrganizerOwned = activeUid && remoteDoc.organizerUid === activeUid || nextLiveIds.includes(remoteDoc.tripId);
 		if (groupIdx === -1) {
 			nextGroups = [{
 				id: remoteDoc.tripId,
@@ -65409,33 +65723,52 @@ function mergeTripDocsIntoState(prev, remoteDocs, currentAuthUid = null) {
 				organizerUid: remoteDoc.organizerUid
 			}, ...nextGroups];
 			changed = true;
-		} else if (remoteDoc.organizerUid && !nextGroups[groupIdx].organizerUid) {
-			nextGroups[groupIdx] = {
-				...nextGroups[groupIdx],
-				organizerUid: remoteDoc.organizerUid
-			};
-			changed = true;
-		}
-		const newBills = (remoteDoc.expenses || []).filter((exp) => !existingBillIds.has(exp.id));
-		if (newBills.length > 0) {
-			newBills.forEach((b) => existingBillIds.add(b.id));
-			nextBills = [...newBills, ...nextBills];
-			changed = true;
-		}
-		for (const paidKey of remoteDoc.paidTransferKeys || []) if (!nextPaid.includes(paidKey)) {
-			nextPaid.push(paidKey);
-			changed = true;
-		}
-		for (const flagKey of remoteDoc.guestFlaggedTransferKeys || []) if (!nextPaid.includes(flagKey) && !nextFlagged.includes(flagKey)) {
-			nextFlagged.push(flagKey);
-			changed = true;
+		} else {
+			const existingGroup = nextGroups[groupIdx];
+			let nextGroup = existingGroup;
+			let groupChanged = false;
+			if (remoteDoc.organizerUid && !existingGroup.organizerUid) {
+				nextGroup = {
+					...nextGroup,
+					organizerUid: remoteDoc.organizerUid
+				};
+				groupChanged = true;
+			}
+			if (!isOrganizerOwned && (remoteDoc.updatedAt || 0) > (existingGroup.updatedAt || 0)) {
+				const remoteMemberIds = Array.from(new Set((remoteDoc.friends || []).map((f) => f.id).filter(Boolean)));
+				const mergedMemberIds = remoteMemberIds.length > 0 ? remoteMemberIds : existingGroup.memberIds;
+				nextGroup = {
+					...nextGroup,
+					name: remoteDoc.name || existingGroup.name,
+					icon: remoteDoc.icon || existingGroup.icon,
+					memberIds: mergedMemberIds,
+					subtitle: `${mergedMemberIds.length} member${mergedMemberIds.length === 1 ? "" : "s"} • Synced live`,
+					updatedAtLabel: "Live",
+					updatedAt: remoteDoc.updatedAt || existingGroup.updatedAt
+				};
+				groupChanged = true;
+			} else if (newBills.length > 0 || addedFlagForGroup) {
+				nextGroup = {
+					...nextGroup,
+					updatedAtLabel: "Updated live",
+					updatedAt: Math.max(existingGroup.updatedAt || 0, remoteDoc.updatedAt || Date.now())
+				};
+				groupChanged = true;
+			}
+			if (groupChanged) {
+				nextGroups[groupIdx] = nextGroup;
+				changed = true;
+			}
 		}
 		if (activeUid && remoteDoc.organizerUid === activeUid && !nextLiveIds.includes(remoteDoc.tripId)) {
 			nextLiveIds.push(remoteDoc.tripId);
 			changed = true;
 		}
 	}
-	const cleanedFlagged = nextFlagged.filter((k) => !nextPaid.includes(k));
+	const cleanedFlagged = nextFlagged.filter((k) => {
+		const base = k.split("#")[0];
+		return !nextPaid.includes(k) && !nextPaid.includes(base);
+	});
 	if (cleanedFlagged.length !== nextFlagged.length) {
 		nextFlagged = cleanedFlagged;
 		changed = true;
@@ -65494,22 +65827,23 @@ function usePinguStore(options) {
 	});
 	const lastSyncedSigRef = import_react.useRef(/* @__PURE__ */ new Map());
 	const restoredGoogleUidRef = import_react.useRef(null);
+	const pulledLiveOnBootRef = import_react.useRef(false);
 	const liveSyncIdsRef = import_react.useRef(state.liveSyncGroupIds);
+	const joinedIdsRef = import_react.useRef(state.joinedGroupIds || []);
 	const groupsRef = import_react.useRef(state.groups);
 	const friendsRef = import_react.useRef(state.friends);
+	const stateRef = import_react.useRef(state);
 	const onLiveChangeRef = import_react.useRef(options?.onLiveChange);
 	import_react.useEffect(() => {
 		onLiveChangeRef.current = options?.onLiveChange;
 	}, [options?.onLiveChange]);
 	import_react.useEffect(() => {
 		liveSyncIdsRef.current = state.liveSyncGroupIds;
+		joinedIdsRef.current = state.joinedGroupIds || [];
 		groupsRef.current = state.groups;
 		friendsRef.current = state.friends;
-	}, [
-		state.liveSyncGroupIds,
-		state.groups,
-		state.friends
-	]);
+		stateRef.current = state;
+	}, [state]);
 	import_react.useEffect(() => {
 		if (prunedOnBootRef.current) return;
 		prunedOnBootRef.current = true;
@@ -65542,64 +65876,92 @@ function usePinguStore(options) {
 	}, []);
 	const activeTripId = options?.activeTripId || "";
 	const watchedTripId = Boolean(activeTripId) && (Boolean(options?.forceListenActiveTrip) || state.liveSyncGroupIds.includes(activeTripId) || (state.joinedGroupIds || []).includes(activeTripId)) ? activeTripId : "";
+	const ingestRemoteTripSnapshot = import_react.useCallback((remoteDoc, notifyChanges) => {
+		const currentUid = getFirebaseAuth()?.currentUser?.uid ?? null;
+		let alertMsg = null;
+		setState((prev) => {
+			const prevBillIds = new Set(prev.bills.map((b) => b.id));
+			const prevFlagged = new Set(prev.guestFlaggedTransferKeys);
+			const merged = mergeTripDocsIntoState(prev, [remoteDoc], currentUid);
+			if (merged === prev) return prev;
+			const mergedGroup = merged.groups.find((g) => g.id === remoteDoc.tripId);
+			if (mergedGroup) lastSyncedSigRef.current.set(remoteDoc.tripId, getGroupSyncSignature(mergedGroup, merged));
+			if (notifyChanges) {
+				const addedBills = (remoteDoc.expenses || []).filter((exp) => exp && exp.id && !prevBillIds.has(exp.id));
+				const addedFlags = (remoteDoc.guestFlaggedTransferKeys || []).filter((k) => {
+					const base = k.split("#")[0];
+					return !prevFlagged.has(k) && !prev.paidTransferKeys.includes(k) && !prev.paidTransferKeys.includes(base);
+				});
+				const now = Date.now();
+				const newActivities = [];
+				if (addedBills.length > 0) {
+					const latest = addedBills[0];
+					alertMsg = `${remoteDoc.name}: ${latest.title} added`;
+					newActivities.push({
+						id: `act-live-${now}-${generateSafeSuffix(4)}`,
+						type: "bill_added",
+						groupId: remoteDoc.tripId,
+						title: `New bill in ${remoteDoc.name}`,
+						detail: latest.title,
+						amount: getBillTotal(latest),
+						timestamp: now
+					});
+				} else if (addedFlags.length > 0) {
+					alertMsg = `${remoteDoc.name}: someone tapped "I Paid"`;
+					newActivities.push({
+						id: `act-flag-${now}-${generateSafeSuffix(4)}`,
+						type: "guest_flagged",
+						groupId: remoteDoc.tripId,
+						title: `Payment flagged in ${remoteDoc.name}`,
+						detail: "Tap to review & mark Paid",
+						timestamp: now
+					});
+				}
+				if (newActivities.length > 0) return {
+					...merged,
+					activities: [...newActivities, ...merged.activities].slice(0, 120)
+				};
+			}
+			return merged;
+		});
+		if (alertMsg) onLiveChangeRef.current?.(alertMsg, remoteDoc.tripId);
+	}, []);
+	const refreshAllLiveTrips = import_react.useCallback(async () => {
+		const ids = Array.from(/* @__PURE__ */ new Set([...liveSyncIdsRef.current, ...joinedIdsRef.current])).filter((id) => Boolean(id) && id !== watchedTripId).slice(0, 10);
+		if (ids.length === 0) return 0;
+		let updated = 0;
+		await Promise.all(ids.map(async (tripId) => {
+			try {
+				const remoteDoc = await fetchTripDocument(tripId);
+				if (remoteDoc) {
+					updated += 1;
+					ingestRemoteTripSnapshot(remoteDoc, true);
+				}
+			} catch {}
+		}));
+		return updated;
+	}, [watchedTripId, ingestRemoteTripSnapshot]);
 	import_react.useEffect(() => {
 		if (!watchedTripId) return;
 		let isFirst = true;
 		const unsub = subscribeToTripDocument(watchedTripId, (remoteDoc) => {
 			const firstSnapshot = isFirst;
 			isFirst = false;
-			const currentUid = getFirebaseAuth()?.currentUser?.uid ?? null;
-			let alertMsg = null;
-			setState((prev) => {
-				const prevBillIds = new Set(prev.bills.map((b) => b.id));
-				const prevFlagged = new Set(prev.guestFlaggedTransferKeys);
-				const merged = mergeTripDocsIntoState(prev, [remoteDoc], currentUid);
-				if (merged === prev) return prev;
-				const mergedGroup = merged.groups.find((g) => g.id === remoteDoc.tripId);
-				if (mergedGroup) lastSyncedSigRef.current.set(remoteDoc.tripId, getGroupSyncSignature(mergedGroup, merged));
-				if (!firstSnapshot) {
-					const addedBills = (remoteDoc.expenses || []).filter((exp) => !prevBillIds.has(exp.id));
-					const addedFlags = (remoteDoc.guestFlaggedTransferKeys || []).filter((k) => !prevFlagged.has(k) && !prev.paidTransferKeys.includes(k));
-					const now = Date.now();
-					const newActivities = [];
-					if (addedBills.length > 0) {
-						const latest = addedBills[0];
-						alertMsg = `${remoteDoc.name}: ${latest.title} added`;
-						newActivities.push({
-							id: `act-live-${now}-${generateSafeSuffix(4)}`,
-							type: "bill_added",
-							groupId: remoteDoc.tripId,
-							title: `New bill in ${remoteDoc.name}`,
-							detail: latest.title,
-							amount: getBillTotal(latest),
-							timestamp: now
-						});
-					} else if (addedFlags.length > 0) {
-						alertMsg = `${remoteDoc.name}: someone tapped "I Paid"`;
-						newActivities.push({
-							id: `act-flag-${now}-${generateSafeSuffix(4)}`,
-							type: "guest_flagged",
-							groupId: remoteDoc.tripId,
-							title: `Payment flagged in ${remoteDoc.name}`,
-							detail: "Tap to review & mark Paid",
-							timestamp: now
-						});
-					}
-					if (newActivities.length > 0) return {
-						...merged,
-						activities: [...newActivities, ...merged.activities].slice(0, 120)
-					};
-				}
-				return merged;
-			});
-			if (alertMsg) onLiveChangeRef.current?.(alertMsg, remoteDoc.tripId);
+			ingestRemoteTripSnapshot(remoteDoc, !firstSnapshot);
 		});
 		return () => {
 			unsub();
 		};
-	}, [watchedTripId]);
+	}, [watchedTripId, ingestRemoteTripSnapshot]);
 	import_react.useEffect(() => {
-		const bumpRetry = () => setSyncRetryTick((t) => t + 1);
+		if (!pulledLiveOnBootRef.current) {
+			pulledLiveOnBootRef.current = true;
+			refreshAllLiveTrips();
+		}
+		const bumpRetry = () => {
+			setSyncRetryTick((t) => t + 1);
+			refreshAllLiveTrips();
+		};
 		const handleVisibility = () => {
 			if (document.visibilityState === "visible") bumpRetry();
 		};
@@ -65609,7 +65971,7 @@ function usePinguStore(options) {
 			window.removeEventListener("online", bumpRetry);
 			document.removeEventListener("visibilitychange", handleVisibility);
 		};
-	}, []);
+	}, [refreshAllLiveTrips]);
 	import_react.useEffect(() => {
 		return subscribeAuthUser((summary) => {
 			setAuthUser(summary);
@@ -65630,6 +65992,26 @@ function usePinguStore(options) {
 		}
 	}, []);
 	import_react.useEffect(() => {
+		if (authUser.ready && authUser.isGoogleLinked && authUser.displayName) {
+			const cleanGoogleName = cleanFriendDisplayName(authUser.displayName);
+			if (cleanGoogleName) setState((prev) => {
+				const currentName = (prev.settings.userName || "").trim();
+				if (currentName && currentName.toLowerCase() !== "you") return prev;
+				const selfFriend = prev.friends.find((f) => f.isSelf);
+				if (findDuplicateFriendByName(prev.friends, cleanGoogleName, selfFriend?.id)) return prev;
+				return {
+					...prev,
+					settings: {
+						...prev.settings,
+						userName: cleanGoogleName
+					},
+					friends: prev.friends.map((f) => f.isSelf ? {
+						...f,
+						name: cleanGoogleName
+					} : f)
+				};
+			});
+		}
 		if (authUser.ready && authUser.uid && authUser.isGoogleLinked && restoredGoogleUidRef.current !== authUser.uid) {
 			restoredGoogleUidRef.current = authUser.uid;
 			restoreOrganizerTrips(authUser.uid);
@@ -65638,6 +66020,7 @@ function usePinguStore(options) {
 		authUser.ready,
 		authUser.uid,
 		authUser.isGoogleLinked,
+		authUser.displayName,
 		restoreOrganizerTrips
 	]);
 	import_react.useEffect(() => {
@@ -65646,20 +66029,10 @@ function usePinguStore(options) {
 		state.liveSyncGroupIds.forEach((groupId) => {
 			const group = state.groups.find((g) => g.id === groupId);
 			if (!group) return;
-			const realOwnerUid = group.organizerUid && group.organizerUid !== "local-device" ? group.organizerUid : "";
-			if (realOwnerUid && realOwnerUid !== authUser.uid) {
-				setLiveSyncStatus((prev) => ({
-					...prev,
-					[groupId]: {
-						status: "error",
-						message: "Linked to a different account session. Sign in with Google or tap Retry."
-					}
-				}));
-				return;
-			}
 			const sig = getGroupSyncSignature(group, state);
 			if (lastSyncedSigRef.current.get(groupId) === sig) return;
-			const delayMs = lastSyncedSigRef.current.has(groupId) ? 1500 : 250;
+			const isFirstPublish = !lastSyncedSigRef.current.has(groupId);
+			const delayMs = isFirstPublish ? 400 : 1500;
 			const timerId = window.setTimeout(() => {
 				if (lastSyncedSigRef.current.get(groupId) === sig) return;
 				lastSyncedSigRef.current.set(groupId, sig);
@@ -65670,8 +66043,11 @@ function usePinguStore(options) {
 						message: "Publishing live link online..."
 					}
 				}));
-				syncTripDocument(group, state).then((res) => {
+				const latestState = stateRef.current;
+				const latestGroup = latestState.groups.find((g) => g.id === groupId) || group;
+				syncTripDocument(latestGroup, latestState, { mergeRemoteFirst: isFirstPublish }).then((res) => {
 					if (res.mode === "firestore") {
+						if (res.mergedRemoteDoc) ingestRemoteTripSnapshot(res.mergedRemoteDoc, true);
 						setLiveSyncStatus((prev) => ({
 							...prev,
 							[groupId]: {
@@ -65680,7 +66056,7 @@ function usePinguStore(options) {
 								syncedAt: res.syncedAt
 							}
 						}));
-						if (res.organizerUid && (!group.organizerUid || group.organizerUid === "local-device")) setState((prev) => ({
+						if (res.organizerUid && (!latestGroup.organizerUid || latestGroup.organizerUid === "local-device")) setState((prev) => ({
 							...prev,
 							groups: prev.groups.map((g) => g.id === groupId && (!g.organizerUid || g.organizerUid === "local-device") ? {
 								...g,
@@ -65693,6 +66069,7 @@ function usePinguStore(options) {
 							...prev,
 							[groupId]: {
 								status: "error",
+								ownerMismatch: res.ownerMismatch,
 								message: res.reason || "Saved locally only — tap Retry to publish online."
 							}
 						}));
@@ -65717,6 +66094,7 @@ function usePinguStore(options) {
 		authUser.ready,
 		authUser.uid,
 		syncRetryTick,
+		ingestRemoteTripSnapshot,
 		state.liveSyncGroupIds,
 		state.groups,
 		state.bills,
@@ -66128,7 +66506,8 @@ function usePinguStore(options) {
 		});
 	}, []);
 	const retryGroupLiveSync = import_react.useCallback(async (groupId) => {
-		const group = groupsRef.current.find((g) => g.id === groupId);
+		const latestState = stateRef.current;
+		const group = latestState.groups.find((g) => g.id === groupId);
 		if (!group) return {
 			ok: false,
 			message: "Group not found on this device."
@@ -66142,9 +66521,10 @@ function usePinguStore(options) {
 			}
 		}));
 		try {
-			const res = await syncTripDocument(group, state);
+			const res = await syncTripDocument(group, latestState, { mergeRemoteFirst: true });
 			if (res.mode === "firestore") {
-				lastSyncedSigRef.current.set(groupId, getGroupSyncSignature(group, state));
+				if (res.mergedRemoteDoc) ingestRemoteTripSnapshot(res.mergedRemoteDoc, true);
+				lastSyncedSigRef.current.set(groupId, getGroupSyncSignature(group, latestState));
 				setLiveSyncStatus((prev) => ({
 					...prev,
 					[groupId]: {
@@ -66170,6 +66550,7 @@ function usePinguStore(options) {
 				...prev,
 				[groupId]: {
 					status: "error",
+					ownerMismatch: res.ownerMismatch,
 					message: msg
 				}
 			}));
@@ -66191,7 +66572,46 @@ function usePinguStore(options) {
 				message: msg
 			};
 		}
-	}, [state]);
+	}, [ingestRemoteTripSnapshot]);
+	const regenerateGroupLiveLink = import_react.useCallback((oldGroupId) => {
+		if (!stateRef.current.groups.find((g) => g.id === oldGroupId)) return null;
+		const newGroupId = `group-${generateSafeSuffix(14)}`;
+		const now = Date.now();
+		const activeUid = getFirebaseAuth()?.currentUser?.uid || void 0;
+		lastSyncedSigRef.current.delete(oldGroupId);
+		const remapKey = (key) => key.startsWith(`${oldGroupId}:`) ? `${newGroupId}:${key.slice(oldGroupId.length + 1)}` : key;
+		setState((prev) => ({
+			...prev,
+			groups: prev.groups.map((g) => g.id === oldGroupId ? {
+				...g,
+				id: newGroupId,
+				organizerUid: activeUid,
+				updatedAt: now,
+				updatedAtLabel: "New live link"
+			} : g),
+			bills: prev.bills.map((b) => b.groupId === oldGroupId ? {
+				...b,
+				groupId: newGroupId
+			} : b),
+			paidTransferKeys: prev.paidTransferKeys.map(remapKey),
+			guestFlaggedTransferKeys: prev.guestFlaggedTransferKeys.map(remapKey),
+			activities: prev.activities.map((a) => a.groupId === oldGroupId ? {
+				...a,
+				groupId: newGroupId
+			} : a),
+			liveSyncGroupIds: Array.from(/* @__PURE__ */ new Set([...prev.liveSyncGroupIds.filter((id) => id !== oldGroupId), newGroupId]))
+		}));
+		setLiveSyncStatus((prev) => {
+			const next = { ...prev };
+			delete next[oldGroupId];
+			next[newGroupId] = {
+				status: "syncing",
+				message: "Creating fresh live link..."
+			};
+			return next;
+		});
+		return newGroupId;
+	}, []);
 	const unlockCardTheme = import_react.useCallback((theme) => {
 		setState((prev) => ({
 			...prev,
@@ -66268,6 +66688,18 @@ function usePinguStore(options) {
 			return false;
 		}
 	}, [applyRemoteTripDoc]);
+	const pullTripUpdatesWithStatus = import_react.useCallback(async (groupId) => {
+		try {
+			const res = await fetchTripDocumentWithStatus(groupId);
+			if (res.status === "ok") applyRemoteTripDoc(res.doc);
+			return res;
+		} catch {
+			return {
+				status: "error",
+				reason: "Could not reach the live trip right now. Check internet and try again."
+			};
+		}
+	}, [applyRemoteTripDoc]);
 	const previewTripByCode = import_react.useCallback(async (rawInput) => {
 		const tripId = extractTripIdFromInput(rawInput);
 		if (!tripId) return {
@@ -66334,17 +66766,24 @@ function usePinguStore(options) {
 			name: remoteDoc.name
 		};
 	}, []);
-	const guestAddExpense = import_react.useCallback((billInput) => {
+	const guestAddExpense = import_react.useCallback((billInput, onSyncResult) => {
 		const created = addBill(billInput);
 		const targetGroup = groupsRef.current.find((g) => g.id === created.groupId);
-		if (!liveSyncIdsRef.current.includes(created.groupId)) submitGuestExpense(created.groupId, created, targetGroup?.updatedAt || 0);
+		if (!liveSyncIdsRef.current.includes(created.groupId)) submitGuestExpense(created.groupId, created, targetGroup?.updatedAt || 0).then((res) => {
+			if (!res.ok) onSyncResult?.(res);
+			else onSyncResult?.(res);
+		});
+		else onSyncResult?.({ ok: true });
 		return created;
 	}, [addBill]);
-	const guestFlagTransferPaid = import_react.useCallback((groupId, fromId, toId, amount) => {
+	const guestFlagTransferPaid = import_react.useCallback((groupId, fromId, toId, amount, onSyncResult) => {
 		flagTransferByGuest(groupId, fromId, toId, amount);
 		const key = getTransferKey(groupId, fromId, toId);
 		const targetGroup = groupsRef.current.find((g) => g.id === groupId);
-		if (!liveSyncIdsRef.current.includes(groupId)) submitGuestFlagPaid(groupId, key, targetGroup?.updatedAt || 0);
+		if (!liveSyncIdsRef.current.includes(groupId)) submitGuestFlagPaid(groupId, key, targetGroup?.updatedAt || 0).then((res) => {
+			onSyncResult?.(res);
+		});
+		else onSyncResult?.({ ok: true });
 	}, [flagTransferByGuest]);
 	const removeFriend = import_react.useCallback((friendId) => {
 		const target = state.friends.find((f) => f.id === friendId);
@@ -66384,9 +66823,12 @@ function usePinguStore(options) {
 		markAllGroupTransfersPaid,
 		toggleGroupLiveSync,
 		retryGroupLiveSync,
+		regenerateGroupLiveLink,
 		liveSyncStatus,
 		applyRemoteTripDoc,
 		pullTripUpdates,
+		pullTripUpdatesWithStatus,
+		refreshAllLiveTrips,
 		previewTripByCode,
 		joinTripByCode,
 		restoreOrganizerTrips,
@@ -66493,7 +66935,7 @@ function App() {
 		notify(msg);
 	}, [notify]);
 	const [screen, setScreen] = import_react.useState(() => getInitialScreen());
-	const { state, authUser, addBill, updateBill, deleteBill, cloneRecurringBill, createGroup, renameGroup, updateGroup, deleteGroup, toggleTransferPaid, guestAddExpense, guestFlagTransferPaid, markAllGroupTransfersPaid, toggleGroupLiveSync, retryGroupLiveSync, liveSyncStatus, pullTripUpdates, previewTripByCode, joinTripByCode, restoreOrganizerTrips, deleteCloudAccountAndData, unlockCardTheme, updateFriendUpi, addFriend, removeFriend, updateSettings, resetDemoData, loadDemoData } = usePinguStore({
+	const { state, authUser, addBill, updateBill, deleteBill, cloneRecurringBill, createGroup, renameGroup, updateGroup, deleteGroup, toggleTransferPaid, guestAddExpense, guestFlagTransferPaid, markAllGroupTransfersPaid, toggleGroupLiveSync, retryGroupLiveSync, regenerateGroupLiveLink, liveSyncStatus, pullTripUpdates, pullTripUpdatesWithStatus, previewTripByCode, joinTripByCode, restoreOrganizerTrips, deleteCloudAccountAndData, unlockCardTheme, updateFriendUpi, addFriend, removeFriend, updateSettings, resetDemoData, loadDemoData } = usePinguStore({
 		onLiveChange: handleLiveChange,
 		activeTripId: screen.kind === "settlement" || screen.kind === "guest-preview" ? screen.groupId : "",
 		forceListenActiveTrip: screen.kind === "guest-preview"
@@ -66508,21 +66950,30 @@ function App() {
 	const isDashboardUnlocked = Date.now() < dashboardUnlockedUntil;
 	const pushEnabled = state.settings.pushNotificationsEnabled !== false;
 	const [guestPreviewLoading, setGuestPreviewLoading] = import_react.useState(() => getInitialScreen().kind === "guest-preview");
+	const [guestLoadError, setGuestLoadError] = import_react.useState("");
 	const activeGuestGroupId = screen.kind === "guest-preview" ? screen.groupId : "";
 	import_react.useEffect(() => {
 		if (!activeGuestGroupId) {
 			setGuestPreviewLoading(false);
+			setGuestLoadError("");
 			return;
 		}
 		let cancelled = false;
 		setGuestPreviewLoading(true);
-		pullTripUpdates(activeGuestGroupId).catch(() => false).finally(() => {
+		setGuestLoadError("");
+		pullTripUpdatesWithStatus(activeGuestGroupId).then((res) => {
+			if (cancelled) return;
+			if (res.status === "not-found") setGuestLoadError("This trip link was not found in the cloud. Ask the organizer to turn on \"Share Live Web Link\" and wait until it shows Live online.");
+			else if (res.status === "error") setGuestLoadError(res.reason);
+		}).catch(() => {
+			if (!cancelled) setGuestLoadError("Could not reach cloud right now. Check your internet and tap Retry.");
+		}).finally(() => {
 			if (!cancelled) setGuestPreviewLoading(false);
 		});
 		return () => {
 			cancelled = true;
 		};
-	}, [activeGuestGroupId, pullTripUpdates]);
+	}, [activeGuestGroupId, pullTripUpdatesWithStatus]);
 	import_react.useEffect(() => {
 		if (!isNativePushAvailable()) return;
 		if (!pushEnabled) {
@@ -66712,6 +67163,10 @@ function App() {
 						onOpenNewTrip: () => setGroupModal({ mode: "create" }),
 						onOpenAutoSettle: () => setShowAutoSettle(true),
 						onOpenTuneSettings: () => setShowTuneModal(true),
+						onOpenSettings: () => setScreen({
+							kind: "tab",
+							tab: "settings"
+						}),
 						onOpenDashboard: () => requestOpenDashboard({
 							groupId: "all",
 							returnTab: "home"
@@ -66837,6 +67292,17 @@ function App() {
 						onToggleLiveSync: toggleGroupLiveSync,
 						liveSyncStatus: liveSyncStatus[screen.groupId],
 						onRetryLiveSync: retryGroupLiveSync,
+						onRegenerateLiveLink: (gId) => {
+							const nextId = regenerateGroupLiveLink(gId);
+							if (nextId) {
+								notify("Created fresh live link — publishing now!");
+								setScreen({
+									kind: "settlement",
+									groupId: nextId,
+									returnTab: screen.returnTab
+								});
+							}
+						},
 						onPullTripUpdates: async (gId) => {
 							const ok = await pullTripUpdates(gId);
 							notify(ok ? "Synced latest guest updates!" : "Trip is up to date locally.");
@@ -66896,6 +67362,7 @@ function App() {
 						state,
 						groupId: screen.groupId,
 						isLoading: guestPreviewLoading,
+						loadError: guestLoadError,
 						onExitPreview: () => setScreen({
 							kind: "settlement",
 							groupId: screen.groupId
@@ -66909,14 +67376,29 @@ function App() {
 								tab: "home"
 							});
 						},
-						onRetrySync: () => pullTripUpdates(screen.groupId),
+						onRetrySync: async () => {
+							const res = await pullTripUpdatesWithStatus(screen.groupId);
+							if (res.status === "ok") {
+								setGuestLoadError("");
+								return true;
+							}
+							if (res.status === "not-found") setGuestLoadError("This trip link was not found in the cloud. Ask the organizer to turn on \"Share Live Web Link\" and wait until it shows Live online.");
+							else setGuestLoadError(res.reason);
+							return false;
+						},
 						onGuestAddExpense: (billInput) => {
-							const created = guestAddExpense(billInput);
-							notify(`Guest logged ${created.title}`);
+							const created = guestAddExpense(billInput, (res) => {
+								if (res.ok) notify(`Synced ${created.title} to live trip!`);
+								else notify(res.error || "Could not sync expense — saved locally only.");
+							});
+							notify(`Saving ${created.title}...`);
 						},
 						onGuestFlagPaid: (gId, fromId, toId, amount) => {
-							guestFlagTransferPaid(gId, fromId, toId, amount);
-							notify("Flagged as paid — awaiting organizer approval!");
+							guestFlagTransferPaid(gId, fromId, toId, amount, (res) => {
+								if (res.ok) notify("Flagged as paid — organizer notified!");
+								else notify(res.error || "Could not notify organizer right now.");
+							});
+							notify("Sending \"I Paid\" update...");
 						}
 					})
 				]
