@@ -876,6 +876,10 @@
     min-height: 44px;
   }
 
+  .min-h-\[46px\] {
+    min-height: 46px;
+  }
+
   .min-h-\[48px\] {
     min-height: 48px;
   }
@@ -2473,6 +2477,10 @@
     opacity: .4;
   }
 
+  .opacity-50 {
+    opacity: .5;
+  }
+
   .opacity-80 {
     opacity: .8;
   }
@@ -2939,10 +2947,6 @@
 
   .active\:scale-\[0\.99\]:active {
     scale: .99;
-  }
-
-  .disabled\:opacity-40:disabled {
-    opacity: .4;
   }
 
   .disabled\:opacity-50:disabled {

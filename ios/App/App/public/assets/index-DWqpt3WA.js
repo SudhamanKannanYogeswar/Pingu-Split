@@ -12432,7 +12432,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 		return baseModule().catch(handlePreloadError);
 	});
 };
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-npwY3ttq.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-BdEva-G8.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 /**
 * Google AdMob Configuration — Pingu: Easy Bill & UPI Split
@@ -13197,7 +13197,7 @@ async function scanReceiptImageLocally(imageFile) {
 	const timeoutMs = 14e3;
 	let worker = null;
 	try {
-		const createWorker = (await __vitePreload(() => import("./src-xfWZSEsb.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1)), [])).createWorker;
+		const createWorker = (await __vitePreload(() => import("./src-Cic_F2zI.js").then((m) => /* @__PURE__ */ __toESM(m.default, 1)), [])).createWorker;
 		const ocrPromise = (async () => {
 			worker = await createWorker("eng");
 			const result = await worker.recognize(imageFile);
@@ -30660,1186 +30660,6 @@ async function unregisterNativePushNotifications() {
 		window.localStorage.removeItem(PUSH_TOKEN_STORAGE_KEY);
 	} catch {}
 }
-// src/components/ReferFriendBanner.tsx
-var APP_INVITE_URL = "https://pingusplit.untoldopinion.com";
-async function copyTextSafe(text) {
-	if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) try {
-		await navigator.clipboard.writeText(text);
-		return true;
-	} catch {}
-	if (typeof document === "undefined") return false;
-	try {
-		const textarea = document.createElement("textarea");
-		textarea.value = text;
-		textarea.setAttribute("readonly", "");
-		textarea.style.position = "fixed";
-		textarea.style.opacity = "0";
-		document.body.appendChild(textarea);
-		textarea.select();
-		const ok = document.execCommand("copy");
-		document.body.removeChild(textarea);
-		return ok;
-	} catch {
-		return false;
-	}
-}
-function ReferFriendBanner({ onNotify, className = "" }) {
-	const [copied, setCopied] = import_react.useState(false);
-	const [sharing, setSharing] = import_react.useState(false);
-	const resetTimerRef = import_react.useRef(null);
-	import_react.useEffect(() => {
-		return () => {
-			if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
-		};
-	}, []);
-	const markCopied = (msg) => {
-		setCopied(true);
-		onNotify(msg);
-		if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
-		resetTimerRef.current = window.setTimeout(() => setCopied(false), 2400);
-	};
-	const handleRefer = async () => {
-		if (sharing) return;
-		setSharing(true);
-		const shareText = `Split trip, flat, and dinner bills in seconds with zero login! Try Pingu: ${APP_INVITE_URL}`;
-		try {
-			if (typeof navigator !== "undefined" && typeof navigator.share === "function") try {
-				await navigator.share({
-					title: "Pingu: Easy Bill & UPI Split",
-					text: "Split trip & dinner bills in seconds with zero login!",
-					url: APP_INVITE_URL
-				});
-				onNotify("Invite shared with your squad!");
-				return;
-			} catch (err) {
-				if (err instanceof Error && err.name === "AbortError") return;
-			}
-			if (await copyTextSafe(shareText)) markCopied("Referral invite copied! Paste in WhatsApp or chat.");
-			else onNotify(`Share link: ${APP_INVITE_URL}`);
-		} finally {
-			setSharing(false);
-		}
-	};
-	const handleCopyOnly = async () => {
-		if (await copyTextSafe(APP_INVITE_URL)) markCopied("Pingu link copied to clipboard!");
-		else onNotify(`Share link: ${APP_INVITE_URL}`);
-	};
-	return /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-		"aria-label": "Refer a friend to Pingu",
-		className: `bg-frost-lilac rounded-[22px] p-3.5 border border-outline shadow-xs flex-col gap-2.5 shrink-0 ${className}`,
-		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "flex items-center gap-3",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
-				mood: "party",
-				sizeClass: "w-12 h-12",
-				roundedClass: "rounded-2xl",
-				className: "bg-surface-card border border-electric-lime/70 shadow-xs",
-				bubbleText: "Invite your squad!",
-				bubblePlacement: "top",
-				fallbackIcon: "celebration"
-			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex-1 min-w-0",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex items-center gap-1.5 flex-wrap",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "px-2 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold uppercase tracking-wider",
-							children: "Refer a Friend"
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "font-label text-[10px] font-bold text-on-frost-lilac/80",
-							children: "Zero login needed"
-						})]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-						className: "font-title text-sm font-bold text-on-frost-lilac mt-0.5 leading-snug",
-						children: "Split faster with your whole squad"
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "font-body text-xs text-on-frost-lilac/85 leading-snug",
-						children: "Share Pingu so friends can split trips, cafes & UPI dues effortlessly."
-					})
-				]
-			})]
-		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "flex items-center gap-2",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-				type: "button",
-				disabled: sharing,
-				onClick: () => void handleRefer(),
-				className: "flex-1 py-2 px-3 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-95 active:scale-95 transition-transform cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-60",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-					className: "material-symbols-outlined text-base text-electric-lime",
-					"aria-hidden": "true",
-					children: copied ? "check_circle" : "share"
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: copied ? "Invite Copied!" : sharing ? "Opening Share..." : "Refer a Friend" })]
-			}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-				type: "button",
-				onClick: () => void handleCopyOnly(),
-				"aria-label": "Copy Pingu referral link",
-				className: "px-3 py-2 rounded-full bg-surface-card border border-outline text-on-surface font-label text-xs font-bold hover:bg-electric-lime hover:text-on-electric-lime active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1 shrink-0",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-					className: "material-symbols-outlined text-base",
-					"aria-hidden": "true",
-					children: copied ? "done" : "content_copy"
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: copied ? "Copied" : "Copy Link" })]
-			})]
-		})]
-	});
-}
-// src/components/SecondaryViews.tsx
-function GroupsView({ state, onOpenGroupSettlement, onOpenDashboard, dashboardUnlocked, onOpenAddBill, onOpenNewTrip, onEditGroup, onRenameGroup, onPreviewTripByCode, onJoinTripByCode, onNotify }) {
-	const [renamingGroupId, setRenamingGroupId] = import_react.useState(null);
-	const [renameDraft, setRenameDraft] = import_react.useState("");
-	const [filter, setFilter] = import_react.useState("all");
-	const [query, setQuery] = import_react.useState("");
-	const [showJoinModal, setShowJoinModal] = import_react.useState(false);
-	const [joinInput, setJoinInput] = import_react.useState("");
-	const [joinBusy, setJoinBusy] = import_react.useState(false);
-	const [joinError, setJoinError] = import_react.useState("");
-	const [previewTrip, setPreviewTrip] = import_react.useState(null);
-	const [claimedMemberId, setClaimedMemberId] = import_react.useState("");
-	const handleFindJoinTrip = async (e) => {
-		e.preventDefault();
-		setJoinError("");
-		setJoinBusy(true);
-		try {
-			const res = await onPreviewTripByCode(joinInput);
-			if (!res.ok) {
-				setJoinError(res.error);
-				setPreviewTrip(null);
-			} else {
-				setPreviewTrip(res.trip);
-				setClaimedMemberId(res.trip.friends?.[0]?.id || "");
-			}
-		} finally {
-			setJoinBusy(false);
-		}
-	};
-	const handleConfirmJoin = async () => {
-		if (!previewTrip) return;
-		setJoinBusy(true);
-		setJoinError("");
-		try {
-			const res = await onJoinTripByCode(previewTrip.tripId, claimedMemberId || void 0);
-			if (!res.ok) {
-				setJoinError(res.error);
-				return;
-			}
-			triggerHaptic("success");
-			onNotify(`Joined "${res.name}"!`);
-			setShowJoinModal(false);
-			setJoinInput("");
-			setPreviewTrip(null);
-			setClaimedMemberId("");
-			onOpenGroupSettlement(res.groupId);
-		} finally {
-			setJoinBusy(false);
-		}
-	};
-	const items = state.groups.map((group) => ({
-		group,
-		settlement: computeGroupSettlement(group, state.bills, state.friends, state.paidTransferKeys, state.guestFlaggedTransferKeys)
-	})).filter(({ group, settlement }) => {
-		if (filter === "pending" && settlement.isSettled) return false;
-		if (filter === "settled" && !settlement.isSettled) return false;
-		if (query.trim()) return group.name.toLowerCase().includes(query.trim().toLowerCase());
-		return true;
-	});
-	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "h-full flex flex-col gap-3 overflow-hidden",
-		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-				className: "pt-safe flex items-center justify-between gap-2 shrink-0",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-					className: "font-headline text-xl font-bold tracking-tight text-on-surface",
-					children: "Groups"
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "font-body text-xs text-on-surface-muted",
-					children: "Trips, flatmates, and food orders"
-				})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-1.5 shrink-0",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: () => onOpenDashboard("all"),
-							className: "inline-flex items-center gap-1 px-3 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform cursor-pointer",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "material-symbols-outlined text-sm",
-								"aria-hidden": "true",
-								children: "analytics"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: dashboardUnlocked ? "Dashboard" : "Stats" })]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: () => {
-								setJoinError("");
-								setPreviewTrip(null);
-								setShowJoinModal(true);
-							},
-							className: "inline-flex items-center gap-1 px-3 py-2 rounded-full bg-surface-card border border-outline text-on-surface font-label text-xs font-bold shadow-sm hover:bg-surface-container active:scale-95 transition-transform cursor-pointer",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "material-symbols-outlined text-sm",
-								"aria-hidden": "true",
-								children: "link"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Join" })]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: onOpenNewTrip,
-							className: "inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold shadow-sm hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "material-symbols-outlined text-base",
-								children: "add"
-							}), "New"]
-						})
-					]
-				})]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex flex-col sm:flex-row gap-2 shrink-0",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "relative flex-1",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "material-symbols-outlined text-lg text-on-surface-muted absolute left-3.5 top-1/2 -translate-y-1/2",
-						children: "search"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-						type: "text",
-						value: query,
-						onChange: (e) => setQuery(e.target.value),
-						placeholder: "Search groups...",
-						className: "w-full rounded-full border border-outline bg-surface-card pl-10 pr-4 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-					})]
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "inline-flex p-1 rounded-full bg-surface-container border border-outline self-start",
-					children: [
-						"all",
-						"pending",
-						"settled"
-					].map((tab) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => setFilter(tab),
-						className: `px-3 py-1 rounded-full font-label text-xs font-bold capitalize transition-colors cursor-pointer ${filter === tab ? "bg-charcoal text-on-charcoal" : "text-on-surface-muted hover:text-on-surface"}`,
-						children: tab
-					}, tab))
-				})]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "flex-1 min-h-0 overflow-y-auto no-scrollbar",
-				children: items.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-3",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
-							mood: "sleepy",
-							sizeClass: "w-16 h-16",
-							roundedClass: "rounded-2xl",
-							className: "bg-frost-lilac border border-outline",
-							bubblePlacement: "top",
-							fallbackIcon: "groups"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "font-title text-sm font-bold text-on-surface",
-							children: state.groups.length === 0 ? "No groups yet" : "No matching groups"
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "font-body text-xs text-on-surface-muted mt-0.5",
-							children: "Create a group for a trip, flat, or dinner split."
-						})] }),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: onOpenNewTrip,
-							className: "px-4 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer",
-							children: "+ Create First Group"
-						})
-					]
-				}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "grid grid-cols-1 md:grid-cols-2 gap-2.5",
-					children: items.map(({ group, settlement }) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "bg-surface-card rounded-[22px] p-3.5 border border-outline shadow-sm hover:border-lime-deep transition-colors flex flex-col gap-2.5",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-start justify-between gap-2",
-								children: [renamingGroupId === group.id ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center gap-2.5 min-w-0 flex-1",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "w-10 h-10 rounded-[14px] clay-blue flex items-center justify-center shrink-0",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "material-symbols-outlined text-lg text-on-frost-blue",
-											"aria-hidden": "true",
-											children: group.icon
-										})
-									}), /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
-										onSubmit: (e) => {
-											e.preventDefault();
-											if (onRenameGroup(group.id, renameDraft)) {
-												triggerHaptic("success");
-												onNotify(`Renamed group to "${renameDraft.trim()}"`);
-											}
-											setRenamingGroupId(null);
-										},
-										className: "flex items-center gap-1 min-w-0 flex-1",
-										children: [
-											/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-												type: "text",
-												value: renameDraft,
-												onChange: (e) => setRenameDraft(e.target.value),
-												"aria-label": "New group name",
-												autoFocus: true,
-												className: "min-w-0 flex-1 rounded-lg border border-outline bg-surface px-2 py-1 text-base sm:text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-											}),
-											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-												type: "submit",
-												className: "px-2 py-1 rounded-lg bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold cursor-pointer shrink-0",
-												children: "Save"
-											}),
-											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-												type: "button",
-												onClick: () => setRenamingGroupId(null),
-												className: "px-1.5 py-1 rounded-lg bg-surface-container text-on-surface-muted font-label text-[11px] font-bold cursor-pointer shrink-0",
-												children: "Cancel"
-											})
-										]
-									})]
-								}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "button",
-									onClick: () => {
-										triggerHaptic("light");
-										onOpenGroupSettlement(group.id);
-									},
-									"aria-label": `Open group ${group.name}`,
-									className: "flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "w-10 h-10 rounded-[14px] clay-blue flex items-center justify-center shrink-0",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "material-symbols-outlined text-lg text-on-frost-blue",
-											"aria-hidden": "true",
-											children: group.icon
-										})
-									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "min-w-0 flex-1",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-											className: "font-title text-sm font-bold text-on-surface truncate",
-											children: group.name
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-											className: "font-body text-[11px] text-on-surface-muted truncate",
-											children: [
-												group.memberIds.length,
-												" member",
-												group.memberIds.length === 1 ? "" : "s",
-												" • ",
-												group.updatedAtLabel
-											]
-										})]
-									})]
-								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center gap-1 shrink-0",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => onEditGroup(group.id),
-										"aria-label": `Edit ${group.name}`,
-										className: "w-8 h-8 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-container inline-flex items-center justify-center shrink-0 cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "material-symbols-outlined text-sm",
-											"aria-hidden": "true",
-											children: "edit"
-										})
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: `px-2.5 py-0.5 rounded-full font-label text-[11px] font-bold shrink-0 ${settlement.isSettled ? "bg-electric-lime text-on-electric-lime" : "bg-warning-soft text-on-warning-soft"}`,
-										children: settlement.isSettled ? "Settled" : "Pending"
-									})]
-								})]
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: () => {
-									triggerHaptic("light");
-									onOpenGroupSettlement(group.id);
-								},
-								"aria-label": `View ${group.name} bills and settlements`,
-								className: "flex items-center justify-between pt-1.5 border-t border-outline w-full text-left cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "flex -space-x-2",
-									children: group.memberIds.slice(0, 4).map((mId) => /* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
-										friend: state.friends.find((f) => f.id === mId),
-										sizeClass: "w-6 h-6",
-										className: "border-2 border-surface-card"
-									}, mId))
-								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "inline-flex items-center gap-1",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "font-headline text-base font-bold tabular-nums text-on-surface",
-										children: formatINR(settlement.totalSpent)
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "material-symbols-outlined text-base text-on-surface-muted",
-										"aria-hidden": "true",
-										children: "chevron_right"
-									})]
-								})]
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "grid grid-cols-3 gap-1.5",
-								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => onOpenAddBill(group.id),
-										className: "min-h-[38px] py-1.5 px-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap",
-										children: "+ Bill"
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => onOpenDashboard(group.id),
-										className: "min-h-[38px] py-1.5 px-2 rounded-full bg-frost-blue text-on-frost-blue font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "material-symbols-outlined text-xs",
-											"aria-hidden": "true",
-											children: "analytics"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stats" })]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => onOpenGroupSettlement(group.id),
-										className: "min-h-[38px] py-1.5 px-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "View Group" })
-									})
-								]
-							})
-						]
-					}, group.id))
-				})
-			}),
-			showJoinModal && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "fixed inset-0 z-50 bg-charcoal/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4",
-				role: "dialog",
-				"aria-modal": "true",
-				"aria-labelledby": "join-group-title",
-				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl flex flex-col gap-3.5 max-h-[90vh] overflow-y-auto",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex items-center justify-between gap-2",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-							id: "join-group-title",
-							className: "font-headline text-lg font-bold text-on-surface",
-							children: "Join Existing Group"
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "font-body text-xs text-on-surface-muted",
-							children: "Used Pingu on the web? Paste your trip link or code to pull it right in."
-						})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => setShowJoinModal(false),
-							"aria-label": "Close join group",
-							className: "touch-target w-10 h-10 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "material-symbols-outlined text-lg",
-								children: "close"
-							})
-						})]
-					}), !previewTrip ? /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
-						onSubmit: (e) => void handleFindJoinTrip(e),
-						className: "flex flex-col gap-3",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								type: "text",
-								value: joinInput,
-								onChange: (e) => {
-									setJoinInput(e.target.value);
-									setJoinError("");
-								},
-								placeholder: "https://pingusplit.untoldopinion.com/trip/... or group code",
-								className: "w-full min-h-[44px] rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-							}),
-							joinError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "text-xs font-medium text-error leading-snug",
-								children: joinError
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "submit",
-								disabled: joinBusy || !joinInput.trim(),
-								className: "w-full min-h-[44px] rounded-full bg-charcoal text-electric-lime font-label text-sm font-bold cursor-pointer disabled:opacity-50",
-								children: joinBusy ? "Finding group..." : "Find Group"
-							})
-						]
-					}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-col gap-3",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "p-3.5 rounded-2xl bg-surface border border-outline",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-									className: "font-title text-base font-bold text-on-surface",
-									children: previewTrip.name
-								}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-									className: "font-body text-xs text-on-surface-muted",
-									children: [
-										(previewTrip.friends || []).length,
-										" members •",
-										" ",
-										(previewTrip.expenses || []).length,
-										" bills synced"
-									]
-								})]
-							}),
-							(previewTrip.friends || []).length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex flex-col gap-1.5",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "font-label text-xs font-bold text-on-surface-muted",
-									children: "Which person were you on the web?"
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "flex flex-wrap gap-1.5",
-									children: (previewTrip.friends || []).map((friend) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => setClaimedMemberId(friend.id),
-										className: `px-3 py-1.5 rounded-full font-label text-xs font-bold cursor-pointer transition-colors ${claimedMemberId === friend.id ? "bg-electric-lime text-on-electric-lime" : "bg-surface-container text-on-surface-muted hover:text-on-surface"}`,
-										children: friend.name
-									}, friend.id))
-								})]
-							}),
-							joinError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "text-xs font-medium text-error leading-snug",
-								children: joinError
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "grid grid-cols-2 gap-2",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: () => setPreviewTrip(null),
-									className: "min-h-[42px] rounded-full bg-surface-container text-on-surface font-label text-xs font-bold cursor-pointer",
-									children: "Back"
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									disabled: joinBusy,
-									onClick: () => void handleConfirmJoin(),
-									className: "min-h-[42px] rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer disabled:opacity-60",
-									children: joinBusy ? "Joining..." : "Join Group"
-								})]
-							})
-						]
-					})]
-				})
-			})
-		]
-	});
-}
-function ActivityView({ state, onOpenGroupSettlement, onOpenDashboard, dashboardUnlocked }) {
-	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "h-full flex flex-col gap-3 overflow-hidden",
-		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-			className: "pt-safe flex items-center justify-between gap-2 shrink-0",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-				className: "font-headline text-xl font-bold tracking-tight text-on-surface",
-				children: "Activity"
-			}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-				className: "font-body text-xs text-on-surface-muted",
-				children: "Recent scans, itemized splits, and UPI settlements"
-			})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-				type: "button",
-				onClick: onOpenDashboard,
-				className: "inline-flex items-center gap-1 px-3 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform cursor-pointer shrink-0",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-					className: "material-symbols-outlined text-sm",
-					"aria-hidden": "true",
-					children: "analytics"
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "My Insights" })]
-			})]
-		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-			className: "flex-1 min-h-0 overflow-y-auto no-scrollbar",
-			children: state.activities.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-2",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
-						mood: "sleepy",
-						sizeClass: "w-16 h-16",
-						roundedClass: "rounded-2xl",
-						className: "bg-frost-lilac border border-outline",
-						bubblePlacement: "top",
-						fallbackIcon: "bolt"
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "font-title text-sm font-bold text-on-surface",
-						children: "No activity yet"
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "font-body text-xs text-on-surface-muted max-w-xs",
-						children: "Add a bill or scan a receipt to see every split and UPI settlement logged here."
-					})
-				]
-			}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "flex flex-col gap-2",
-				children: state.activities.map((act) => {
-					const group = state.groups.find((g) => g.id === act.groupId);
-					const icon = act.type === "settlement_paid" ? "verified" : act.type === "group_created" ? "group_add" : act.type === "group_renamed" ? "drive_file_rename_outline" : act.type === "bill_updated" ? "edit_note" : act.type === "bill_deleted" ? "delete_outline" : act.type === "guest_flagged" ? "notifications_active" : act.type === "trip_joined" ? "link" : "receipt_long";
-					const clay = act.type === "settlement_paid" ? "clay-lime text-on-electric-lime" : act.type === "group_created" || act.type === "group_renamed" || act.type === "trip_joined" ? "clay-lilac text-on-frost-lilac" : act.type === "bill_deleted" ? "bg-warning-soft text-on-warning-soft" : "clay-blue text-on-frost-blue";
-					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						onClick: () => group && onOpenGroupSettlement(group.id),
-						className: "w-full text-left bg-surface-card rounded-[18px] p-3.5 border border-outline flex items-center justify-between gap-3 hover:border-lime-deep transition-colors cursor-pointer",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-center gap-2.5 min-w-0",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: `w-9 h-9 rounded-[12px] ${clay} flex items-center justify-center shrink-0`,
-								children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "material-symbols-outlined text-lg",
-									children: icon
-								})
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "min-w-0",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-									className: "font-title text-sm font-bold text-on-surface truncate",
-									children: act.title
-								}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-									className: "font-body text-xs text-on-surface-muted truncate",
-									children: [group ? `${group.name} • ` : "", act.detail]
-								})]
-							})]
-						}), typeof act.amount === "number" && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "font-title text-sm font-bold tabular-nums text-on-surface shrink-0",
-							children: formatINR(act.amount)
-						})]
-					}, act.id);
-				})
-			})
-		})]
-	});
-}
-function SettingsView({ state, authUser, onUpdateSettings, onAddFriend, onRemoveFriend, onSyncCloudTrips, onDeleteCloudAccount, onResetDemoData, onLoadDemoData, onOpenTutorial, onNotify }) {
-	const [section, setSection] = import_react.useState("profile");
-	const [nameDraft, setNameDraft] = import_react.useState(state.settings.userName);
-	const [nameDirty, setNameDirty] = import_react.useState(false);
-	const [upiDraft, setUpiDraft] = import_react.useState(state.settings.userUpiId);
-	const [avatarFailed, setAvatarFailed] = import_react.useState(false);
-	const [friendName, setFriendName] = import_react.useState("");
-	const [friendUpi, setFriendUpi] = import_react.useState("");
-	const [profileError, setProfileError] = import_react.useState("");
-	const [friendError, setFriendError] = import_react.useState("");
-	const [showPrivacyModal, setShowPrivacyModal] = import_react.useState(false);
-	const [confirmClearAll, setConfirmClearAll] = import_react.useState(false);
-	import_react.useEffect(() => {
-		if (!nameDirty) setNameDraft(state.settings.userName);
-	}, [state.settings.userName, nameDirty]);
-	const signedInName = authUser.displayName?.trim() || (state.settings.userName && state.settings.userName !== "You" ? state.settings.userName : "") || (authUser.email ? authUser.email.split("@")[0] : "") || "Google User";
-	const signedInInitial = signedInName.charAt(0).toUpperCase() || "G";
-	const handleSaveProfile = (e) => {
-		e.preventDefault();
-		const cleanName = cleanFriendDisplayName(nameDraft) || "You";
-		const selfFriend = state.friends.find((f) => f.isSelf);
-		const duplicate = findDuplicateFriendByName(state.friends, cleanName, selfFriend?.id);
-		if (duplicate) {
-			setProfileError(`"${duplicate.name}" is already a friend in your groups. Add a last initial or nickname so names stay unique.`);
-			triggerHaptic("light");
-			return;
-		}
-		const upiCheck = validateUpiId(upiDraft, false);
-		if (!upiCheck.valid) {
-			setProfileError(upiCheck.error || "Enter a valid UPI ID.");
-			triggerHaptic("light");
-			return;
-		}
-		setProfileError("");
-		setNameDirty(false);
-		onUpdateSettings({
-			userName: cleanName,
-			userUpiId: upiCheck.cleaned
-		});
-		triggerHaptic("success");
-		onNotify("Preferences saved locally.");
-	};
-	const handleQuickAddFriend = (e) => {
-		e.preventDefault();
-		const clean = cleanFriendDisplayName(friendName);
-		if (!clean) return;
-		const duplicate = findDuplicateFriendByName(state.friends, clean);
-		if (duplicate) {
-			setFriendError(`"${duplicate.name}" already exists. Add a last initial or nickname (e.g. "${clean} S.") so names never collide in a group.`);
-			triggerHaptic("light");
-			return;
-		}
-		const upiCheck = validateUpiId(friendUpi, false);
-		if (!upiCheck.valid) {
-			setFriendError(upiCheck.error || "Enter a valid UPI ID.");
-			triggerHaptic("light");
-			return;
-		}
-		onAddFriend(clean, upiCheck.cleaned);
-		triggerHaptic("success");
-		onNotify(`Added ${clean}!`);
-		setFriendError("");
-		setFriendName("");
-		setFriendUpi("");
-	};
-	const handleImportContacts = async () => {
-		const res = await pickDeviceContacts();
-		if (!res.supported) {
-			onNotify("Contact picker works on Android Chrome & installed mobile apps.");
-			return;
-		}
-		if (res.contacts.length === 0) return;
-		const seenNormalized = new Set(state.friends.map((f) => normalizeFriendName(f.name)));
-		let added = 0;
-		for (const c of res.contacts) {
-			const clean = cleanFriendDisplayName(c.name);
-			const norm = normalizeFriendName(clean);
-			if (clean && !seenNormalized.has(norm)) {
-				seenNormalized.add(norm);
-				onAddFriend(clean, "");
-				added++;
-			}
-		}
-		if (added > 0) {
-			triggerHaptic("success");
-			onNotify(`Imported ${added} friend${added === 1 ? "" : "s"} from contacts!`);
-		} else onNotify("Selected contacts already have matching names in your squad.");
-	};
-	const handleExportJson = () => {
-		const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = "pingu-local-backup.json";
-		a.click();
-		URL.revokeObjectURL(url);
-		onNotify("Exported local Pingu backup.");
-	};
-	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "h-full flex flex-col gap-3 overflow-hidden",
-		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-				className: "pt-safe flex items-center justify-between gap-2 shrink-0",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-					className: "font-headline text-xl font-bold tracking-tight text-on-surface",
-					children: "Settings"
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "font-body text-xs text-on-surface-muted",
-					children: "Split bills freely. Only you need the app."
-				})] }), /* @__PURE__ */ import_jsx_runtime.jsx(PWAInstallButton, { compact: true })]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "bg-surface-card border border-outline rounded-[18px] px-3 py-2 flex items-center justify-between gap-2.5 shrink-0",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-2.5 min-w-0",
-					children: [authUser.isGoogleLinked && authUser.photoURL && !avatarFailed ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
-						src: authUser.photoURL,
-						alt: signedInName,
-						referrerPolicy: "no-referrer",
-						onError: () => setAvatarFailed(true),
-						className: "w-9 h-9 rounded-full object-cover border border-lime-deep shrink-0"
-					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						"aria-hidden": "true",
-						className: `w-9 h-9 rounded-full font-headline text-sm font-extrabold flex items-center justify-center shrink-0 ${authUser.isGoogleLinked ? "bg-electric-lime text-on-electric-lime" : "bg-surface-container text-on-surface-muted"}`,
-						children: authUser.isGoogleLinked ? signedInInitial : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "material-symbols-outlined text-lg",
-							children: "person"
-						})
-					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "min-w-0",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "font-title text-xs font-bold text-on-surface truncate",
-							children: authUser.isGoogleLinked ? signedInName : state.settings.userName && state.settings.userName !== "You" ? state.settings.userName : "Guest Mode"
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "font-body text-[11px] text-on-surface-muted truncate",
-							children: authUser.isGoogleLinked ? authUser.email || "Signed in with Google" : "Local only — optional Google sign-in"
-						})]
-					})]
-				}), authUser.isGoogleLinked ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-					className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold shrink-0",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-						className: "material-symbols-outlined text-xs",
-						"aria-hidden": "true",
-						children: "verified"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Signed In" })]
-				}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					onClick: () => setSection("data"),
-					className: "px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[10px] font-bold shrink-0 cursor-pointer",
-					children: "Sign In"
-				})]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				role: "tablist",
-				"aria-label": "Settings sections",
-				className: "grid grid-cols-3 p-1 rounded-full bg-surface-container border border-outline shrink-0 lg:hidden",
-				children: [
-					{
-						id: "profile",
-						label: "Profile & UPI"
-					},
-					{
-						id: "friends",
-						label: `Friends (${state.friends.length})`
-					},
-					{
-						id: "data",
-						label: "Sync & Privacy"
-					}
-				].map((tab) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					role: "tab",
-					"aria-selected": section === tab.id,
-					onClick: () => setSection(tab.id),
-					className: `py-1.5 px-2 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${section === tab.id ? "bg-charcoal text-on-charcoal" : "text-on-surface-muted hover:text-on-surface"}`,
-					children: tab.label
-				}, tab.id))
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1",
-				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "grid grid-cols-1 lg:grid-cols-2 gap-3 items-start",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: `flex-col gap-3 min-h-0 ${section === "profile" ? "flex" : "hidden lg:flex"}`,
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
-							onSubmit: handleSaveProfile,
-							className: "bg-surface-card rounded-[22px] p-3.5 border border-outline flex flex-col gap-2.5",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-									className: "font-title text-sm font-bold text-on-surface",
-									children: "Your Profile & UPI"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
-										className: "block font-label text-xs font-bold text-on-surface-muted mb-1",
-										children: "Display Name"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-										type: "text",
-										value: nameDraft,
-										onChange: (e) => {
-											setNameDirty(true);
-											setNameDraft(e.target.value);
-											setProfileError("");
-										},
-										placeholder: "e.g. Sudhaman",
-										className: "w-full rounded-xl border border-outline bg-surface px-3 py-1.5 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-									})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
-										className: "block font-label text-xs font-bold text-on-surface-muted mb-1",
-										children: "Default UPI ID"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-										type: "text",
-										value: upiDraft,
-										onChange: (e) => setUpiDraft(e.target.value),
-										placeholder: "yourname@okaxis",
-										className: "w-full rounded-xl border border-outline bg-surface px-3 py-1.5 text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-									})] })]
-								}),
-								profileError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-									className: "text-[11px] font-medium text-error leading-snug",
-									children: profileError
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "submit",
-									className: "w-full py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer",
-									children: "Save Preferences"
-								})
-							]
-						}), /* @__PURE__ */ import_jsx_runtime.jsx(ReferFriendBanner, {
-							onNotify,
-							className: section === "profile" ? "flex" : "hidden lg:flex"
-						})]
-					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-col gap-3 min-h-0",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
-								onSubmit: handleQuickAddFriend,
-								className: `bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2.5 ${section === "friends" ? "flex" : "hidden lg:flex"}`,
-								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center justify-between gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h2", {
-											className: "font-title text-sm font-bold text-on-surface",
-											children: [
-												"Friends (",
-												state.friends.length,
-												") — Zero Account Needed"
-											]
-										}), isContactPickerSupported() && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-											type: "button",
-											onClick: () => void handleImportContacts(),
-											className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-frost-blue text-on-frost-blue font-label text-[11px] font-bold hover:opacity-90 cursor-pointer shrink-0",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "material-symbols-outlined text-xs",
-												children: "contacts"
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Contacts" })]
-										})]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "flex flex-wrap gap-1.5 max-h-24 overflow-y-auto no-scrollbar",
-										children: state.friends.map((f) => /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-											className: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container text-xs font-bold",
-											children: [
-												/* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
-													friend: f,
-													sizeClass: "w-4 h-4"
-												}),
-												/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: f.name }),
-												!f.isSelf && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-													type: "button",
-													onClick: () => {
-														const res = onRemoveFriend(f.id);
-														if (res.ok) {
-															triggerHaptic("light");
-															onNotify(`Removed ${f.name}`);
-														} else if (res.reason) onNotify(res.reason);
-													},
-													"aria-label": `Remove ${f.name}`,
-													className: "w-4 h-4 rounded-full text-on-surface-muted hover:text-error inline-flex items-center justify-center cursor-pointer",
-													children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-														className: "material-symbols-outlined text-xs",
-														children: "close"
-													})
-												})
-											]
-										}, f.id))
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "grid grid-cols-2 gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-											type: "text",
-											value: friendName,
-											onChange: (e) => {
-												setFriendName(e.target.value);
-												setFriendError("");
-											},
-											placeholder: "Friend name",
-											className: "rounded-xl border border-outline bg-surface px-3 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-											type: "text",
-											value: friendUpi,
-											onChange: (e) => setFriendUpi(e.target.value),
-											placeholder: "UPI ID (optional)",
-											className: "rounded-xl border border-outline bg-surface px-3 py-2 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
-										})]
-									}),
-									friendError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "text-[11px] font-medium text-error leading-snug",
-										children: friendError
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "submit",
-										className: "w-full py-2.5 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold cursor-pointer",
-										children: "+ Quick-Add Friend"
-									})
-								]
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx(GoogleBackupCard, {
-								authUser,
-								onSyncNow: onSyncCloudTrips,
-								onDeleteCloudAccount,
-								onNotify,
-								variant: "settings",
-								className: section === "profile" || section === "data" ? "flex" : "hidden lg:flex"
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: `bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2 shrink-0 ${section === "profile" || section === "data" ? "flex" : "hidden lg:flex"}`,
-								children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center justify-between gap-3",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "min-w-0",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-											className: "font-title text-sm font-bold text-on-surface",
-											children: "App Push Notifications"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-											className: "font-body text-xs text-on-surface-muted leading-snug mt-0.5",
-											children: isNativePushAvailable() ? "Alerts when friends add expenses or tap \"I Paid\" in your live groups." : "Activates in the Android/iOS app. While open here, live group changes update automatically."
-										})]
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										role: "switch",
-										"aria-label": "Toggle app push notifications",
-										"aria-checked": state.settings.pushNotificationsEnabled !== false,
-										onClick: () => {
-											const next = state.settings.pushNotificationsEnabled === false;
-											onUpdateSettings({ pushNotificationsEnabled: next });
-											triggerHaptic("light");
-											onNotify(next ? "App push notifications enabled." : "App push notifications paused.");
-										},
-										className: `relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${state.settings.pushNotificationsEnabled !== false ? "bg-electric-lime" : "bg-outline"}`,
-										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform ${state.settings.pushNotificationsEnabled !== false ? "translate-x-5" : "translate-x-0"}` })
-									})]
-								})
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: `bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2.5 shrink-0 ${section === "data" ? "flex" : "hidden lg:flex"}`,
-								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center justify-between gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-											className: "font-title text-sm font-bold text-on-surface",
-											children: "Help, Backups & Privacy"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "font-label text-[11px] font-bold text-success",
-											children: isFirebaseConfigured() ? "Live Link Ready" : "Offline Mode"
-										})]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "font-body text-xs text-on-surface-muted leading-relaxed",
-										children: "Your splits and receipt scans stay privately on your phone unless you choose to share a live link or enable Google backup."
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => {
-											triggerHaptic("light");
-											onOpenTutorial();
-										},
-										className: "w-full min-h-[42px] py-2 px-3 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "material-symbols-outlined text-base",
-											"aria-hidden": "true",
-											children: "help"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Watch 20-Sec App Quick Guide" })]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "grid grid-cols-2 gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: handleExportJson,
-											className: "py-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer",
-											children: "Export Backup"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: () => {
-												onLoadDemoData();
-												onNotify("Sample Goa & Zomato demo loaded.");
-											},
-											className: "py-2 rounded-full bg-frost-blue text-on-frost-blue font-label text-xs font-bold hover:opacity-90 cursor-pointer",
-											children: "Load Sample Demo"
-										})]
-									}),
-									confirmClearAll ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "p-3 rounded-2xl bg-warning-soft border border-outline flex items-center justify-between gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "font-label text-xs font-bold text-on-warning-soft",
-											children: "Clear all trips and bills?"
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "flex items-center gap-1.5 shrink-0",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-												type: "button",
-												onClick: () => setConfirmClearAll(false),
-												className: "px-3 py-1.5 rounded-full bg-surface-card text-on-surface font-label text-xs font-bold cursor-pointer",
-												children: "Cancel"
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-												type: "button",
-												onClick: () => {
-													onResetDemoData();
-													setConfirmClearAll(false);
-													onNotify("Cleared all local trips and bills.");
-												},
-												className: "px-3 py-1.5 rounded-full bg-error text-on-error font-label text-xs font-bold cursor-pointer",
-												children: "Clear"
-											})]
-										})]
-									}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "grid grid-cols-2 gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: () => setConfirmClearAll(true),
-											className: "py-2 rounded-full bg-warning-soft text-on-warning-soft font-label text-xs font-bold hover:opacity-90 cursor-pointer",
-											children: "Clear All Data"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: () => setShowPrivacyModal(true),
-											className: "py-2 rounded-full bg-surface-container text-on-surface font-label text-xs font-bold hover:bg-electric-lime cursor-pointer",
-											children: "Privacy & Safety"
-										})]
-									})
-								]
-							})
-						]
-					})]
-				})
-			}),
-			showPrivacyModal && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4",
-				role: "dialog",
-				"aria-modal": "true",
-				"aria-labelledby": "privacy-modal-title",
-				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "bg-surface-card w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] border border-outline shadow-xl max-h-[85vh] overflow-y-auto flex flex-col gap-4",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-center justify-between gap-3",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-								id: "privacy-modal-title",
-								className: "font-headline text-lg font-bold text-on-surface",
-								children: "Pingu Privacy & Safety"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "font-body text-xs text-on-surface-muted",
-								children: "Zero-login, local-first bill splitting"
-							})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "button",
-								onClick: () => setShowPrivacyModal(false),
-								"aria-label": "Close privacy policy",
-								className: "touch-target w-11 h-11 rounded-full bg-surface-container text-on-surface flex items-center justify-center font-bold cursor-pointer",
-								children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "material-symbols-outlined text-[18px]",
-									children: "close"
-								})
-							})]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex flex-col gap-3 font-body text-xs text-on-surface-muted leading-relaxed",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "rounded-2xl bg-surface p-3.5 border border-outline",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "font-title font-bold text-on-surface mb-1",
-										children: "1. Zero Login & On-Device Storage"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Groups, friends, optional UPI IDs, and expenses stay locally on your device. No phone number, email, OTP, or account sign-up is required." })]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "rounded-2xl bg-surface p-3.5 border border-outline",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "font-title font-bold text-on-surface mb-1",
-										children: "2. Receipt Scans Stay Local"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Receipt scans run on your device. Photos are never uploaded to cloud storage." })]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "rounded-2xl bg-surface p-3.5 border border-outline",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "font-title font-bold text-on-surface mb-1",
-										children: "3. Optional Live Trip Link & Backup"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Only groups where you turn on “Share Live Link” sync to the cloud so friends can view and add expenses without installing the app. You can delete your cloud account and data anytime from Settings." })]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "rounded-2xl bg-surface p-3.5 border border-outline",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "font-title font-bold text-on-surface mb-1",
-										children: "4. Free & Ad-Supported"
-									}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
-										"Optional ads help keep Pingu free with no paywalls. Read our full privacy policy anytime at",
-										" ",
-										/* @__PURE__ */ import_jsx_runtime.jsx("a", {
-											href: "/privacy.html",
-											target: "_blank",
-											rel: "noopener noreferrer",
-											className: "underline font-semibold text-on-surface",
-											children: "Privacy Policy"
-										}),
-										" · ",
-										/* @__PURE__ */ import_jsx_runtime.jsx("a", {
-											href: "/delete-account.html",
-											target: "_blank",
-											rel: "noopener noreferrer",
-											className: "underline font-semibold text-on-surface",
-											children: "Delete Data"
-										}),
-										" · ",
-										/* @__PURE__ */ import_jsx_runtime.jsx("a", {
-											href: "/terms.html",
-											target: "_blank",
-											rel: "noopener noreferrer",
-											className: "underline font-semibold text-on-surface",
-											children: "Terms"
-										})
-									] })]
-								})
-							]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => setShowPrivacyModal(false),
-							className: "w-full py-3 rounded-full bg-charcoal text-on-charcoal font-label text-sm font-bold cursor-pointer",
-							children: "Got it"
-						})
-					]
-				})
-			})
-		]
-	});
-}
 // node_modules/qrcode/lib/can-promise.js
 var require_can_promise = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = function() {
@@ -34473,6 +33293,1260 @@ async function saveImageBlobUniversal(params) {
 		dataUrl
 	};
 }
+function buildReadableReportText(params) {
+	const totalSpent = params.bills.reduce((sum, b) => sum + (Number.isFinite(b.total) ? b.total : 0), 0);
+	const lines = [`*${params.groupName} — Pingu Report*`, `Total Spent: ${formatINR(totalSpent, true)} (${params.bills.length} bill${params.bills.length === 1 ? "" : "s"})`];
+	if (params.bills.length > 0) {
+		lines.push("", "*Bills:*");
+		params.bills.slice(0, 30).forEach((b) => {
+			lines.push(`• ${b.title} (${b.date}) — ${formatINR(b.total, true)} paid by ${b.paidByName}`);
+		});
+		if (params.bills.length > 30) lines.push(`• ...and ${params.bills.length - 30} more`);
+	}
+	if (params.transfers.length > 0) {
+		lines.push("", "*Settlements:*");
+		params.transfers.slice(0, 30).forEach((t) => {
+			lines.push(`• ${t.from} → ${t.to}: ${formatINR(t.amount, true)} (${t.paid ? "Paid" : "Pending"})`);
+		});
+	}
+	lines.push("", "Tracked free on Pingu: https://pingusplit.untoldopinion.com");
+	return lines.join("\n");
+}
+async function copyTextUniversal(text) {
+	if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) try {
+		await navigator.clipboard.writeText(text);
+		return true;
+	} catch {}
+	if (typeof document === "undefined") return false;
+	try {
+		const textarea = document.createElement("textarea");
+		textarea.value = text;
+		textarea.setAttribute("readonly", "");
+		textarea.style.position = "fixed";
+		textarea.style.opacity = "0";
+		document.body.appendChild(textarea);
+		textarea.select();
+		const ok = document.execCommand("copy");
+		document.body.removeChild(textarea);
+		return ok;
+	} catch {
+		return false;
+	}
+}
+async function saveCsvUniversal(params) {
+	const bomCsv = `\uFEFF${params.csv}`;
+	const blob = new Blob([bomCsv], { type: "text/csv;charset=utf-8;" });
+	const cap = typeof window !== "undefined" ? window.Capacitor : void 0;
+	if (Boolean(cap?.isNativePlatform?.())) {
+		const fs = cap?.Plugins?.Filesystem;
+		const sharePlugin = cap?.Plugins?.Share;
+		if (fs?.writeFile && sharePlugin?.share) try {
+			const dataUrl = await blobToDataUrl(blob);
+			const base64Data = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+			const written = await fs.writeFile({
+				path: params.filename,
+				data: base64Data,
+				directory: "CACHE",
+				recursive: true
+			});
+			await sharePlugin.share({
+				title: params.title,
+				url: written.uri,
+				dialogTitle: "Export CSV report"
+			});
+			return {
+				method: "filesystem",
+				filename: params.filename
+			};
+		} catch {}
+		try {
+			const csvFile = new File([bomCsv], params.filename, { type: "text/csv" });
+			if (navigator.share && navigator.canShare?.({ files: [csvFile] })) {
+				await navigator.share({
+					title: params.title,
+					files: [csvFile]
+				});
+				return {
+					method: "native-share",
+					filename: params.filename
+				};
+			}
+		} catch (err) {
+			if (err instanceof Error && err.name === "AbortError") return {
+				method: "native-share",
+				filename: params.filename
+			};
+		}
+		return {
+			method: await copyTextUniversal(params.csv) ? "clipboard" : "failed",
+			filename: params.filename
+		};
+	}
+	try {
+		const objectUrl = URL.createObjectURL(blob);
+		const a = document.createElement("a");
+		a.href = objectUrl;
+		a.download = params.filename;
+		a.rel = "noopener noreferrer";
+		a.style.display = "none";
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5e3);
+		return {
+			method: "web-download",
+			filename: params.filename
+		};
+	} catch {
+		return {
+			method: await copyTextUniversal(params.csv) ? "clipboard" : "failed",
+			filename: params.filename
+		};
+	}
+}
+// src/components/ReferFriendBanner.tsx
+var APP_INVITE_URL = "https://pingusplit.untoldopinion.com";
+function ReferFriendBanner({ onNotify, className = "" }) {
+	const [copied, setCopied] = import_react.useState(false);
+	const resetTimerRef = import_react.useRef(null);
+	import_react.useEffect(() => {
+		return () => {
+			if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
+		};
+	}, []);
+	const markCopied = (msg) => {
+		setCopied(true);
+		onNotify(msg);
+		if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
+		resetTimerRef.current = window.setTimeout(() => setCopied(false), 2400);
+	};
+	const handleReferWhatsApp = () => {
+		const shareText = `Split trip, flat, and dinner bills in seconds with zero login! Try Pingu: ${APP_INVITE_URL}`;
+		triggerHaptic("medium");
+		openExternalUriSafe(buildWhatsAppShareUrl(shareText));
+		onNotify("Opening WhatsApp...");
+	};
+	const handleCopyOnly = async () => {
+		if (await copyTextUniversal(APP_INVITE_URL)) {
+			triggerHaptic("success");
+			markCopied("Pingu link copied to clipboard!");
+		} else onNotify(`Share link: ${APP_INVITE_URL}`);
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+		"aria-label": "Refer a friend to Pingu",
+		className: `bg-frost-lilac rounded-[22px] p-3.5 border border-outline shadow-xs flex-col gap-2.5 shrink-0 ${className}`,
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "flex items-center gap-3",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
+				mood: "party",
+				sizeClass: "w-12 h-12",
+				roundedClass: "rounded-2xl",
+				className: "bg-surface-card border border-electric-lime/70 shadow-xs",
+				bubbleText: "Invite your squad!",
+				bubblePlacement: "top",
+				fallbackIcon: "celebration"
+			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex-1 min-w-0",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-center gap-1.5 flex-wrap",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "px-2 py-0.5 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold uppercase tracking-wider",
+							children: "Refer a Friend"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "font-label text-[10px] font-bold text-on-frost-lilac/80",
+							children: "Zero login needed"
+						})]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						className: "font-title text-sm font-bold text-on-frost-lilac mt-0.5 leading-snug",
+						children: "Split faster with your whole squad"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "font-body text-xs text-on-frost-lilac/85 leading-snug",
+						children: "Share Pingu so friends can split trips, cafes & UPI dues effortlessly."
+					})
+				]
+			})]
+		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "flex items-center gap-2",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				type: "button",
+				onClick: handleReferWhatsApp,
+				className: "flex-1 py-2 px-3 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-95 active:scale-95 transition-transform cursor-pointer inline-flex items-center justify-center gap-1.5",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "material-symbols-outlined text-base text-electric-lime",
+					"aria-hidden": "true",
+					children: "chat"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Refer on WhatsApp" })]
+			}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				type: "button",
+				onClick: () => void handleCopyOnly(),
+				"aria-label": "Copy Pingu referral link",
+				className: "px-3 py-2 rounded-full bg-surface-card border border-outline text-on-surface font-label text-xs font-bold hover:bg-electric-lime hover:text-on-electric-lime active:scale-95 transition-all cursor-pointer inline-flex items-center gap-1 shrink-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "material-symbols-outlined text-base",
+					"aria-hidden": "true",
+					children: copied ? "done" : "content_copy"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: copied ? "Copied" : "Copy Link" })]
+			})]
+		})]
+	});
+}
+// src/components/SecondaryViews.tsx
+function GroupsView({ state, onOpenGroupSettlement, onOpenDashboard, dashboardUnlocked, onOpenAddBill, onOpenNewTrip, onEditGroup, onRenameGroup, onPreviewTripByCode, onJoinTripByCode, onNotify }) {
+	const [renamingGroupId, setRenamingGroupId] = import_react.useState(null);
+	const [renameDraft, setRenameDraft] = import_react.useState("");
+	const [filter, setFilter] = import_react.useState("all");
+	const [query, setQuery] = import_react.useState("");
+	const [showJoinModal, setShowJoinModal] = import_react.useState(false);
+	const [joinInput, setJoinInput] = import_react.useState("");
+	const [joinBusy, setJoinBusy] = import_react.useState(false);
+	const [joinError, setJoinError] = import_react.useState("");
+	const [previewTrip, setPreviewTrip] = import_react.useState(null);
+	const [claimedMemberId, setClaimedMemberId] = import_react.useState("");
+	const handleFindJoinTrip = async (e) => {
+		e.preventDefault();
+		setJoinError("");
+		setJoinBusy(true);
+		try {
+			const res = await onPreviewTripByCode(joinInput);
+			if (!res.ok) {
+				setJoinError(res.error);
+				setPreviewTrip(null);
+			} else {
+				setPreviewTrip(res.trip);
+				setClaimedMemberId(res.trip.friends?.[0]?.id || "");
+			}
+		} finally {
+			setJoinBusy(false);
+		}
+	};
+	const handleConfirmJoin = async () => {
+		if (!previewTrip) return;
+		setJoinBusy(true);
+		setJoinError("");
+		try {
+			const res = await onJoinTripByCode(previewTrip.tripId, claimedMemberId || void 0);
+			if (!res.ok) {
+				setJoinError(res.error);
+				return;
+			}
+			triggerHaptic("success");
+			onNotify(`Joined "${res.name}"!`);
+			setShowJoinModal(false);
+			setJoinInput("");
+			setPreviewTrip(null);
+			setClaimedMemberId("");
+			onOpenGroupSettlement(res.groupId);
+		} finally {
+			setJoinBusy(false);
+		}
+	};
+	const items = state.groups.map((group) => ({
+		group,
+		settlement: computeGroupSettlement(group, state.bills, state.friends, state.paidTransferKeys, state.guestFlaggedTransferKeys)
+	})).filter(({ group, settlement }) => {
+		if (filter === "pending" && settlement.isSettled) return false;
+		if (filter === "settled" && !settlement.isSettled) return false;
+		if (query.trim()) return group.name.toLowerCase().includes(query.trim().toLowerCase());
+		return true;
+	});
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "h-full flex flex-col gap-3 overflow-hidden",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
+				className: "pt-safe flex items-center justify-between gap-2 shrink-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+					className: "font-headline text-xl font-bold tracking-tight text-on-surface",
+					children: "Groups"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+					className: "font-body text-xs text-on-surface-muted",
+					children: "Trips, flatmates, and food orders"
+				})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center gap-1.5 shrink-0",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => onOpenDashboard("all"),
+							className: "inline-flex items-center gap-1 px-3 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform cursor-pointer",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "material-symbols-outlined text-sm",
+								"aria-hidden": "true",
+								children: "analytics"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: dashboardUnlocked ? "Dashboard" : "Stats" })]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								setJoinError("");
+								setPreviewTrip(null);
+								setShowJoinModal(true);
+							},
+							className: "inline-flex items-center gap-1 px-3 py-2 rounded-full bg-surface-card border border-outline text-on-surface font-label text-xs font-bold shadow-sm hover:bg-surface-container active:scale-95 transition-transform cursor-pointer",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "material-symbols-outlined text-sm",
+								"aria-hidden": "true",
+								children: "link"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Join" })]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: onOpenNewTrip,
+							className: "inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold shadow-sm hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "material-symbols-outlined text-base",
+								children: "add"
+							}), "New"]
+						})
+					]
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex flex-col sm:flex-row gap-2 shrink-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "relative flex-1",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "material-symbols-outlined text-lg text-on-surface-muted absolute left-3.5 top-1/2 -translate-y-1/2",
+						children: "search"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+						type: "text",
+						value: query,
+						onChange: (e) => setQuery(e.target.value),
+						placeholder: "Search groups...",
+						className: "w-full rounded-full border border-outline bg-surface-card pl-10 pr-4 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "inline-flex p-1 rounded-full bg-surface-container border border-outline self-start",
+					children: [
+						"all",
+						"pending",
+						"settled"
+					].map((tab) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => setFilter(tab),
+						className: `px-3 py-1 rounded-full font-label text-xs font-bold capitalize transition-colors cursor-pointer ${filter === tab ? "bg-charcoal text-on-charcoal" : "text-on-surface-muted hover:text-on-surface"}`,
+						children: tab
+					}, tab))
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "flex-1 min-h-0 overflow-y-auto no-scrollbar",
+				children: items.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-3",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
+							mood: "sleepy",
+							sizeClass: "w-16 h-16",
+							roundedClass: "rounded-2xl",
+							className: "bg-frost-lilac border border-outline",
+							bubblePlacement: "top",
+							fallbackIcon: "groups"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-title text-sm font-bold text-on-surface",
+							children: state.groups.length === 0 ? "No groups yet" : "No matching groups"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-body text-xs text-on-surface-muted mt-0.5",
+							children: "Create a group for a trip, flat, or dinner split."
+						})] }),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: onOpenNewTrip,
+							className: "px-4 py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer",
+							children: "+ Create First Group"
+						})
+					]
+				}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "grid grid-cols-1 md:grid-cols-2 gap-2.5",
+					children: items.map(({ group, settlement }) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "bg-surface-card rounded-[22px] p-3.5 border border-outline shadow-sm hover:border-lime-deep transition-colors flex flex-col gap-2.5",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-start justify-between gap-2",
+								children: [renamingGroupId === group.id ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-2.5 min-w-0 flex-1",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "w-10 h-10 rounded-[14px] clay-blue flex items-center justify-center shrink-0",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "material-symbols-outlined text-lg text-on-frost-blue",
+											"aria-hidden": "true",
+											children: group.icon
+										})
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+										onSubmit: (e) => {
+											e.preventDefault();
+											if (onRenameGroup(group.id, renameDraft)) {
+												triggerHaptic("success");
+												onNotify(`Renamed group to "${renameDraft.trim()}"`);
+											}
+											setRenamingGroupId(null);
+										},
+										className: "flex items-center gap-1 min-w-0 flex-1",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+												type: "text",
+												value: renameDraft,
+												onChange: (e) => setRenameDraft(e.target.value),
+												"aria-label": "New group name",
+												autoFocus: true,
+												className: "min-w-0 flex-1 rounded-lg border border-outline bg-surface px-2 py-1 text-base sm:text-xs font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "submit",
+												className: "px-2 py-1 rounded-lg bg-electric-lime text-on-electric-lime font-label text-[11px] font-bold cursor-pointer shrink-0",
+												children: "Save"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: () => setRenamingGroupId(null),
+												className: "px-1.5 py-1 rounded-lg bg-surface-container text-on-surface-muted font-label text-[11px] font-bold cursor-pointer shrink-0",
+												children: "Cancel"
+											})
+										]
+									})]
+								}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => {
+										triggerHaptic("light");
+										onOpenGroupSettlement(group.id);
+									},
+									"aria-label": `Open group ${group.name}`,
+									className: "flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "w-10 h-10 rounded-[14px] clay-blue flex items-center justify-center shrink-0",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "material-symbols-outlined text-lg text-on-frost-blue",
+											"aria-hidden": "true",
+											children: group.icon
+										})
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "min-w-0 flex-1",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+											className: "font-title text-sm font-bold text-on-surface truncate",
+											children: group.name
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+											className: "font-body text-[11px] text-on-surface-muted truncate",
+											children: [
+												group.memberIds.length,
+												" member",
+												group.memberIds.length === 1 ? "" : "s",
+												" • ",
+												group.updatedAtLabel
+											]
+										})]
+									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-1 shrink-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => onEditGroup(group.id),
+										"aria-label": `Edit ${group.name}`,
+										className: "w-8 h-8 rounded-full text-on-surface-muted hover:text-on-surface hover:bg-surface-container inline-flex items-center justify-center shrink-0 cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "material-symbols-outlined text-sm",
+											"aria-hidden": "true",
+											children: "edit"
+										})
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: `px-2.5 py-0.5 rounded-full font-label text-[11px] font-bold shrink-0 ${settlement.isSettled ? "bg-electric-lime text-on-electric-lime" : "bg-warning-soft text-on-warning-soft"}`,
+										children: settlement.isSettled ? "Settled" : "Pending"
+									})]
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => {
+									triggerHaptic("light");
+									onOpenGroupSettlement(group.id);
+								},
+								"aria-label": `View ${group.name} bills and settlements`,
+								className: "flex items-center justify-between pt-1.5 border-t border-outline w-full text-left cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "flex -space-x-2",
+									children: group.memberIds.slice(0, 4).map((mId) => /* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
+										friend: state.friends.find((f) => f.id === mId),
+										sizeClass: "w-6 h-6",
+										className: "border-2 border-surface-card"
+									}, mId))
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "inline-flex items-center gap-1",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "font-headline text-base font-bold tabular-nums text-on-surface",
+										children: formatINR(settlement.totalSpent)
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "material-symbols-outlined text-base text-on-surface-muted",
+										"aria-hidden": "true",
+										children: "chevron_right"
+									})]
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "grid grid-cols-3 gap-1.5",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => onOpenAddBill(group.id),
+										className: "min-h-[38px] py-1.5 px-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer whitespace-nowrap",
+										children: "+ Bill"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => onOpenDashboard(group.id),
+										className: "min-h-[38px] py-1.5 px-2 rounded-full bg-frost-blue text-on-frost-blue font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "material-symbols-outlined text-xs",
+											"aria-hidden": "true",
+											children: "analytics"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Stats" })]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => onOpenGroupSettlement(group.id),
+										className: "min-h-[38px] py-1.5 px-2 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "View Group" })
+									})
+								]
+							})
+						]
+					}, group.id))
+				})
+			}),
+			showJoinModal && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "fixed inset-0 z-50 bg-charcoal/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4",
+				role: "dialog",
+				"aria-modal": "true",
+				"aria-labelledby": "join-group-title",
+				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "w-full max-w-[430px] bg-surface-card rounded-t-[24px] sm:rounded-[24px] border border-outline p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl flex flex-col gap-3.5 max-h-[90vh] overflow-y-auto",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-center justify-between gap-2",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+							id: "join-group-title",
+							className: "font-headline text-lg font-bold text-on-surface",
+							children: "Join Existing Group"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-body text-xs text-on-surface-muted",
+							children: "Used Pingu on the web? Paste your trip link or code to pull it right in."
+						})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => setShowJoinModal(false),
+							"aria-label": "Close join group",
+							className: "touch-target w-10 h-10 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "material-symbols-outlined text-lg",
+								children: "close"
+							})
+						})]
+					}), !previewTrip ? /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+						onSubmit: (e) => void handleFindJoinTrip(e),
+						className: "flex flex-col gap-3",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								type: "text",
+								value: joinInput,
+								onChange: (e) => {
+									setJoinInput(e.target.value);
+									setJoinError("");
+								},
+								placeholder: "https://pingusplit.untoldopinion.com/trip/... or group code",
+								className: "w-full min-h-[44px] rounded-xl border border-outline bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+							}),
+							joinError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "text-xs font-medium text-error leading-snug",
+								children: joinError
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "submit",
+								disabled: joinBusy || !joinInput.trim(),
+								className: "w-full min-h-[44px] rounded-full bg-charcoal text-electric-lime font-label text-sm font-bold cursor-pointer disabled:opacity-50",
+								children: joinBusy ? "Finding group..." : "Find Group"
+							})
+						]
+					}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex flex-col gap-3",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "p-3.5 rounded-2xl bg-surface border border-outline",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "font-title text-base font-bold text-on-surface",
+									children: previewTrip.name
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+									className: "font-body text-xs text-on-surface-muted",
+									children: [
+										(previewTrip.friends || []).length,
+										" members •",
+										" ",
+										(previewTrip.expenses || []).length,
+										" bills synced"
+									]
+								})]
+							}),
+							(previewTrip.friends || []).length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex flex-col gap-1.5",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "font-label text-xs font-bold text-on-surface-muted",
+									children: "Which person were you on the web?"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "flex flex-wrap gap-1.5",
+									children: (previewTrip.friends || []).map((friend) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => setClaimedMemberId(friend.id),
+										className: `px-3 py-1.5 rounded-full font-label text-xs font-bold cursor-pointer transition-colors ${claimedMemberId === friend.id ? "bg-electric-lime text-on-electric-lime" : "bg-surface-container text-on-surface-muted hover:text-on-surface"}`,
+										children: friend.name
+									}, friend.id))
+								})]
+							}),
+							joinError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "text-xs font-medium text-error leading-snug",
+								children: joinError
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "grid grid-cols-2 gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => setPreviewTrip(null),
+									className: "min-h-[42px] rounded-full bg-surface-container text-on-surface font-label text-xs font-bold cursor-pointer",
+									children: "Back"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									disabled: joinBusy,
+									onClick: () => void handleConfirmJoin(),
+									className: "min-h-[42px] rounded-full bg-electric-lime text-on-electric-lime font-label text-xs font-bold cursor-pointer disabled:opacity-60",
+									children: joinBusy ? "Joining..." : "Join Group"
+								})]
+							})
+						]
+					})]
+				})
+			})
+		]
+	});
+}
+function ActivityView({ state, onOpenGroupSettlement, onOpenDashboard, dashboardUnlocked }) {
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "h-full flex flex-col gap-3 overflow-hidden",
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
+			className: "pt-safe flex items-center justify-between gap-2 shrink-0",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+				className: "font-headline text-xl font-bold tracking-tight text-on-surface",
+				children: "Activity"
+			}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				className: "font-body text-xs text-on-surface-muted",
+				children: "Recent scans, itemized splits, and UPI settlements"
+			})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				type: "button",
+				onClick: onOpenDashboard,
+				className: "inline-flex items-center gap-1 px-3 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shadow-sm hover:opacity-90 active:scale-95 transition-transform cursor-pointer shrink-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "material-symbols-outlined text-sm",
+					"aria-hidden": "true",
+					children: "analytics"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "My Insights" })]
+			})]
+		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+			className: "flex-1 min-h-0 overflow-y-auto no-scrollbar",
+			children: state.activities.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "h-full bg-surface-card rounded-[22px] p-6 border border-outline flex flex-col items-center justify-center text-center gap-2",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx(PinguMascot, {
+						mood: "sleepy",
+						sizeClass: "w-16 h-16",
+						roundedClass: "rounded-2xl",
+						className: "bg-frost-lilac border border-outline",
+						bubblePlacement: "top",
+						fallbackIcon: "bolt"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "font-title text-sm font-bold text-on-surface",
+						children: "No activity yet"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "font-body text-xs text-on-surface-muted max-w-xs",
+						children: "Add a bill or scan a receipt to see every split and UPI settlement logged here."
+					})
+				]
+			}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "flex flex-col gap-2",
+				children: state.activities.map((act) => {
+					const group = state.groups.find((g) => g.id === act.groupId);
+					const icon = act.type === "settlement_paid" ? "verified" : act.type === "group_created" ? "group_add" : act.type === "group_renamed" ? "drive_file_rename_outline" : act.type === "bill_updated" ? "edit_note" : act.type === "bill_deleted" ? "delete_outline" : act.type === "guest_flagged" ? "notifications_active" : act.type === "trip_joined" ? "link" : "receipt_long";
+					const clay = act.type === "settlement_paid" ? "clay-lime text-on-electric-lime" : act.type === "group_created" || act.type === "group_renamed" || act.type === "trip_joined" ? "clay-lilac text-on-frost-lilac" : act.type === "bill_deleted" ? "bg-warning-soft text-on-warning-soft" : "clay-blue text-on-frost-blue";
+					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => group && onOpenGroupSettlement(group.id),
+						className: "w-full text-left bg-surface-card rounded-[18px] p-3.5 border border-outline flex items-center justify-between gap-3 hover:border-lime-deep transition-colors cursor-pointer",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-2.5 min-w-0",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: `w-9 h-9 rounded-[12px] ${clay} flex items-center justify-center shrink-0`,
+								children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "material-symbols-outlined text-lg",
+									children: icon
+								})
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "min-w-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "font-title text-sm font-bold text-on-surface truncate",
+									children: act.title
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+									className: "font-body text-xs text-on-surface-muted truncate",
+									children: [group ? `${group.name} • ` : "", act.detail]
+								})]
+							})]
+						}), typeof act.amount === "number" && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "font-title text-sm font-bold tabular-nums text-on-surface shrink-0",
+							children: formatINR(act.amount)
+						})]
+					}, act.id);
+				})
+			})
+		})]
+	});
+}
+function SettingsView({ state, authUser, onUpdateSettings, onAddFriend, onRemoveFriend, onSyncCloudTrips, onDeleteCloudAccount, onResetDemoData, onLoadDemoData, onOpenTutorial, onNotify }) {
+	const [section, setSection] = import_react.useState("profile");
+	const [nameDraft, setNameDraft] = import_react.useState(state.settings.userName);
+	const [nameDirty, setNameDirty] = import_react.useState(false);
+	const [upiDraft, setUpiDraft] = import_react.useState(state.settings.userUpiId);
+	const [avatarFailed, setAvatarFailed] = import_react.useState(false);
+	const [friendName, setFriendName] = import_react.useState("");
+	const [friendUpi, setFriendUpi] = import_react.useState("");
+	const [profileError, setProfileError] = import_react.useState("");
+	const [friendError, setFriendError] = import_react.useState("");
+	const [showPrivacyModal, setShowPrivacyModal] = import_react.useState(false);
+	const [confirmClearAll, setConfirmClearAll] = import_react.useState(false);
+	import_react.useEffect(() => {
+		if (!nameDirty) setNameDraft(state.settings.userName);
+	}, [state.settings.userName, nameDirty]);
+	const signedInName = authUser.displayName?.trim() || (state.settings.userName && state.settings.userName !== "You" ? state.settings.userName : "") || (authUser.email ? authUser.email.split("@")[0] : "") || "Google User";
+	const signedInInitial = signedInName.charAt(0).toUpperCase() || "G";
+	const handleSaveProfile = (e) => {
+		e.preventDefault();
+		const cleanName = cleanFriendDisplayName(nameDraft) || "You";
+		const selfFriend = state.friends.find((f) => f.isSelf);
+		const duplicate = findDuplicateFriendByName(state.friends, cleanName, selfFriend?.id);
+		if (duplicate) {
+			setProfileError(`"${duplicate.name}" is already a friend in your groups. Add a last initial or nickname so names stay unique.`);
+			triggerHaptic("light");
+			return;
+		}
+		const upiCheck = validateUpiId(upiDraft, false);
+		if (!upiCheck.valid) {
+			setProfileError(upiCheck.error || "Enter a valid UPI ID.");
+			triggerHaptic("light");
+			return;
+		}
+		setProfileError("");
+		setNameDirty(false);
+		onUpdateSettings({
+			userName: cleanName,
+			userUpiId: upiCheck.cleaned
+		});
+		triggerHaptic("success");
+		onNotify("Preferences saved locally.");
+	};
+	const handleQuickAddFriend = (e) => {
+		e.preventDefault();
+		const clean = cleanFriendDisplayName(friendName);
+		if (!clean) return;
+		const duplicate = findDuplicateFriendByName(state.friends, clean);
+		if (duplicate) {
+			setFriendError(`"${duplicate.name}" already exists. Add a last initial or nickname (e.g. "${clean} S.") so names never collide in a group.`);
+			triggerHaptic("light");
+			return;
+		}
+		const upiCheck = validateUpiId(friendUpi, false);
+		if (!upiCheck.valid) {
+			setFriendError(upiCheck.error || "Enter a valid UPI ID.");
+			triggerHaptic("light");
+			return;
+		}
+		onAddFriend(clean, upiCheck.cleaned);
+		triggerHaptic("success");
+		onNotify(`Added ${clean}!`);
+		setFriendError("");
+		setFriendName("");
+		setFriendUpi("");
+	};
+	const handleImportContacts = async () => {
+		const res = await pickDeviceContacts();
+		if (!res.supported) {
+			onNotify("Contact picker works on Android Chrome & installed mobile apps.");
+			return;
+		}
+		if (res.contacts.length === 0) return;
+		const seenNormalized = new Set(state.friends.map((f) => normalizeFriendName(f.name)));
+		let added = 0;
+		for (const c of res.contacts) {
+			const clean = cleanFriendDisplayName(c.name);
+			const norm = normalizeFriendName(clean);
+			if (clean && !seenNormalized.has(norm)) {
+				seenNormalized.add(norm);
+				onAddFriend(clean, "");
+				added++;
+			}
+		}
+		if (added > 0) {
+			triggerHaptic("success");
+			onNotify(`Imported ${added} friend${added === 1 ? "" : "s"} from contacts!`);
+		} else onNotify("Selected contacts already have matching names in your squad.");
+	};
+	const handleExportJson = () => {
+		const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement("a");
+		a.href = url;
+		a.download = "pingu-local-backup.json";
+		a.click();
+		URL.revokeObjectURL(url);
+		onNotify("Exported local Pingu backup.");
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "h-full flex flex-col gap-3 overflow-hidden",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
+				className: "pt-safe flex items-center justify-between gap-2 shrink-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+					className: "font-headline text-xl font-bold tracking-tight text-on-surface",
+					children: "Settings"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+					className: "font-body text-xs text-on-surface-muted",
+					children: "Split bills freely. Only you need the app."
+				})] }), /* @__PURE__ */ import_jsx_runtime.jsx(PWAInstallButton, { compact: true })]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "bg-surface-card border border-outline rounded-[18px] px-3 py-2 flex items-center justify-between gap-2.5 shrink-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center gap-2.5 min-w-0",
+					children: [authUser.isGoogleLinked && authUser.photoURL && !avatarFailed ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+						src: authUser.photoURL,
+						alt: signedInName,
+						referrerPolicy: "no-referrer",
+						onError: () => setAvatarFailed(true),
+						className: "w-9 h-9 rounded-full object-cover border border-lime-deep shrink-0"
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						"aria-hidden": "true",
+						className: `w-9 h-9 rounded-full font-headline text-sm font-extrabold flex items-center justify-center shrink-0 ${authUser.isGoogleLinked ? "bg-electric-lime text-on-electric-lime" : "bg-surface-container text-on-surface-muted"}`,
+						children: authUser.isGoogleLinked ? signedInInitial : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "material-symbols-outlined text-lg",
+							children: "person"
+						})
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-title text-xs font-bold text-on-surface truncate",
+							children: authUser.isGoogleLinked ? signedInName : state.settings.userName && state.settings.userName !== "You" ? state.settings.userName : "Guest Mode"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "font-body text-[11px] text-on-surface-muted truncate",
+							children: authUser.isGoogleLinked ? authUser.email || "Signed in with Google" : "Local only — optional Google sign-in"
+						})]
+					})]
+				}), authUser.isGoogleLinked ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-electric-lime text-on-electric-lime font-label text-[10px] font-bold shrink-0",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "material-symbols-outlined text-xs",
+						"aria-hidden": "true",
+						children: "verified"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Signed In" })]
+				}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					onClick: () => setSection("data"),
+					className: "px-2.5 py-1 rounded-full bg-charcoal text-electric-lime font-label text-[10px] font-bold shrink-0 cursor-pointer",
+					children: "Sign In"
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				role: "tablist",
+				"aria-label": "Settings sections",
+				className: "grid grid-cols-3 p-1 rounded-full bg-surface-container border border-outline shrink-0 lg:hidden",
+				children: [
+					{
+						id: "profile",
+						label: "Profile & UPI"
+					},
+					{
+						id: "friends",
+						label: `Friends (${state.friends.length})`
+					},
+					{
+						id: "data",
+						label: "Sync & Privacy"
+					}
+				].map((tab) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					role: "tab",
+					"aria-selected": section === tab.id,
+					onClick: () => setSection(tab.id),
+					className: `py-1.5 px-2 rounded-full font-label text-xs font-bold transition-colors cursor-pointer ${section === tab.id ? "bg-charcoal text-on-charcoal" : "text-on-surface-muted hover:text-on-surface"}`,
+					children: tab.label
+				}, tab.id))
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1",
+				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "grid grid-cols-1 lg:grid-cols-2 gap-3 items-start",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: `flex-col gap-3 min-h-0 ${section === "profile" ? "flex" : "hidden lg:flex"}`,
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+							onSubmit: handleSaveProfile,
+							className: "bg-surface-card rounded-[22px] p-3.5 border border-outline flex flex-col gap-2.5",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+									className: "font-title text-sm font-bold text-on-surface",
+									children: "Your Profile & UPI"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+										className: "block font-label text-xs font-bold text-on-surface-muted mb-1",
+										children: "Display Name"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										type: "text",
+										value: nameDraft,
+										onChange: (e) => {
+											setNameDirty(true);
+											setNameDraft(e.target.value);
+											setProfileError("");
+										},
+										placeholder: "e.g. Sudhaman",
+										className: "w-full rounded-xl border border-outline bg-surface px-3 py-1.5 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+									})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+										className: "block font-label text-xs font-bold text-on-surface-muted mb-1",
+										children: "Default UPI ID"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										type: "text",
+										value: upiDraft,
+										onChange: (e) => setUpiDraft(e.target.value),
+										placeholder: "yourname@okaxis",
+										className: "w-full rounded-xl border border-outline bg-surface px-3 py-1.5 text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+									})] })]
+								}),
+								profileError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "text-[11px] font-medium text-error leading-snug",
+									children: profileError
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "submit",
+									className: "w-full py-2 rounded-full bg-electric-lime text-on-electric-lime font-label text-sm font-bold hover:bg-lime-deep active:scale-95 transition-transform cursor-pointer",
+									children: "Save Preferences"
+								})
+							]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx(ReferFriendBanner, {
+							onNotify,
+							className: section === "profile" ? "flex" : "hidden lg:flex"
+						})]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex flex-col gap-3 min-h-0",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+								onSubmit: handleQuickAddFriend,
+								className: `bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2.5 ${section === "friends" ? "flex" : "hidden lg:flex"}`,
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center justify-between gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h2", {
+											className: "font-title text-sm font-bold text-on-surface",
+											children: [
+												"Friends (",
+												state.friends.length,
+												") — Zero Account Needed"
+											]
+										}), isContactPickerSupported() && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => void handleImportContacts(),
+											className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-frost-blue text-on-frost-blue font-label text-[11px] font-bold hover:opacity-90 cursor-pointer shrink-0",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "material-symbols-outlined text-xs",
+												children: "contacts"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Contacts" })]
+										})]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "flex flex-wrap gap-1.5 max-h-24 overflow-y-auto no-scrollbar",
+										children: state.friends.map((f) => /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-container text-xs font-bold",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
+													friend: f,
+													sizeClass: "w-4 h-4"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: f.name }),
+												!f.isSelf && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													onClick: () => {
+														const res = onRemoveFriend(f.id);
+														if (res.ok) {
+															triggerHaptic("light");
+															onNotify(`Removed ${f.name}`);
+														} else if (res.reason) onNotify(res.reason);
+													},
+													"aria-label": `Remove ${f.name}`,
+													className: "w-4 h-4 rounded-full text-on-surface-muted hover:text-error inline-flex items-center justify-center cursor-pointer",
+													children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "material-symbols-outlined text-xs",
+														children: "close"
+													})
+												})
+											]
+										}, f.id))
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "grid grid-cols-2 gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "text",
+											value: friendName,
+											onChange: (e) => {
+												setFriendName(e.target.value);
+												setFriendError("");
+											},
+											placeholder: "Friend name",
+											className: "rounded-xl border border-outline bg-surface px-3 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "text",
+											value: friendUpi,
+											onChange: (e) => setFriendUpi(e.target.value),
+											placeholder: "UPI ID (optional)",
+											className: "rounded-xl border border-outline bg-surface px-3 py-2 text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-electric-lime"
+										})]
+									}),
+									friendError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "text-[11px] font-medium text-error leading-snug",
+										children: friendError
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "submit",
+										className: "w-full py-2.5 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold cursor-pointer",
+										children: "+ Quick-Add Friend"
+									})
+								]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx(GoogleBackupCard, {
+								authUser,
+								onSyncNow: onSyncCloudTrips,
+								onDeleteCloudAccount,
+								onNotify,
+								variant: "settings",
+								className: section === "profile" || section === "data" ? "flex" : "hidden lg:flex"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: `bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2 shrink-0 ${section === "profile" || section === "data" ? "flex" : "hidden lg:flex"}`,
+								children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center justify-between gap-3",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "min-w-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+											className: "font-title text-sm font-bold text-on-surface",
+											children: "App Push Notifications"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+											className: "font-body text-xs text-on-surface-muted leading-snug mt-0.5",
+											children: isNativePushAvailable() ? "Alerts when friends add expenses or tap \"I Paid\" in your live groups." : "Activates in the Android/iOS app. While open here, live group changes update automatically."
+										})]
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										role: "switch",
+										"aria-label": "Toggle app push notifications",
+										"aria-checked": state.settings.pushNotificationsEnabled !== false,
+										onClick: () => {
+											const next = state.settings.pushNotificationsEnabled === false;
+											onUpdateSettings({ pushNotificationsEnabled: next });
+											triggerHaptic("light");
+											onNotify(next ? "App push notifications enabled." : "App push notifications paused.");
+										},
+										className: `relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${state.settings.pushNotificationsEnabled !== false ? "bg-electric-lime" : "bg-outline"}`,
+										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `inline-block h-6 w-6 rounded-full bg-charcoal shadow-sm transition-transform ${state.settings.pushNotificationsEnabled !== false ? "translate-x-5" : "translate-x-0"}` })
+									})]
+								})
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: `bg-surface-card rounded-[22px] p-4 border border-outline flex-col gap-2.5 shrink-0 ${section === "data" ? "flex" : "hidden lg:flex"}`,
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center justify-between gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+											className: "font-title text-sm font-bold text-on-surface",
+											children: "Help, Backups & Privacy"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "font-label text-[11px] font-bold text-success",
+											children: isFirebaseConfigured() ? "Live Link Ready" : "Offline Mode"
+										})]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "font-body text-xs text-on-surface-muted leading-relaxed",
+										children: "Your splits and receipt scans stay privately on your phone unless you choose to share a live link or enable Google backup."
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => {
+											triggerHaptic("light");
+											onOpenTutorial();
+										},
+										className: "w-full min-h-[42px] py-2 px-3 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-90 cursor-pointer",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "material-symbols-outlined text-base",
+											"aria-hidden": "true",
+											children: "help"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Watch 20-Sec App Quick Guide" })]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "grid grid-cols-2 gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: handleExportJson,
+											className: "py-2 rounded-full bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime cursor-pointer",
+											children: "Export Backup"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => {
+												onLoadDemoData();
+												onNotify("Sample Goa & Zomato demo loaded.");
+											},
+											className: "py-2 rounded-full bg-frost-blue text-on-frost-blue font-label text-xs font-bold hover:opacity-90 cursor-pointer",
+											children: "Load Sample Demo"
+										})]
+									}),
+									confirmClearAll ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "p-3 rounded-2xl bg-warning-soft border border-outline flex items-center justify-between gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "font-label text-xs font-bold text-on-warning-soft",
+											children: "Clear all trips and bills?"
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex items-center gap-1.5 shrink-0",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: () => setConfirmClearAll(false),
+												className: "px-3 py-1.5 rounded-full bg-surface-card text-on-surface font-label text-xs font-bold cursor-pointer",
+												children: "Cancel"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: () => {
+													onResetDemoData();
+													setConfirmClearAll(false);
+													onNotify("Cleared all local trips and bills.");
+												},
+												className: "px-3 py-1.5 rounded-full bg-error text-on-error font-label text-xs font-bold cursor-pointer",
+												children: "Clear"
+											})]
+										})]
+									}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "grid grid-cols-2 gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => setConfirmClearAll(true),
+											className: "py-2 rounded-full bg-warning-soft text-on-warning-soft font-label text-xs font-bold hover:opacity-90 cursor-pointer",
+											children: "Clear All Data"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => setShowPrivacyModal(true),
+											className: "py-2 rounded-full bg-surface-container text-on-surface font-label text-xs font-bold hover:bg-electric-lime cursor-pointer",
+											children: "Privacy & Safety"
+										})]
+									})
+								]
+							})
+						]
+					})]
+				})
+			}),
+			showPrivacyModal && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4",
+				role: "dialog",
+				"aria-modal": "true",
+				"aria-labelledby": "privacy-modal-title",
+				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "bg-surface-card w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] border border-outline shadow-xl max-h-[85vh] overflow-y-auto flex flex-col gap-4",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center justify-between gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+								id: "privacy-modal-title",
+								className: "font-headline text-lg font-bold text-on-surface",
+								children: "Pingu Privacy & Safety"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "font-body text-xs text-on-surface-muted",
+								children: "Zero-login, local-first bill splitting"
+							})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => setShowPrivacyModal(false),
+								"aria-label": "Close privacy policy",
+								className: "touch-target w-11 h-11 rounded-full bg-surface-container text-on-surface flex items-center justify-center font-bold cursor-pointer",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "material-symbols-outlined text-[18px]",
+									children: "close"
+								})
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex flex-col gap-3 font-body text-xs text-on-surface-muted leading-relaxed",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "rounded-2xl bg-surface p-3.5 border border-outline",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "font-title font-bold text-on-surface mb-1",
+										children: "1. Zero Login & On-Device Storage"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Groups, friends, optional UPI IDs, and expenses stay locally on your device. No phone number, email, OTP, or account sign-up is required." })]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "rounded-2xl bg-surface p-3.5 border border-outline",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "font-title font-bold text-on-surface mb-1",
+										children: "2. Receipt Scans Stay Local"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Receipt scans run on your device. Photos are never uploaded to cloud storage." })]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "rounded-2xl bg-surface p-3.5 border border-outline",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "font-title font-bold text-on-surface mb-1",
+										children: "3. Optional Live Trip Link & Backup"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Only groups where you turn on “Share Live Link” sync to the cloud so friends can view and add expenses without installing the app. You can delete your cloud account and data anytime from Settings." })]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "rounded-2xl bg-surface p-3.5 border border-outline",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "font-title font-bold text-on-surface mb-1",
+										children: "4. Free & Ad-Supported"
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+										"Optional ads help keep Pingu free with no paywalls. Read our full privacy policy anytime at",
+										" ",
+										/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+											href: "/privacy.html",
+											target: "_blank",
+											rel: "noopener noreferrer",
+											className: "underline font-semibold text-on-surface",
+											children: "Privacy Policy"
+										}),
+										" · ",
+										/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+											href: "/delete-account.html",
+											target: "_blank",
+											rel: "noopener noreferrer",
+											className: "underline font-semibold text-on-surface",
+											children: "Delete Data"
+										}),
+										" · ",
+										/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+											href: "/terms.html",
+											target: "_blank",
+											rel: "noopener noreferrer",
+											className: "underline font-semibold text-on-surface",
+											children: "Terms"
+										})
+									] })]
+								})
+							]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => setShowPrivacyModal(false),
+							className: "w-full py-3 rounded-full bg-charcoal text-on-charcoal font-label text-sm font-bold cursor-pointer",
+							children: "Got it"
+						})
+					]
+				})
+			})
+		]
+	});
+}
 // src/components/SmartSettlement.tsx
 var CARD_THEMES = [
 	{
@@ -34746,32 +34820,29 @@ function SmartSettlement({ state, authUser, groupId, onBack, onAddBillToGroup, o
 		});
 	};
 	const handleExportTripReport = () => {
-		const csv = buildTripCsvReport({
-			groupName: group.name,
-			bills: groupBills.map((b) => ({
-				title: b.title,
-				date: b.date,
-				paidByName: getFriend(b.paidBy)?.name || "Member",
-				total: getBillTotal(b)
-			})),
-			transfers: settlement.transfers.map((t) => ({
-				from: getFriend(t.fromId)?.name || "Member",
-				to: getFriend(t.toId)?.name || "Member",
-				amount: t.amount,
-				paid: t.paid
-			}))
+		saveCsvUniversal({
+			csv: buildTripCsvReport({
+				groupName: group.name,
+				bills: groupBills.map((b) => ({
+					title: b.title,
+					date: b.date,
+					paidByName: getFriend(b.paidBy)?.name || "Member",
+					total: getBillTotal(b)
+				})),
+				transfers: settlement.transfers.map((t) => ({
+					from: getFriend(t.fromId)?.name || "Member",
+					to: getFriend(t.toId)?.name || "Member",
+					amount: t.amount,
+					paid: t.paid
+				}))
+			}),
+			filename: `${group.id}-pingu-report.csv`,
+			title: `${group.name} Report`
+		}).then((res) => {
+			if (res.method === "clipboard") onNotify("CSV copied to clipboard (paste in Sheets/Excel).");
+			else if (res.method === "failed") onNotify("Could not export CSV right now.");
+			else onNotify("Trip CSV report exported!");
 		});
-		const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = `${group.id}-pingu-report.csv`;
-		a.rel = "noopener noreferrer";
-		document.body.appendChild(a);
-		a.click();
-		document.body.removeChild(a);
-		window.setTimeout(() => URL.revokeObjectURL(url), 4e3);
-		onNotify("Trip CSV report exported!");
 	};
 	const handleSaveUpi = () => {
 		const check = validateUpiId(upiDraft, true);
@@ -36950,6 +37021,8 @@ function SpendDashboard({ state, initialGroupId = "all", initialMode = "group", 
 	const [sortBy, setSortBy] = import_react.useState("newest");
 	const [searchQuery, setSearchQuery] = import_react.useState("");
 	const [selectedTimelineBillId, setSelectedTimelineBillId] = import_react.useState(null);
+	const [showExportSheet, setShowExportSheet] = import_react.useState(false);
+	const [exportBusy, setExportBusy] = import_react.useState(false);
 	const activeGroup = import_react.useMemo(() => scopeGroupId === "all" ? void 0 : state.groups.find((g) => g.id === scopeGroupId), [scopeGroupId, state.groups]);
 	const safeScopeId = scopeGroupId !== "all" && !activeGroup ? "all" : scopeGroupId;
 	const metrics = import_react.useMemo(() => computeDashboardMetrics(state, safeScopeId), [state, safeScopeId]);
@@ -36979,7 +37052,7 @@ function SpendDashboard({ state, initialGroupId = "all", initialMode = "group", 
 	const ringRadius = 38;
 	const ringCircumference = 2 * Math.PI * ringRadius;
 	const ringOffset = ringCircumference * (1 - metrics.settledPct / 100);
-	const handleExportCsv = () => {
+	const buildExportPayload = () => {
 		const friendsById = new Map(state.friends.map((f) => [f.id, f]));
 		const transfers = (safeScopeId === "all" ? state.groups : activeGroup ? [activeGroup] : []).flatMap((g) => {
 			return computeGroupSettlement(g, state.bills, state.friends, state.paidTransferKeys, state.guestFlaggedTransferKeys).transfers.map((t) => ({
@@ -36989,7 +37062,7 @@ function SpendDashboard({ state, initialGroupId = "all", initialMode = "group", 
 				paid: t.paid
 			}));
 		});
-		const csv = buildTripCsvReport({
+		const reportData = {
 			groupName: activeGroup ? activeGroup.name : "Pingu All Groups",
 			bills: metrics.billRows.map((row) => ({
 				title: row.bill.title,
@@ -36998,16 +37071,53 @@ function SpendDashboard({ state, initialGroupId = "all", initialMode = "group", 
 				total: getBillTotal(row.bill)
 			})),
 			transfers
-		});
-		const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = `${safeScopeId === "all" ? "pingu-all-groups" : safeScopeId}-dashboard.csv`;
-		a.click();
-		URL.revokeObjectURL(url);
-		triggerHaptic("success");
-		onNotify("Exported spend dashboard CSV!");
+		};
+		return {
+			reportData,
+			filename: `${safeScopeId === "all" ? "pingu-all-groups" : safeScopeId}-dashboard.csv`,
+			csv: buildTripCsvReport(reportData),
+			summaryText: buildReadableReportText(reportData)
+		};
+	};
+	const handleDownloadCsv = async () => {
+		setExportBusy(true);
+		try {
+			const { csv, filename, reportData } = buildExportPayload();
+			const res = await saveCsvUniversal({
+				csv,
+				filename,
+				title: `${reportData.groupName} Report`
+			});
+			triggerHaptic("success");
+			if (res.method === "web-download") onNotify(`Downloaded ${filename}!`);
+			else if (res.method === "filesystem" || res.method === "native-share") onNotify("Report ready to save or share!");
+			else if (res.method === "clipboard") onNotify("CSV copied to clipboard (paste in Sheets/Excel).");
+			else onNotify("Could not export file on this device. Try Copy Summary or WhatsApp.");
+			setShowExportSheet(false);
+		} finally {
+			setExportBusy(false);
+		}
+	};
+	const handleCopySummary = async () => {
+		const { summaryText } = buildExportPayload();
+		const ok = await copyTextUniversal(summaryText);
+		triggerHaptic(ok ? "success" : "light");
+		onNotify(ok ? "Spend summary copied!" : "Could not copy summary.");
+		if (ok) setShowExportSheet(false);
+	};
+	const handleCopyCsv = async () => {
+		const { csv } = buildExportPayload();
+		const ok = await copyTextUniversal(csv);
+		triggerHaptic(ok ? "success" : "light");
+		onNotify(ok ? "CSV data copied to clipboard!" : "Could not copy CSV.");
+		if (ok) setShowExportSheet(false);
+	};
+	const handleShareWhatsApp = () => {
+		const { summaryText } = buildExportPayload();
+		triggerHaptic("medium");
+		openExternalUriSafe(buildWhatsAppShareUrl(summaryText));
+		onNotify("Opening WhatsApp...");
+		setShowExportSheet(false);
 	};
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "h-full flex flex-col gap-3 overflow-hidden",
@@ -37047,9 +37157,15 @@ function SpendDashboard({ state, initialGroupId = "all", initialMode = "group", 
 					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
-					onClick: handleExportCsv,
-					disabled: metrics.billCount === 0,
-					className: "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shrink-0 transition-transform duration-150 active:scale-95 disabled:opacity-40 cursor-pointer whitespace-nowrap",
+					onClick: () => {
+						if (metrics.billCount === 0) {
+							onNotify("Add at least one bill before exporting.");
+							return;
+						}
+						triggerHaptic("light");
+						setShowExportSheet(true);
+					},
+					className: `inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer whitespace-nowrap ${metrics.billCount === 0 ? "opacity-50" : ""}`,
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 						className: "material-symbols-outlined text-sm",
 						"aria-hidden": "true",
@@ -37762,6 +37878,105 @@ function SpendDashboard({ state, initialGroupId = "all", initialMode = "group", 
 								"aria-hidden": "true",
 								children: "bolt"
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: activeGroup ? `Settle ${activeGroup.name} Now` : "Open Smart Settlement" })]
+						})
+					]
+				})
+			}),
+			showExportSheet && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "fixed inset-0 z-50 bg-charcoal/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4",
+				role: "dialog",
+				"aria-modal": "true",
+				"aria-labelledby": "export-sheet-title",
+				onClick: () => setShowExportSheet(false),
+				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "w-full sm:max-w-sm bg-surface-card rounded-t-[28px] sm:rounded-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-outline shadow-xl flex flex-col gap-3",
+					onClick: (e) => e.stopPropagation(),
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center justify-between gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "min-w-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+									id: "export-sheet-title",
+									className: "font-headline text-base font-bold text-on-surface truncate",
+									children: "Export Spend Report"
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+									className: "font-body text-xs text-on-surface-muted truncate",
+									children: [
+										activeGroup ? activeGroup.name : "All Groups",
+										" · ",
+										metrics.billCount,
+										" bill",
+										metrics.billCount === 1 ? "" : "s"
+									]
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => setShowExportSheet(false),
+								"aria-label": "Close export options",
+								className: "w-9 h-9 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "material-symbols-outlined text-lg",
+									"aria-hidden": "true",
+									children: "close"
+								})
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: handleShareWhatsApp,
+							className: "w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-electric-lime text-on-electric-lime font-label text-sm font-bold flex items-center justify-between hover:bg-lime-deep active:scale-[0.98] transition-transform cursor-pointer",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "inline-flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "material-symbols-outlined text-lg",
+									"aria-hidden": "true",
+									children: "chat"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Share Summary on WhatsApp" })]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "material-symbols-outlined text-base",
+								"aria-hidden": "true",
+								children: "open_in_new"
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							disabled: exportBusy,
+							onClick: () => void handleDownloadCsv(),
+							className: "w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-charcoal text-on-charcoal font-label text-sm font-bold flex items-center justify-between hover:opacity-95 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-60",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "inline-flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "material-symbols-outlined text-lg text-electric-lime",
+									"aria-hidden": "true",
+									children: "download"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: exportBusy ? "Preparing CSV..." : "Download / Save CSV" })]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "font-mono text-[10px] text-outline",
+								children: ".csv"
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "grid grid-cols-2 gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => void handleCopySummary(),
+								className: "min-h-[42px] px-3 py-2 rounded-2xl bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "material-symbols-outlined text-base",
+									"aria-hidden": "true",
+									children: "content_copy"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Copy Summary" })]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => void handleCopyCsv(),
+								className: "min-h-[42px] px-3 py-2 rounded-2xl border border-outline bg-surface text-on-surface font-label text-xs font-bold hover:bg-surface-container transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "material-symbols-outlined text-base",
+									"aria-hidden": "true",
+									children: "table_chart"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Copy CSV" })]
+							})]
 						})
 					]
 				})

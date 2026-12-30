@@ -6,9 +6,22 @@ import {
   computeDashboardMetrics,
   ExpenseCategory,
 } from '../utils/dashboardAnalytics';
-import { triggerHaptic } from '../utils/mobileFeedback';
-import { buildTripCsvReport } from '../utils/qrAndCardExport';
-import { computeGroupSettlement, formatINR, getBillTotal } from '../utils/splitMath';
+import {
+  openExternalUriSafe,
+  triggerHaptic,
+} from '../utils/mobileFeedback';
+import {
+  buildReadableReportText,
+  buildTripCsvReport,
+  copyTextUniversal,
+  saveCsvUniversal,
+} from '../utils/qrAndCardExport';
+import {
+  buildWhatsAppShareUrl,
+  computeGroupSettlement,
+  formatINR,
+  getBillTotal,
+} from '../utils/splitMath';
 import { Avatar } from './Avatar';
 import { PersonalSpendView } from './PersonalSpendView';
 import { PinguMascot } from './PinguMascot';
@@ -47,6 +60,8 @@ export function SpendDashboard({
   const [sortBy, setSortBy] = useState<'newest' | 'highest'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTimelineBillId, setSelectedTimelineBillId] = useState<string | null>(null);
+  const [showExportSheet, setShowExportSheet] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
 
   const activeGroup = useMemo(
     () => (scopeGroupId === 'all' ? undefined : state.groups.find((g) => g.id === scopeGroupId)),
@@ -112,7 +127,7 @@ export function SpendDashboard({
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - metrics.settledPct / 100);
 
-  const handleExportCsv = () => {
+  const buildExportPayload = () => {
     const friendsById = new Map(state.friends.map((f) => [f.id, f]));
     const scopedGroups =
       safeScopeId === 'all' ? state.groups : activeGroup ? [activeGroup] : [];
@@ -131,8 +146,7 @@ export function SpendDashboard({
         paid: t.paid,
       }));
     });
-
-    const csv = buildTripCsvReport({
+    const reportData = {
       groupName: activeGroup ? activeGroup.name : 'Pingu All Groups',
       bills: metrics.billRows.map((row) => ({
         title: row.bill.title,
@@ -141,17 +155,63 @@ export function SpendDashboard({
         total: getBillTotal(row.bill),
       })),
       transfers,
-    });
+    };
+    const filename = `${safeScopeId === 'all' ? 'pingu-all-groups' : safeScopeId}-dashboard.csv`;
+    return {
+      reportData,
+      filename,
+      csv: buildTripCsvReport(reportData),
+      summaryText: buildReadableReportText(reportData),
+    };
+  };
 
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${safeScopeId === 'all' ? 'pingu-all-groups' : safeScopeId}-dashboard.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    triggerHaptic('success');
-    onNotify('Exported spend dashboard CSV!');
+  const handleDownloadCsv = async () => {
+    setExportBusy(true);
+    try {
+      const { csv, filename, reportData } = buildExportPayload();
+      const res = await saveCsvUniversal({
+        csv,
+        filename,
+        title: `${reportData.groupName} Report`,
+      });
+      triggerHaptic('success');
+      if (res.method === 'web-download') {
+        onNotify(`Downloaded ${filename}!`);
+      } else if (res.method === 'filesystem' || res.method === 'native-share') {
+        onNotify('Report ready to save or share!');
+      } else if (res.method === 'clipboard') {
+        onNotify('CSV copied to clipboard (paste in Sheets/Excel).');
+      } else {
+        onNotify('Could not export file on this device. Try Copy Summary or WhatsApp.');
+      }
+      setShowExportSheet(false);
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  const handleCopySummary = async () => {
+    const { summaryText } = buildExportPayload();
+    const ok = await copyTextUniversal(summaryText);
+    triggerHaptic(ok ? 'success' : 'light');
+    onNotify(ok ? 'Spend summary copied!' : 'Could not copy summary.');
+    if (ok) setShowExportSheet(false);
+  };
+
+  const handleCopyCsv = async () => {
+    const { csv } = buildExportPayload();
+    const ok = await copyTextUniversal(csv);
+    triggerHaptic(ok ? 'success' : 'light');
+    onNotify(ok ? 'CSV data copied to clipboard!' : 'Could not copy CSV.');
+    if (ok) setShowExportSheet(false);
+  };
+
+  const handleShareWhatsApp = () => {
+    const { summaryText } = buildExportPayload();
+    triggerHaptic('medium');
+    openExternalUriSafe(buildWhatsAppShareUrl(summaryText));
+    onNotify('Opening WhatsApp...');
+    setShowExportSheet(false);
   };
 
   return (
@@ -182,9 +242,17 @@ export function SpendDashboard({
 
         <button
           type="button"
-          onClick={handleExportCsv}
-          disabled={metrics.billCount === 0}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shrink-0 transition-transform duration-150 active:scale-95 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+          onClick={() => {
+            if (metrics.billCount === 0) {
+              onNotify('Add at least one bill before exporting.');
+              return;
+            }
+            triggerHaptic('light');
+            setShowExportSheet(true);
+          }}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-charcoal text-electric-lime font-label text-xs font-bold shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer whitespace-nowrap ${
+            metrics.billCount === 0 ? 'opacity-50' : ''
+          }`}
         >
           <span className="material-symbols-outlined text-sm" aria-hidden="true">
             ios_share
@@ -1001,6 +1069,100 @@ export function SpendDashboard({
           </div>
         )}
       </div>
+
+      {showExportSheet && (
+        <div
+          className="fixed inset-0 z-50 bg-charcoal/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="export-sheet-title"
+          onClick={() => setShowExportSheet(false)}
+        >
+          <div
+            className="w-full sm:max-w-sm bg-surface-card rounded-t-[28px] sm:rounded-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-outline shadow-xl flex flex-col gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2
+                  id="export-sheet-title"
+                  className="font-headline text-base font-bold text-on-surface truncate"
+                >
+                  Export Spend Report
+                </h2>
+                <p className="font-body text-xs text-on-surface-muted truncate">
+                  {activeGroup ? activeGroup.name : 'All Groups'} · {metrics.billCount} bill
+                  {metrics.billCount === 1 ? '' : 's'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExportSheet(false)}
+                aria-label="Close export options"
+                className="w-9 h-9 rounded-full bg-surface-container text-on-surface flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleShareWhatsApp}
+              className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-electric-lime text-on-electric-lime font-label text-sm font-bold flex items-center justify-between hover:bg-lime-deep active:scale-[0.98] transition-transform cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                  chat
+                </span>
+                <span>Share Summary on WhatsApp</span>
+              </span>
+              <span className="material-symbols-outlined text-base" aria-hidden="true">
+                open_in_new
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={exportBusy}
+              onClick={() => void handleDownloadCsv()}
+              className="w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-charcoal text-on-charcoal font-label text-sm font-bold flex items-center justify-between hover:opacity-95 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-60"
+            >
+              <span className="inline-flex items-center gap-2">
+                <span className="material-symbols-outlined text-lg text-electric-lime" aria-hidden="true">
+                  download
+                </span>
+                <span>{exportBusy ? 'Preparing CSV...' : 'Download / Save CSV'}</span>
+              </span>
+              <span className="font-mono text-[10px] text-outline">.csv</span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopySummary()}
+                className="min-h-[42px] px-3 py-2 rounded-2xl bg-surface-container text-on-surface-container font-label text-xs font-bold hover:bg-electric-lime transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                <span className="material-symbols-outlined text-base" aria-hidden="true">
+                  content_copy
+                </span>
+                <span>Copy Summary</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyCsv()}
+                className="min-h-[42px] px-3 py-2 rounded-2xl border border-outline bg-surface text-on-surface font-label text-xs font-bold hover:bg-surface-container transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                <span className="material-symbols-outlined text-base" aria-hidden="true">
+                  table_chart
+                </span>
+                <span>Copy CSV</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

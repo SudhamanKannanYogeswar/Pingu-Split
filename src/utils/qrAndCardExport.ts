@@ -389,4 +389,138 @@ export async function saveImageBlobUniversal(params: {
   return { method: 'web-download', dataUrl };
 }
 
+export interface UniversalCsvSaveResult {
+  method: 'filesystem' | 'native-share' | 'web-download' | 'clipboard' | 'failed';
+  filename: string;
+}
+
+export function buildReadableReportText(params: {
+  groupName: string;
+  bills: { title: string; date: string; paidByName: string; total: number }[];
+  transfers: { from: string; to: string; amount: number; paid: boolean }[];
+}): string {
+  const totalSpent = params.bills.reduce((sum, b) => sum + (Number.isFinite(b.total) ? b.total : 0), 0);
+  const lines: string[] = [
+    `*${params.groupName} — Pingu Report*`,
+    `Total Spent: ${formatINR(totalSpent, true)} (${params.bills.length} bill${params.bills.length === 1 ? '' : 's'})`,
+  ];
+  if (params.bills.length > 0) {
+    lines.push('', '*Bills:*');
+    params.bills.slice(0, 30).forEach((b) => {
+      lines.push(`• ${b.title} (${b.date}) — ${formatINR(b.total, true)} paid by ${b.paidByName}`);
+    });
+    if (params.bills.length > 30) {
+      lines.push(`• ...and ${params.bills.length - 30} more`);
+    }
+  }
+  if (params.transfers.length > 0) {
+    lines.push('', '*Settlements:*');
+    params.transfers.slice(0, 30).forEach((t) => {
+      lines.push(`• ${t.from} → ${t.to}: ${formatINR(t.amount, true)} (${t.paid ? 'Paid' : 'Pending'})`);
+    });
+  }
+  lines.push('', 'Tracked free on Pingu: https://pingusplit.untoldopinion.com');
+  return lines.join('\n');
+}
+
+export async function copyTextUniversal(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback below
+    }
+  }
+  if (typeof document === 'undefined') return false;
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function saveCsvUniversal(params: {
+  csv: string;
+  filename: string;
+  title: string;
+}): Promise<UniversalCsvSaveResult> {
+  const bomCsv = `\uFEFF${params.csv}`;
+  const blob = new Blob([bomCsv], { type: 'text/csv;charset=utf-8;' });
+  const cap =
+    typeof window !== 'undefined' ? (window as CapacitorSaveWindow).Capacitor : undefined;
+  const isNative = Boolean(cap?.isNativePlatform?.());
+
+  if (isNative) {
+    const fs = cap?.Plugins?.Filesystem;
+    const sharePlugin = cap?.Plugins?.Share;
+
+    if (fs?.writeFile && sharePlugin?.share) {
+      try {
+        const dataUrl = await blobToDataUrl(blob);
+        const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+        const written = await fs.writeFile({
+          path: params.filename,
+          data: base64Data,
+          directory: 'CACHE',
+          recursive: true,
+        });
+        await sharePlugin.share({
+          title: params.title,
+          url: written.uri,
+          dialogTitle: 'Export CSV report',
+        });
+        return { method: 'filesystem', filename: params.filename };
+      } catch {
+        // Fall through to Web Share / clipboard fallback
+      }
+    }
+
+    try {
+      const csvFile = new File([bomCsv], params.filename, { type: 'text/csv' });
+      if (navigator.share && navigator.canShare?.({ files: [csvFile] })) {
+        await navigator.share({
+          title: params.title,
+          files: [csvFile],
+        });
+        return { method: 'native-share', filename: params.filename };
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return { method: 'native-share', filename: params.filename };
+      }
+    }
+
+    const copied = await copyTextUniversal(params.csv);
+    return { method: copied ? 'clipboard' : 'failed', filename: params.filename };
+  }
+
+  // Standard web browser download (append to DOM & keep ObjectURL alive for mobile browsers)
+  try {
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = params.filename;
+    a.rel = 'noopener noreferrer';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+    return { method: 'web-download', filename: params.filename };
+  } catch {
+    const copied = await copyTextUniversal(params.csv);
+    return { method: copied ? 'clipboard' : 'failed', filename: params.filename };
+  }
+}
+
 export { formatINR };

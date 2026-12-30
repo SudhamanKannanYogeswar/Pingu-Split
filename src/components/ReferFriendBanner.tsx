@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { openExternalUriSafe, triggerHaptic } from '../utils/mobileFeedback';
+import { copyTextUniversal } from '../utils/qrAndCardExport';
+import { buildWhatsAppShareUrl } from '../utils/splitMath';
 import { PinguMascot } from './PinguMascot';
 
 interface ReferFriendBannerProps {
@@ -8,35 +11,8 @@ interface ReferFriendBannerProps {
 
 const APP_INVITE_URL = 'https://pingusplit.untoldopinion.com';
 
-async function copyTextSafe(text: string): Promise<boolean> {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fallback below
-    }
-  }
-  if (typeof document === 'undefined') return false;
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
 export function ReferFriendBanner({ onNotify, className = '' }: ReferFriendBannerProps) {
   const [copied, setCopied] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const resetTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -56,43 +32,17 @@ export function ReferFriendBanner({ onNotify, className = '' }: ReferFriendBanne
     resetTimerRef.current = window.setTimeout(() => setCopied(false), 2400);
   };
 
-  const handleRefer = async () => {
-    if (sharing) return;
-    setSharing(true);
+  const handleReferWhatsApp = () => {
     const shareText = `Split trip, flat, and dinner bills in seconds with zero login! Try Pingu: ${APP_INVITE_URL}`;
-
-    try {
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        try {
-          await navigator.share({
-            title: 'Pingu: Easy Bill & UPI Split',
-            text: 'Split trip & dinner bills in seconds with zero login!',
-            url: APP_INVITE_URL,
-          });
-          onNotify('Invite shared with your squad!');
-          return;
-        } catch (err: unknown) {
-          if (err instanceof Error && err.name === 'AbortError') {
-            return;
-          }
-          // Fall through to clipboard copy if Web Share is unavailable/blocked
-        }
-      }
-
-      const ok = await copyTextSafe(shareText);
-      if (ok) {
-        markCopied('Referral invite copied! Paste in WhatsApp or chat.');
-      } else {
-        onNotify(`Share link: ${APP_INVITE_URL}`);
-      }
-    } finally {
-      setSharing(false);
-    }
+    triggerHaptic('medium');
+    openExternalUriSafe(buildWhatsAppShareUrl(shareText));
+    onNotify('Opening WhatsApp...');
   };
 
   const handleCopyOnly = async () => {
-    const ok = await copyTextSafe(APP_INVITE_URL);
+    const ok = await copyTextUniversal(APP_INVITE_URL);
     if (ok) {
+      triggerHaptic('success');
       markCopied('Pingu link copied to clipboard!');
     } else {
       onNotify(`Share link: ${APP_INVITE_URL}`);
@@ -136,14 +86,13 @@ export function ReferFriendBanner({ onNotify, className = '' }: ReferFriendBanne
       <div className="flex items-center gap-2">
         <button
           type="button"
-          disabled={sharing}
-          onClick={() => void handleRefer()}
-          className="flex-1 py-2 px-3 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-95 active:scale-95 transition-transform cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+          onClick={handleReferWhatsApp}
+          className="flex-1 py-2 px-3 rounded-full bg-charcoal text-on-charcoal font-label text-xs font-bold hover:opacity-95 active:scale-95 transition-transform cursor-pointer inline-flex items-center justify-center gap-1.5"
         >
           <span className="material-symbols-outlined text-base text-electric-lime" aria-hidden="true">
-            {copied ? 'check_circle' : 'share'}
+            chat
           </span>
-          <span>{copied ? 'Invite Copied!' : sharing ? 'Opening Share...' : 'Refer a Friend'}</span>
+          <span>Refer on WhatsApp</span>
         </button>
 
         <button

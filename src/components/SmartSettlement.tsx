@@ -13,6 +13,7 @@ import {
   buildTripCsvReport,
   generateQrDataUrl,
   renderShareCardPngBlob,
+  saveCsvUniversal,
   saveImageBlobUniversal,
 } from '../utils/qrAndCardExport';
 import {
@@ -464,17 +465,19 @@ export function SmartSettlement({
       })),
     });
 
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${group.id}-pingu-report.csv`;
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-    onNotify('Trip CSV report exported!');
+    void saveCsvUniversal({
+      csv,
+      filename: `${group.id}-pingu-report.csv`,
+      title: `${group.name} Report`,
+    }).then((res) => {
+      if (res.method === 'clipboard') {
+        onNotify('CSV copied to clipboard (paste in Sheets/Excel).');
+      } else if (res.method === 'failed') {
+        onNotify('Could not export CSV right now.');
+      } else {
+        onNotify('Trip CSV report exported!');
+      }
+    });
   };
 
   const handleSaveUpi = () => {
